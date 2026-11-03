@@ -25,12 +25,20 @@ return new class extends Migration
             ->values()
             ->all();
 
-        Schema::table('operator_lines', function (Blueprint $table) use ($indexes) {
-            // Hapus indeks lama hanya jika memang tersedia.
-            if (in_array('operator_unique', $indexes, true)) {
+        // Hapus indeks lama hanya jika memang tersedia.
+        if (in_array('operator_unique', $indexes, true)) {
+            // MATIKAN pengecekan foreign key sementara
+            DB::statement('SET FOREIGN_KEY_CHECKS=0;');
+            
+            Schema::table('operator_lines', function (Blueprint $table) {
                 $table->dropUnique('operator_unique');
-            }
+            });
 
+            // NYALAKAN kembali
+            DB::statement('SET FOREIGN_KEY_CHECKS=1;');
+        }
+
+        Schema::table('operator_lines', function (Blueprint $table) use ($indexes) {
             // Buat indeks unik kombinasi user, line, dan shift.
             if (!in_array('operator_line_shift_unique', $indexes, true)) {
                 $table->unique(
