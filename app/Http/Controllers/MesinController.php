@@ -1,0 +1,321 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\LineProduksi;
+use App\Models\Mesin;
+use App\Support\AuditLogger;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Support\Str;
+
+class MesinController extends Controller
+{
+    /*
+    |--------------------------------------------------------------------------
+    | Daftar Mesin
+    |--------------------------------------------------------------------------
+    */
+
+    public function index()
+    {
+        $mesin = Mesin::with('line.gedung')
+            ->orderBy('nama_mesin')
+            ->paginate(12);
+
+        return view('mesin.index', compact('mesin'));
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Form Tambah Mesin
+    |--------------------------------------------------------------------------
+    */
+
+    public function create()
+    {
+        $lines = LineProduksi::with('gedung')
+            ->orderBy('nama_line_produksi')
+            ->get();
+
+        return view('mesin.create', compact('lines'));
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Simpan Mesin Baru
+    |--------------------------------------------------------------------------
+    */
+
+    public function store(Request $request)
+    {
+        $data = $request->validate(
+            [
+                'id_line_produksi' => [
+                    'required',
+                    'integer',
+                    'exists:line_produksi,id_line_produksi',
+                ],
+
+                'kode_mesin' => [
+                    'required',
+                    'string',
+                    'max:30',
+                    'unique:mesin,kode_mesin',
+                ],
+
+                'nama_mesin' => [
+                    'required',
+                    'string',
+                    'max:100',
+                ],
+
+                'kondisi_mesin' => [
+                    'required',
+                    Rule::in(
+                        array_keys(
+                            config('laporin.machine_conditions', [])
+                        )
+                    ),
+                ],
+
+                'tanggal_instalasi' => [
+                    'nullable',
+                    'date',
+                ],
+            ],
+            [
+                'id_line_produksi.required' =>
+                    'Line produksi wajib dipilih.',
+
+                'id_line_produksi.exists' =>
+                    'Line produksi tidak ditemukan.',
+
+                'kode_mesin.required' =>
+                    'Kode mesin wajib diisi.',
+
+                'kode_mesin.unique' =>
+                    'Kode mesin tersebut sudah digunakan.',
+
+                'nama_mesin.required' =>
+                    'Nama mesin wajib diisi.',
+
+                'kondisi_mesin.required' =>
+                    'Kondisi awal mesin wajib dipilih.',
+            ]
+        );
+
+        /*
+         * Model Mesin membuat qr_token secara otomatis
+         * melalui event creating() saat mesin baru disimpan.
+         */
+        $mesin = Mesin::create($data);
+
+        AuditLogger::write(
+            'Menambah mesin',
+            'mesin',
+            $mesin->id_mesin,
+            null,
+            $mesin->fresh()->toArray()
+        );
+
+        if (auth()->user()->hasPermission('mesin.update')) {
+            return redirect()
+                ->route('mesin.edit', $mesin)
+                ->with(
+                    'success',
+                    'Mesin berhasil ditambahkan. Token QR sudah disiapkan.'
+                );
+        }
+
+        return redirect()
+            ->route('mesin.index')
+            ->with(
+                'success',
+                'Mesin berhasil ditambahkan.'
+            );
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Form Edit Mesin
+    |--------------------------------------------------------------------------
+    */
+
+    public function edit(Mesin $mesin)
+    {
+        $lines = LineProduksi::with('gedung')
+            ->orderBy('nama_line_produksi')
+            ->get();
+
+        return view(
+            'mesin.edit',
+            compact('mesin', 'lines')
+        );
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Perbarui Data Mesin
+    |--------------------------------------------------------------------------
+    */
+
+    public function update(
+        Request $request,
+        Mesin $mesin
+    ) {
+        $data = $request->validate(
+            [
+                'id_line_produksi' => [
+                    'required',
+                    'integer',
+                    'exists:line_produksi,id_line_produksi',
+                ],
+
+                'kode_mesin' => [
+                    'required',
+                    'string',
+                    'max:30',
+                    Rule::unique('mesin', 'kode_mesin')
+                        ->ignore($mesin->id_mesin, 'id_mesin'),
+                ],
+
+                'nama_mesin' => [
+                    'required',
+                    'string',
+                    'max:100',
+                ],
+
+                'kondisi_mesin' => [
+                    'required',
+                    Rule::in(
+                        array_keys(
+                            config('laporin.machine_conditions', [])
+                        )
+                    ),
+                ],
+
+                'tanggal_instalasi' => [
+                    'nullable',
+                    'date',
+                ],
+            ],
+            [
+                'id_line_produksi.required' =>
+                    'Line produksi wajib dipilih.',
+
+                'id_line_produksi.exists' =>
+                    'Line produksi tidak ditemukan.',
+
+                'kode_mesin.required' =>
+                    'Kode mesin wajib diisi.',
+
+                'kode_mesin.unique' =>
+                    'Kode mesin tersebut sudah digunakan.',
+
+                'nama_mesin.required' =>
+                    'Nama mesin wajib diisi.',
+
+                'kondisi_mesin.required' =>
+                    'Kondisi mesin wajib dipilih.',
+            ]
+        );
+
+        $before = $mesin->toArray();
+
+        /*
+         * qr_token tidak dimasukkan ke data update.
+         * Mengedit data mesin tidak mengganti token QR.
+         */
+        $mesin->update($data);
+
+        AuditLogger::write(
+            'Mengubah mesin',
+            'mesin',
+            $mesin->id_mesin,
+            $before,
+            $mesin->fresh()->toArray()
+        );
+
+        return redirect()
+            ->route('mesin.edit', $mesin)
+            ->with(
+                'success',
+                'Data mesin berhasil diperbarui.'
+            );
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Regenerasi QR Code
+    |--------------------------------------------------------------------------
+    |
+    | Route:
+    | POST /mesin/{mesin}/qr/regenerate
+    |
+    | Middleware:
+    | auth + access:mesin.update
+    |
+    */
+
+    public function regenerateQr(Mesin $mesin)
+    {
+        /*
+         * Simpan status sebelumnya tanpa mencatat token asli
+         * ke data audit tambahan.
+         */
+        $before = [
+            'kode_mesin' => $mesin->kode_mesin,
+            'qr_token_status' => filled($mesin->qr_token)
+                ? 'ada'
+                : 'kosong',
+        ];
+
+        /*
+         * Buat UUID yang belum digunakan mesin lain.
+         */
+        do {
+            $newToken = (string) Str::uuid();
+        } while (
+            Mesin::where('qr_token', $newToken)->exists()
+        );
+
+        /*
+         * Simpan token baru.
+         *
+         * Model Mesin memasukkan qr_token ke fillable,
+         * sehingga atribut ini dapat disimpan.
+         */
+        $mesin->qr_token = $newToken;
+        $mesin->save();
+
+        /*
+         * Catat aktivitas regenerasi tanpa menulis nilai
+         * token baru ke snapshot audit tambahan.
+         */
+        $after = [
+            'kode_mesin' => $mesin->kode_mesin,
+            'qr_token_status' => 'diperbarui',
+        ];
+
+        AuditLogger::write(
+            'Regenerasi QR Code mesin',
+            'mesin',
+            $mesin->id_mesin,
+            $before,
+            $after
+        );
+
+        return redirect()
+            ->route('mesin.edit', $mesin)
+            ->with(
+                'success',
+                'QR Code berhasil diperbarui. Cetak QR yang baru dan ganti QR lama pada mesin.'
+            );
+    }
+}

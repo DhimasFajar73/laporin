@@ -1,0 +1,248 @@
+@extends('layouts.guest')
+
+@section('title', 'Login - LaporIN')
+
+@section('content')
+<div class="min-h-screen flex flex-col lg:flex-row">
+
+    {{-- ============================================ --}}
+    {{-- PANEL KIRI: BRANDING                          --}}
+    {{-- Hanya tampil di desktop (lg ke atas)          --}}
+    {{-- ============================================ --}}
+    <div class="hidden lg:flex lg:w-[45%] bg-slate-900 relative overflow-hidden flex-col justify-between p-8 xl:p-12">
+
+        {{-- Dekorasi background hijau --}}
+        <div class="absolute top-0 right-0 w-72 xl:w-96 h-72 xl:h-96 bg-brand-400/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none"></div>
+        <div class="absolute bottom-0 left-0 w-72 xl:w-96 h-72 xl:h-96 bg-brand-400/10 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2 pointer-events-none"></div>
+
+        {{-- Logo --}}
+        <div class="relative z-10">
+            <a href="/" class="inline-flex items-center">
+                <img
+                    src="{{ asset('images/long.svg') }}"
+                    alt="LaporIN"
+                    class="h-9 xl:h-10 w-auto max-w-full object-contain"
+                >
+            </a>
+        </div>
+
+        {{-- Konten tengah --}}
+        <div class="relative z-10 max-w-md">
+            <h1 class="text-3xl xl:text-4xl font-bold text-white leading-tight mb-4 xl:mb-6">
+                Sistem Monitoring &amp;
+                <span class="text-brand-300">Pelaporan Kerusakan</span>
+                Infrastruktur Industri
+            </h1>
+            <p class="text-slate-400 text-sm xl:text-base leading-relaxed mb-8 xl:mb-10">
+                Laporkan kerusakan infrastruktur dengan cepat, akurat, dan terintegrasi dalam satu platform.
+            </p>
+
+            {{-- Fitur list --}}
+            <div class="space-y-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-brand-300/20 flex items-center justify-center shrink-0">
+                        <i data-lucide="check" class="w-4 h-4 text-brand-300"></i>
+                    </div>
+                    <span class="text-slate-300 text-sm">Pelaporan real-time</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-brand-300/20 flex items-center justify-center shrink-0">
+                        <i data-lucide="check" class="w-4 h-4 text-brand-300"></i>
+                    </div>
+                    <span class="text-slate-300 text-sm">Monitoring terpusat</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-brand-300/20 flex items-center justify-center shrink-0">
+                        <i data-lucide="check" class="w-4 h-4 text-brand-300"></i>
+                    </div>
+                    <span class="text-slate-300 text-sm">Data aman &amp; terpercaya</span>
+                </div>
+            </div>
+        </div>
+
+        {{-- Footer --}}
+        <div class="relative z-10 text-slate-500 text-xs">
+            © {{ date('Y') }} LaporIN. All rights reserved.
+        </div>
+    </div>
+
+    {{-- ============================================ --}}
+    {{-- PANEL KANAN: FORM LOGIN                       --}}
+    {{-- ============================================ --}}
+    <div class="w-full lg:w-[55%] flex items-center justify-center p-5 sm:p-8 lg:p-12 bg-white flex-1">
+
+        <div class="w-full max-w-md">
+
+            {{-- Logo untuk mobile & tablet --}}
+            <div class="lg:hidden flex items-center mb-8">
+                <img
+                    src="{{ asset('images/long.svg') }}"
+                    alt="LaporIN"
+                    class="h-8 sm:h-9 w-auto max-w-full object-contain"
+                >
+            </div>
+
+            {{-- Heading --}}
+            <div class="mb-6 sm:mb-8">
+                <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 mb-2">
+                    Selamat Datang
+                </h2>
+                <p class="text-sm sm:text-base text-slate-500">
+                    Masuk menggunakan NIK dan password.
+                </p>
+            </div>
+
+            {{-- ERROR --}}
+            @if($errors->any())
+                <div class="mb-6 p-4 rounded-xl bg-red-50 border border-red-100 text-sm text-red-700 flex items-start gap-3">
+                    <i data-lucide="alert-circle" class="w-5 h-5 shrink-0 mt-0.5"></i>
+                    <div class="space-y-1">
+                        @foreach($errors->all() as $error)
+                            <div>{{ $error }}</div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
+            {{-- SUCCESS --}}
+            @if(session('success'))
+                <div class="mb-6 p-4 rounded-xl bg-green-50 border border-green-100 text-sm text-green-700 flex items-start gap-3">
+                    <i data-lucide="check-circle-2" class="w-5 h-5 shrink-0 mt-0.5"></i>
+                    <div>{{ session('success') }}</div>
+                </div>
+            @endif
+
+            {{-- WARNING --}}
+            @if(session('warning'))
+                <div class="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-100 text-sm text-amber-700 flex items-start gap-3">
+                    <i data-lucide="alert-triangle" class="w-5 h-5 shrink-0 mt-0.5"></i>
+                    <div>{{ session('warning') }}</div>
+                </div>
+            @endif
+
+            {{-- FORM --}}
+            <form method="POST" action="{{ route('login.store') }}" class="space-y-5">
+                @csrf
+
+                {{-- NIK --}}
+                <div>
+                    <label for="nik" class="block text-sm font-semibold text-slate-700 mb-2">
+                        NIK
+                    </label>
+                    <div class="relative">
+                        <div class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                            <i data-lucide="id-card" class="w-4 h-4"></i>
+                        </div>
+                        <input
+                            type="text"
+                            name="nik"
+                            id="nik"
+                            value="{{ old('nik') }}"
+                            maxlength="20"
+                            placeholder="Contoh: EPE01"
+                            autocomplete="username"
+                            required
+                            autofocus
+                            style="text-transform:uppercase;"
+                            class="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-200 bg-slate-50/50
+                                   text-slate-900 placeholder-slate-400 text-sm uppercase
+                                   focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent
+                                   focus:bg-white transition"
+                        >
+                    </div>
+                    <p class="mt-2 text-xs text-slate-400">
+                        Masukkan NIK Anda. Contoh: EPE01.
+                    </p>
+                </div>
+
+                {{-- PASSWORD --}}
+                <div>
+                    <label for="password" class="block text-sm font-semibold text-slate-700 mb-2">
+                        Password
+                    </label>
+                    <div class="relative">
+                        <div class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                            <i data-lucide="lock" class="w-4 h-4"></i>
+                        </div>
+                        <input
+                            type="password"
+                            name="password"
+                            id="password"
+                            placeholder="Masukkan password"
+                            autocomplete="current-password"
+                            required
+                            class="w-full pl-11 pr-12 py-3 rounded-xl border border-slate-200 bg-slate-50/50
+                                   text-slate-900 placeholder-slate-400 text-sm
+                                   focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent
+                                   focus:bg-white transition"
+                        >
+                        <button type="button"
+                                onclick="togglePassword()"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg hover:bg-slate-100 transition">
+                            <i data-lucide="eye" id="eye-icon" class="w-4 h-4 text-slate-400"></i>
+                        </button>
+                    </div>
+                </div>
+
+                {{-- REMEMBER --}}
+                <div class="flex items-center">
+                    <input
+                        type="checkbox"
+                        name="remember"
+                        id="remember"
+                        value="1"
+                        class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 focus:ring-offset-0 cursor-pointer"
+                    >
+                    <label for="remember" class="ml-2 text-sm text-slate-600 cursor-pointer select-none">
+                        Ingat saya
+                    </label>
+                </div>
+
+                {{-- TOMBOL LOGIN --}}
+                <button
+                    type="submit"
+                    class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-3.5 rounded-xl
+                           transition shadow-sm hover:shadow-md flex items-center justify-center gap-2 group"
+                >
+                    <span>Masuk ke Sistem</span>
+                    <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform"></i>
+                </button>
+
+            </form>
+
+            {{-- Footer info --}}
+            <div class="mt-8 pt-6 border-t border-slate-100">
+                <p class="text-xs text-center text-slate-400">
+                    Belum punya akun? Hubungi administrator sistem.
+                </p>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+{{-- SCRIPT --}}
+<script>
+    function togglePassword() {
+        const input = document.getElementById('password');
+        const icon = document.getElementById('eye-icon');
+        if (input.type === 'password') {
+            input.type = 'text';
+            icon.setAttribute('data-lucide', 'eye-off');
+        } else {
+            input.type = 'password';
+            icon.setAttribute('data-lucide', 'eye');
+        }
+        lucide.createIcons();
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const nik = document.getElementById('nik');
+        if (!nik) return;
+        nik.addEventListener('input', function () {
+            this.value = this.value.toUpperCase().replace(/\s/g, '');
+        });
+    });
+</script>
+@endsection

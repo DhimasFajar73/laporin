@@ -1,0 +1,615 @@
+<?php
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CeoLaporanController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\GedungController;
+use App\Http\Controllers\LeaderLaporanController;
+use App\Http\Controllers\LaporanKerusakanController;
+use App\Http\Controllers\LineProduksiController;
+use App\Http\Controllers\MesinController;
+use App\Http\Controllers\PengaturanNikController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\QrController;
+use App\Http\Controllers\RealtimeDashboardController;
+use App\Http\Controllers\RoleController;
+use App\Http\Controllers\ShiftController;
+use App\Http\Controllers\TeknisiLaporanController;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\ShiftRotationController;
+use Illuminate\Support\Facades\Route;
+
+
+/*
+|--------------------------------------------------------------------------
+| Serve Foto Profil
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/foto-profil/{filename}', function ($filename) {
+    $fullPath = storage_path('app/public/foto_profil/' . $filename);
+
+    if (!file_exists($fullPath)) {
+        abort(404);
+    }
+
+    return response()->file($fullPath);
+})->where('filename', '[A-Za-z0-9._-]+')->name('foto-profil.serve');
+
+
+/*
+|--------------------------------------------------------------------------
+| QR Code — Route Publik (Belum Login)
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/qr/{token}', [QrController::class, 'handle'])
+    ->where('token', '[a-zA-Z0-9-]+')
+    ->name('qr.handle');
+
+
+/*
+|--------------------------------------------------------------------------
+| Public
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/', function () {
+    return auth()->check()
+        ? redirect()->route('dashboard')
+        : redirect()->route('login');
+});
+
+
+/*
+|--------------------------------------------------------------------------
+| Authentication
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware('guest')->group(function () {
+
+    Route::get('/login', [AuthController::class, 'showLogin'])
+        ->name('login');
+
+    Route::post('/login', [AuthController::class, 'login'])
+        ->name('login.store');
+
+});
+
+
+/*
+|--------------------------------------------------------------------------
+| Authenticated User
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware('auth')->group(function () {
+
+    /*
+    |--------------------------------------------------------------------------
+    | Logout
+    |--------------------------------------------------------------------------
+    */
+
+    Route::post('/logout', [AuthController::class, 'logout'])
+        ->name('logout');
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Notifikasi
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/notifications/{id}/read', function ($id) {
+        $notif = auth()->user()->notifications()->findOrFail($id);
+        $notif->markAsRead();
+
+        $laporanId = $notif->data['laporan_id'] ?? null;
+        if ($laporanId) {
+            return redirect()->route('laporan.show', $laporanId);
+        }
+
+        return back();
+    })->name('notifications.read');
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | QR Code — Scanner Page & Manual Input
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/scan', [QrController::class, 'scanPage'])
+        ->name('qr.scan');
+
+    Route::post('/qr-manual', [QrController::class, 'handleManual'])
+        ->name('qr.handle.manual');
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Ganti Password
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/profile/password', [UserController::class, 'showChangePassword'])
+        ->name('profile.password');
+
+    Route::post('/profile/password', [UserController::class, 'changePassword'])
+        ->name('profile.password.update');
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Profil (Foto + Data Diri)
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/profile', [ProfileController::class, 'edit'])
+        ->name('profile.edit');
+
+    Route::put('/profile', [ProfileController::class, 'update'])
+        ->name('profile.update');
+
+    Route::post('/profile/foto', [ProfileController::class, 'updateFoto'])
+        ->name('profile.foto.update');
+
+    Route::delete('/profile/foto', [ProfileController::class, 'hapusFoto'])
+        ->name('profile.foto.delete');
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Dashboard
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/dashboard', [DashboardController::class, 'index'])
+        ->name('dashboard')
+        ->middleware('access:dashboard.view');
+
+    Route::get('/dashboard/realtime', RealtimeDashboardController::class)
+        ->name('dashboard.realtime')
+        ->middleware('access:dashboard.analytics');
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Jadwal Rotasi Saya (user)
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/jadwal-saya', [ShiftRotationController::class, 'jadwalSaya'])
+        ->name('shift-rotation.saya');
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Laporan Operator
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/laporan', [LaporanKerusakanController::class, 'index'])
+        ->name('laporan.index')
+        ->middleware('access:laporan.history');
+
+    Route::get('/laporan/buat', [LaporanKerusakanController::class, 'create'])
+        ->name('laporan.create')
+        ->middleware('access:laporan.create');
+
+    Route::post('/laporan', [LaporanKerusakanController::class, 'store'])
+        ->name('laporan.store')
+        ->middleware('access:laporan.create');
+
+    Route::get('/laporan/{laporan}/edit', [LaporanKerusakanController::class, 'edit'])
+        ->name('laporan.edit')
+        ->middleware('access:laporan.history');
+
+    Route::put('/laporan/{laporan}', [LaporanKerusakanController::class, 'update'])
+        ->name('laporan.update')
+        ->middleware('access:laporan.history');
+
+    Route::get('/laporan/{laporan}', [LaporanKerusakanController::class, 'show'])
+        ->name('laporan.show')
+        ->middleware('access:laporan.history,laporan.verify,laporan.queue,dashboard.analytics');
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Leader Area
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('leader')
+        ->name('leader.')
+        ->group(function () {
+
+            Route::get('/laporan', [LeaderLaporanController::class, 'index'])
+                ->name('laporan.index')
+                ->middleware('access:laporan.verify');
+
+            Route::post('/laporan/{laporan}/verifikasi', [LeaderLaporanController::class, 'verify'])
+                ->name('laporan.verify')
+                ->middleware('access:laporan.verify');
+
+            Route::post(
+                '/laporan/{laporan}/verifikasi-selesai',
+                [LeaderLaporanController::class, 'finalVerify']
+            )
+                ->name('laporan.finalVerify')
+                ->middleware('access:laporan.final_verify');
+
+            Route::put(
+                '/laporan/{laporan}/urgensi',
+                [LeaderLaporanController::class, 'updateUrgency']
+            )
+                ->name('laporan.urgency.update')
+                ->middleware('access:laporan.verify');
+
+            Route::get('/laporan/{laporan}', [LaporanKerusakanController::class, 'show'])
+                ->name('laporan.show')
+                ->middleware('access:laporan.verify,laporan.final_verify');
+
+            Route::get('/riwayat-verifikasi', [LeaderLaporanController::class, 'history'])
+                ->name('laporan.history')
+                ->middleware('access:laporan.verify');
+
+        });
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Teknisi
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('teknisi')
+        ->name('teknisi.')
+        ->group(function () {
+
+            Route::get('/laporan', [TeknisiLaporanController::class, 'index'])
+                ->name('laporan.index')
+                ->middleware('access:laporan.queue');
+
+            Route::post('/laporan/{laporan}/ambil', [TeknisiLaporanController::class, 'take'])
+                ->name('laporan.take')
+                ->middleware('access:laporan.repair');
+
+            Route::post('/laporan/{laporan}/update', [TeknisiLaporanController::class, 'update'])
+                ->name('laporan.update')
+                ->middleware('access:laporan.repair');
+
+            Route::get('/laporan/{laporan}', [LaporanKerusakanController::class, 'show'])
+                ->name('laporan.show')
+                ->middleware('access:laporan.queue,laporan.repair');
+
+        });
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | CEO / Supervisor
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('ceo')
+        ->name('ceo.')
+        ->middleware('access:dashboard.analytics')
+        ->group(function () {
+
+            Route::get('/laporan', [CeoLaporanController::class, 'index'])
+                ->name('laporan.index');
+
+            Route::get('/laporan-export/pdf', [CeoLaporanController::class, 'exportPdf'])
+                ->name('laporan.export.pdf');
+
+            Route::get('/laporan-export/excel', [CeoLaporanController::class, 'exportExcel'])
+                ->name('laporan.export.excel');
+
+            Route::get('/laporan/riwayat', [CeoLaporanController::class, 'history'])
+                ->name('laporan.history');
+
+            Route::get('/laporan/{laporan}', [CeoLaporanController::class, 'show'])
+                ->name('laporan.show');
+
+        });
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Master Data
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('master')
+        ->name('master.')
+        ->group(function () {
+
+            /*
+            |--------------------------------------------------------------------------
+            | Users
+            |--------------------------------------------------------------------------
+            */
+
+            Route::get('/users', [UserController::class, 'index'])
+                ->name('users.index')
+                ->middleware('access:user.read');
+
+            Route::get('/users/create', [UserController::class, 'create'])
+                ->name('users.create')
+                ->middleware('access:user.create');
+
+            Route::post('/users', [UserController::class, 'store'])
+                ->name('users.store')
+                ->middleware('access:user.create');
+
+            Route::get('/users/export', [UserController::class, 'exportExcel'])
+                ->name('users.export')
+                ->middleware('access:user.read');
+
+            Route::post('/users/import', [UserController::class, 'importExcel'])
+                ->name('users.import')
+                ->middleware('access:user.update');
+
+            Route::post('/users/temporary-passwords/clear', [UserController::class, 'clearTemporaryPasswords'])
+                ->name('users.temporary-passwords.clear')
+                ->middleware('access:user.update');
+
+            Route::get('/users/{user}/edit', [UserController::class, 'edit'])
+                ->name('users.edit')
+                ->middleware('access:user.update');
+
+            Route::put('/users/{user}', [UserController::class, 'update'])
+                ->name('users.update')
+                ->middleware('access:user.update');
+
+            // Penempatan
+            Route::post('/users/{user}/penempatan', [UserController::class, 'assignPenempatan'])
+                ->name('users.penempatan.store')
+                ->middleware('access:user.update');
+
+            Route::put('/users/{user}/penempatan/{penempatan}', [UserController::class, 'updatePenempatan'])
+                ->name('users.penempatan.update')
+                ->middleware('access:user.update');
+
+            Route::delete('/users/{user}/penempatan/{penempatan}', [UserController::class, 'removePenempatan'])
+                ->name('users.penempatan.destroy')
+                ->middleware('access:user.update');
+
+            Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword'])
+                ->name('users.reset-password')
+                ->middleware('access:user.update');
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Pengaturan NIK
+            |--------------------------------------------------------------------------
+            */
+
+            Route::get('/pengaturan-nik', [PengaturanNikController::class, 'index'])
+                ->name('pengaturan-nik.index')
+                ->middleware('access:user.update');
+
+            Route::put('/pengaturan-nik', [PengaturanNikController::class, 'update'])
+                ->name('pengaturan-nik.update')
+                ->middleware('access:user.update');
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Roles & Hak Akses
+            |--------------------------------------------------------------------------
+            */
+
+            Route::get('/roles', [RoleController::class, 'index'])
+                ->name('roles.index')
+                ->middleware('access:role.read');
+
+            Route::get('/roles/create', [RoleController::class, 'create'])
+                ->name('roles.create')
+                ->middleware('access:role.create');
+
+            Route::post('/roles', [RoleController::class, 'store'])
+                ->name('roles.store')
+                ->middleware('access:role.create');
+
+            Route::get('/roles/{role}/edit', [RoleController::class, 'edit'])
+                ->name('roles.edit')
+                ->middleware('access:role.update');
+
+            Route::put('/roles/{role}', [RoleController::class, 'update'])
+                ->name('roles.update')
+                ->middleware('access:role.update');
+
+            Route::delete('/roles/{role}', [RoleController::class, 'destroy'])
+                ->name('roles.destroy')
+                ->middleware('access:role.delete');
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Gedung
+            |--------------------------------------------------------------------------
+            */
+
+            Route::get('/gedung', [GedungController::class, 'index'])
+                ->name('gedung.index')
+                ->middleware('access:gedung.read');
+
+            Route::get('/gedung/create', [GedungController::class, 'create'])
+                ->name('gedung.create')
+                ->middleware('access:gedung.create');
+
+            Route::post('/gedung', [GedungController::class, 'store'])
+                ->name('gedung.store')
+                ->middleware('access:gedung.create');
+
+            Route::get('/gedung/{gedung}/edit', [GedungController::class, 'edit'])
+                ->name('gedung.edit')
+                ->middleware('access:gedung.update');
+
+            Route::put('/gedung/{gedung}', [GedungController::class, 'update'])
+                ->name('gedung.update')
+                ->middleware('access:gedung.update');
+
+            Route::delete('/gedung/{gedung}', [GedungController::class, 'destroy'])
+                ->name('gedung.destroy')
+                ->middleware('access:gedung.delete');
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Line Produksi
+            |--------------------------------------------------------------------------
+            */
+
+            Route::get('/line', [LineProduksiController::class, 'index'])
+                ->name('line.index')
+                ->middleware('access:line.read');
+
+            Route::get('/line/create', [LineProduksiController::class, 'create'])
+                ->name('line.create')
+                ->middleware('access:line.create');
+
+            Route::post('/line', [LineProduksiController::class, 'store'])
+                ->name('line.store')
+                ->middleware('access:line.create');
+
+            Route::get('/line/{line}/edit', [LineProduksiController::class, 'edit'])
+                ->name('line.edit')
+                ->middleware('access:line.update');
+
+            Route::put('/line/{line}', [LineProduksiController::class, 'update'])
+                ->name('line.update')
+                ->middleware('access:line.update');
+
+            Route::delete('/line/{line}', [LineProduksiController::class, 'destroy'])
+                ->name('line.destroy')
+                ->middleware('access:line.delete');
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Shift
+            |--------------------------------------------------------------------------
+            */
+
+            Route::get('/shifts', [ShiftController::class, 'index'])
+                ->name('shifts.index')
+                ->middleware('access:shift.read');
+
+            Route::get('/shifts/create', [ShiftController::class, 'create'])
+                ->name('shifts.create')
+                ->middleware('access:shift.create');
+
+            Route::post('/shifts', [ShiftController::class, 'store'])
+                ->name('shifts.store')
+                ->middleware('access:shift.create');
+
+            Route::get('/shifts/{shift}/edit', [ShiftController::class, 'edit'])
+                ->name('shifts.edit')
+                ->middleware('access:shift.update');
+
+            Route::put('/shifts/{shift}', [ShiftController::class, 'update'])
+                ->name('shifts.update')
+                ->middleware('access:shift.update');
+
+            Route::delete('/shifts/{shift}', [ShiftController::class, 'destroy'])
+                ->name('shifts.destroy')
+                ->middleware('access:shift.delete');
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Rotasi Shift
+            |--------------------------------------------------------------------------
+            */
+
+            Route::get('/shift-rotation', [ShiftRotationController::class, 'index'])
+                ->name('shift-rotation.index')
+                ->middleware('access:shift_rotation.read');
+
+            Route::post('/shift-rotation', [ShiftRotationController::class, 'store'])
+                ->name('shift-rotation.store')
+                ->middleware('access:shift_rotation.create');
+
+            Route::put('/shift-rotation/{jadwal}', [ShiftRotationController::class, 'update'])
+                ->name('shift-rotation.update')
+                ->middleware('access:shift_rotation.update');
+
+            Route::get('/shift-rotation/{jadwal}/anggota', [
+                ShiftRotationController::class,
+                'anggota',
+            ])
+                ->name('shift-rotation.anggota')
+                ->middleware('access:shift_rotation.assign');
+
+            Route::post('/shift-rotation/{jadwal}/anggota', [
+                ShiftRotationController::class,
+                'simpanAnggota',
+            ])
+                ->name('shift-rotation.anggota.store')
+                ->middleware('access:shift_rotation.assign');
+
+            Route::delete('/shift-rotation/{jadwal}/anggota/{anggota}', [
+                ShiftRotationController::class,
+                'hapusAnggota',
+            ])
+                ->name('shift-rotation.anggota.destroy')
+                ->middleware('access:shift_rotation.assign');
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Kalender Jadwal Rotasi (admin)
+            |--------------------------------------------------------------------------
+            */
+
+            Route::get('/kalender-jadwal', [
+                ShiftRotationController::class,
+                'kalenderJadwal',
+            ])
+                ->name('kalender-jadwal.index')
+                ->middleware('access:shift_rotation.read');
+
+        });
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Mesin
+        |--------------------------------------------------------------------------
+        */
+
+        Route::get('/mesin', [MesinController::class, 'index'])
+            ->name('mesin.index')
+            ->middleware('access:mesin.read');
+
+        Route::get('/mesin/create', [MesinController::class, 'create'])
+            ->name('mesin.create')
+            ->middleware('access:mesin.create');
+
+        Route::post('/mesin', [MesinController::class, 'store'])
+            ->name('mesin.store')
+            ->middleware('access:mesin.create');
+
+        Route::post('/mesin/{mesin}/qr/regenerate', [
+            MesinController::class,
+            'regenerateQr',
+        ])
+            ->name('mesin.qr.regenerate')
+            ->middleware('access:mesin.update');
+
+        Route::get('/mesin/{mesin}/edit', [MesinController::class, 'edit'])
+            ->name('mesin.edit')
+            ->middleware('access:mesin.update');
+
+        Route::put('/mesin/{mesin}', [MesinController::class, 'update'])
+            ->name('mesin.update')
+            ->middleware('access:mesin.update');
+
+
+});

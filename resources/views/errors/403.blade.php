@@ -1,0 +1,1 @@
+@extends('layouts.app') @section('content')<div class="forbidden"><div class="forbidden-code">403</div><div><h2>Anda tidak memiliki hak akses ke halaman ini.</h2><p class="muted">Hak akses akun ditentukan dari role dan kolom <code>hak_akses</code>.</p><a class="btn btn-primary" href="{{ route('dashboard') }}">Kembali ke Dashboard</a></div></div>@endsection
