@@ -25,16 +25,10 @@ return new class extends Migration
             ->values()
             ->all();
 
-        // Hapus indeks lama hanya jika memang tersedia.
+        // Hapus indeks lama langsung pakai Raw SQL biar tembus foreign key check
         if (in_array('operator_unique', $indexes, true)) {
-            // MATIKAN pengecekan foreign key sementara
             DB::statement('SET FOREIGN_KEY_CHECKS=0;');
-            
-            Schema::table('operator_lines', function (Blueprint $table) {
-                $table->dropUnique('operator_unique');
-            });
-
-            // NYALAKAN kembali
+            DB::statement('ALTER TABLE operator_lines DROP INDEX operator_unique;');
             DB::statement('SET FOREIGN_KEY_CHECKS=1;');
         }
 
