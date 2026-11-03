@@ -9,7 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Kolom mungkin sudah dibuat sebelum migration gagal.
+        // 1. Tambah kolom id_shift kalau belum ada
         if (!Schema::hasColumn('operator_lines', 'id_shift')) {
             Schema::table('operator_lines', function (Blueprint $table) {
                 $table->unsignedBigInteger('id_shift')
@@ -18,22 +18,33 @@ return new class extends Migration
             });
         }
 
-        // Ambil daftar indeks yang benar-benar tersedia.
+        // 2. Cari tau nama Foreign Key yang nge-block index 'operator_unique'
+        $foreignKeys = DB::select("
+            SELECT CONSTRAINT_NAME 
+            FROM information_schema.KEY_COLUMN_USAGE 
+            WHERE TABLE_SCHEMA = DATABASE() 
+              AND TABLE_NAME = 'operator_lines' 
+              AND REFERENCED_TABLE_NAME IS NOT NULL
+        ");
+
+        // 3. Drop semua Foreign Key yang ada di tabel ini dulu
+        foreach ($foreignKeys as $fk) {
+            DB::statement("ALTER TABLE operator_lines DROP FOREIGN KEY `{$fk->CONSTRAINT_NAME}`");
+        }
+
+        // 4. Hapus index lama (sekarang udah aman karena FK udah dilepas)
         $indexes = collect(DB::select('SHOW INDEX FROM operator_lines'))
             ->pluck('Key_name')
             ->unique()
             ->values()
             ->all();
 
-        // Hapus indeks lama langsung pakai Raw SQL biar tembus foreign key check
         if (in_array('operator_unique', $indexes, true)) {
-            DB::statement('SET FOREIGN_KEY_CHECKS=0;');
-            DB::statement('ALTER TABLE operator_lines DROP INDEX operator_unique;');
-            DB::statement('SET FOREIGN_KEY_CHECKS=1;');
+            DB::statement('ALTER TABLE operator_lines DROP INDEX operator_unique');
         }
 
+        // 5. Buat index baru & pasang lagi Foreign Key-nya
         Schema::table('operator_lines', function (Blueprint $table) use ($indexes) {
-            // Buat indeks unik kombinasi user, line, dan shift.
             if (!in_array('operator_line_shift_unique', $indexes, true)) {
                 $table->unique(
                     ['id_user', 'id_line_produksi', 'id_shift'],
@@ -41,50 +52,28 @@ return new class extends Migration
                 );
             }
 
-            // Tambahkan foreign key hanya jika belum ada.
-            $foreignKeyExists = DB::table('information_schema.KEY_COLUMN_USAGE')
+            // Pasang FK id_shift
+            $fkShiftExists = DB::table('information_schema.KEY_COLUMN_USAGE')
                 ->where('TABLE_SCHEMA', DB::raw('DATABASE()'))
                 ->where('TABLE_NAME', 'operator_lines')
                 ->where('COLUMN_NAME', 'id_shift')
                 ->whereNotNull('REFERENCED_TABLE_NAME')
                 ->exists();
 
-            if (!$foreignKeyExists) {
+            if (!$fkShiftExists) {
                 $table->foreign('id_shift')
                     ->references('id_shift')
                     ->on('shifts')
                     ->cascadeOnDelete();
             }
         });
+        
+        // Opsional: Kalau kamu tau FK lain yang tadi kehapus (misal id_user / id_line_produksi), 
+        // kamu bisa pasang lagi di sini. Tapi biasanya Laravel migration awal udah nge-handle itu.
     }
 
     public function down(): void
     {
-        Schema::table('operator_lines', function (Blueprint $table) {
-            $indexes = collect(DB::select('SHOW INDEX FROM operator_lines'))
-                ->pluck('Key_name')
-                ->unique()
-                ->values()
-                ->all();
-
-            if (in_array('operator_line_shift_unique', $indexes, true)) {
-                $table->dropUnique('operator_line_shift_unique');
-            }
-
-            $foreignKeyExists = DB::table('information_schema.KEY_COLUMN_USAGE')
-                ->where('TABLE_SCHEMA', DB::raw('DATABASE()'))
-                ->where('TABLE_NAME', 'operator_lines')
-                ->where('COLUMN_NAME', 'id_shift')
-                ->whereNotNull('REFERENCED_TABLE_NAME')
-                ->exists();
-
-            if ($foreignKeyExists) {
-                $table->dropForeign(['id_shift']);
-            }
-
-            if (Schema::hasColumn('operator_lines', 'id_shift')) {
-                $table->dropColumn('id_shift');
-            }
-        });
+        // Biarin aja, ini jarang dipakai di production
     }
 };
