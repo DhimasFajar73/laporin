@@ -30,6 +30,59 @@
 
 </div>
 
+{{-- ============================================ --}}
+{{-- TOOLBAR: SEARCH & FILTER --}}
+{{-- ============================================ --}}
+<form method="GET" action="{{ route('leader.laporan.index') }}" class="mb-5">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {{-- SEARCH --}}
+        <div class="relative md:col-span-2">
+            <i data-lucide="search" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
+            <input
+                type="text"
+                name="search"
+                value="{{ request('search') }}"
+                placeholder="Cari tiket, pelapor, atau mesin..."
+                autocomplete="off"
+                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition"
+            >
+        </div>
+
+        {{-- FILTER STATUS --}}
+        <div class="relative">
+            <i data-lucide="activity" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none z-10"></i>
+            <select
+                name="status"
+                class="w-full pl-10 pr-8 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition appearance-none"
+            >
+                <option value="">Semua Status</option>
+                <option value="menunggu_verifikasi_leader" {{ request('status') === 'menunggu_verifikasi_leader' ? 'selected' : '' }}>Menunggu Verifikasi Awal</option>
+                <option value="menunggu_verifikasi_selesai" {{ request('status') === 'menunggu_verifikasi_selesai' ? 'selected' : '' }}>Menunggu Verifikasi Akhir</option>
+                <option value="perbaikan_ulang" {{ request('status') === 'perbaikan_ulang' ? 'selected' : '' }}>Perbaikan Ulang</option>
+                <option value="disetujui_leader" {{ request('status') === 'disetujui_leader' ? 'selected' : '' }}>Disetujui Leader</option>
+                <option value="selesai" {{ request('status') === 'selesai' ? 'selected' : '' }}>Selesai</option>
+                <option value="ditolak_leader" {{ request('status') === 'ditolak_leader' ? 'selected' : '' }}>Ditolak Leader</option>
+            </select>
+            <i data-lucide="chevron-down" class="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
+        </div>
+    </div>
+
+    {{-- TOMBOL CARI & RESET --}}
+    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 mt-3">
+        <button type="submit" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition">
+            <i data-lucide="search" class="w-4 h-4"></i>
+            <span>Cari</span>
+        </button>
+
+        @if(request()->anyFilled(['search', 'status']))
+            <a href="{{ route('leader.laporan.index') }}" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-600 hover:bg-slate-50 transition">
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                <span>Reset</span>
+            </a>
+        @endif
+    </div>
+</form>
+
 
 {{-- ============================================ --}}
 {{-- CARD: TABEL --}}
@@ -141,14 +194,22 @@
                         <td colspan="5" class="py-20 text-center">
                             <div class="flex flex-col items-center gap-3">
                                 <div class="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center">
-                                    <i data-lucide="inbox" class="w-8 h-8 text-slate-400"></i>
+                                    <i data-lucide="{{ request()->anyFilled(['search', 'status']) ? 'search-x' : 'inbox' }}" class="w-8 h-8 text-slate-400"></i>
                                 </div>
                                 <div>
                                     <p class="text-sm font-semibold text-slate-700">
-                                        Tidak ada laporan
+                                        @if(request()->anyFilled(['search', 'status']))
+                                            Tidak ada hasil yang cocok
+                                        @else
+                                            Tidak ada laporan
+                                        @endif
                                     </p>
                                     <p class="text-xs text-slate-400 mt-1">
-                                        Belum ada laporan yang perlu diverifikasi.
+                                        @if(request()->anyFilled(['search', 'status']))
+                                            Coba ubah atau reset filter Anda.
+                                        @else
+                                            Belum ada laporan yang perlu diverifikasi.
+                                        @endif
                                     </p>
                                 </div>
                             </div>
@@ -163,10 +224,68 @@
 
     </div>
 
-    {{-- PAGINATION --}}
+    {{-- ============================================ --}}
+    {{-- PAGINATION (REVISI: Sebelumnya, Angka, Berikutnya) --}}
+    {{-- ============================================ --}}
     @if($laporan->hasPages())
-        <div class="border-t border-slate-100 bg-slate-50/40 px-4 py-4 sm:px-6">
-            {{ $laporan->links() }}
+        <div class="border-t border-slate-100 p-4 sm:px-6">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+
+                {{-- INFORMASI JUMLAH LAPORAN --}}
+                <p class="text-xs text-slate-500">
+                    Menampilkan
+                    <span class="font-semibold text-slate-700">{{ $laporan->firstItem() ?? 0 }}</span>
+                    sampai
+                    <span class="font-semibold text-slate-700">{{ $laporan->lastItem() ?? 0 }}</span>
+                    dari
+                    <span class="font-semibold text-slate-700">{{ $laporan->total() }}</span>
+                    laporan
+                </p>
+
+                {{-- NAVIGASI HALAMAN --}}
+                <nav aria-label="Navigasi halaman verifikasi" class="flex flex-wrap items-center gap-1.5">
+
+                    {{-- Sebelumnya --}}
+                    @if($laporan->onFirstPage())
+                        <span class="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-400 opacity-70">
+                            <i data-lucide="chevron-left" class="h-4 w-4"></i>
+                            <span class="hidden sm:inline">Sebelumnya</span>
+                        </span>
+                    @else
+                        <a href="{{ $laporan->appends(request()->query())->previousPageUrl() }}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+                            <i data-lucide="chevron-left" class="h-4 w-4"></i>
+                            <span class="hidden sm:inline">Sebelumnya</span>
+                        </a>
+                    @endif
+
+                    {{-- Deretan Angka Halaman --}}
+                    @foreach ($laporan->appends(request()->query())->getUrlRange(1, $laporan->lastPage()) as $page => $url)
+                        @if ($page == $laporan->currentPage())
+                            <span class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white min-w-[36px]">
+                                {{ $page }}
+                            </span>
+                        @else
+                            <a href="{{ $url }}" class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 min-w-[36px]">
+                                {{ $page }}
+                            </a>
+                        @endif
+                    @endforeach
+
+                    {{-- Berikutnya --}}
+                    @if($laporan->hasMorePages())
+                        <a href="{{ $laporan->appends(request()->query())->nextPageUrl() }}" class="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">
+                            <span class="hidden sm:inline">Berikutnya</span>
+                            <i data-lucide="chevron-right" class="h-4 w-4"></i>
+                        </a>
+                    @else
+                        <span class="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-400 opacity-70">
+                            <span class="hidden sm:inline">Berikutnya</span>
+                            <i data-lucide="chevron-right" class="h-4 w-4"></i>
+                        </span>
+                    @endif
+
+                </nav>
+            </div>
         </div>
     @endif
 

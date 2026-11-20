@@ -23,28 +23,45 @@
 @if(auth()->user()->hasAnyPermission(['dashboard.top_machines','dashboard.top_lines']))
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
         @if(auth()->user()->hasPermission('dashboard.top_machines'))
-            <div class="rounded-2xl bg-white border border-slate-200 overflow-hidden"><div class="px-4 sm:px-5 py-4 border-b border-slate-100 flex items-center gap-2"><i data-lucide="cpu" class="w-5 h-5 text-red-600"></i><div><h3 class="font-bold text-slate-900">Top 5 Mesin Sering Rusak</h3><p class="text-xs text-slate-500">Berdasarkan jumlah laporan</p></div></div><div class="p-4 sm:p-5">
-                @forelse($topMesin as $item)
-                    @php $max = $topMesin->max('total') ?: 1; $persen = round(($item->total / $max) * 100); @endphp
-                    <div class="py-2.5 {{ !$loop->last ? 'border-b border-slate-100' : '' }}"><div class="flex items-center justify-between mb-1.5"><div class="min-w-0"><p class="text-sm font-semibold text-slate-900 truncate">{{ $loop->iteration }}. {{ $item->mesin?->nama_mesin ?? '-' }}</p><p class="text-[10px] text-slate-500 truncate">{{ $item->mesin?->kode_mesin ?? '-' }}</p></div><span class="text-xs text-slate-500 ml-2"><strong>{{ $item->total }}</strong> laporan</span></div><div class="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-red-500" style="width:{{ $persen }}%"></div></div></div>
-                @empty <p class="py-8 text-center text-sm text-slate-400">Belum ada data.</p> @endforelse
-            </div></div>
+            <div class="rounded-2xl bg-white border border-slate-200 overflow-hidden">
+                <div class="px-4 sm:px-5 py-4 border-b border-slate-100 flex items-center gap-2">
+                    <i data-lucide="cpu" class="w-5 h-5 text-red-600"></i>
+                    <div>
+                        <h3 class="font-bold text-slate-900">Top 5 Mesin Sering Rusak</h3>
+                        <p class="text-xs text-slate-500">Berdasarkan jumlah laporan</p>
+                    </div>
+                </div>
+                <div class="p-4 sm:p-5">
+                    <div style="position: relative; height: 250px; width: 100%;">
+                        <canvas id="topMachinesChart"></canvas>
+                    </div>
+                </div>
+            </div>
         @endif
         @if(auth()->user()->hasPermission('dashboard.top_lines'))
-            <div class="rounded-2xl bg-white border border-slate-200 overflow-hidden"><div class="px-4 sm:px-5 py-4 border-b border-slate-100 flex items-center gap-2"><i data-lucide="git-branch" class="w-5 h-5 text-indigo-600"></i><div><h3 class="font-bold text-slate-900">Top 5 Line Produksi</h3><p class="text-xs text-slate-500">Berdasarkan jumlah laporan</p></div></div><div class="p-4 sm:p-5">
-                @forelse($topLine as $item)
-                    @php $max = $topLine->max('total') ?: 1; $persen = round(($item->total / $max) * 100); @endphp
-                    <div class="py-2.5 {{ !$loop->last ? 'border-b border-slate-100' : '' }}"><div class="flex items-center justify-between mb-1.5"><div class="min-w-0"><p class="text-sm font-semibold text-slate-900 truncate">{{ $loop->iteration }}. {{ $item->line?->nama_line_produksi ?? '-' }}</p><p class="text-[10px] text-slate-500 truncate">{{ $item->line?->gedung?->nama_gedung ?? '-' }}</p></div><span class="text-xs text-slate-500 ml-2"><strong>{{ $item->total }}</strong> laporan</span></div><div class="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-indigo-500" style="width:{{ $persen }}%"></div></div></div>
-                @empty <p class="py-8 text-center text-sm text-slate-400">Belum ada data.</p> @endforelse
-            </div></div>
+            <div class="rounded-2xl bg-white border border-slate-200 overflow-hidden">
+                <div class="px-4 sm:px-5 py-4 border-b border-slate-100 flex items-center gap-2">
+                    <i data-lucide="git-branch" class="w-5 h-5 text-indigo-600"></i>
+                    <div>
+                        <h3 class="font-bold text-slate-900">Top 5 Line Produksi</h3>
+                        <p class="text-xs text-slate-500">Berdasarkan jumlah laporan</p>
+                    </div>
+                </div>
+                <div class="p-4 sm:p-5">
+                    <div style="position: relative; height: 250px; width: 100%;">
+                        <canvas id="topLinesChart"></canvas>
+                    </div>
+                </div>
+            </div>
         @endif
     </div>
 @endif
 
-@if(auth()->user()->hasAnyPermission(['dashboard.report_trend','dashboard.report_status']))
+@if(auth()->user()->hasAnyPermission(['dashboard.report_trend','dashboard.report_status','dashboard.top_machines','dashboard.top_lines']))
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script>
     document.addEventListener('DOMContentLoaded', function () {
+        // 1. Chart Trend Laporan
         const trendCtx = document.getElementById('trendChart');
         if (trendCtx && typeof Chart !== 'undefined') {
             new Chart(trendCtx, {
@@ -61,6 +78,7 @@
             });
         }
 
+        // 2. Chart Status Laporan
         const statusCtx = document.getElementById('statusChart');
         if (statusCtx && typeof Chart !== 'undefined') {
             new Chart(statusCtx, {
@@ -73,6 +91,74 @@
                 options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false,
                     plugins: { legend: { display: false } },
                     scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } }
+                }
+            });
+        }
+
+        // 3. Chart Top 5 Mesin (Horizontal Bar)
+        const topMachinesCtx = document.getElementById('topMachinesChart');
+        if (topMachinesCtx && typeof Chart !== 'undefined') {
+            const machineLabels = {!! json_encode($topMesin->map(fn($item) => $item->mesin?->nama_mesin ?? 'Mesin tidak tersedia')) !!};
+            const machineData = {!! json_encode($topMesin->pluck('total')) !!};
+
+            new Chart(topMachinesCtx, {
+                type: 'bar',
+                data: {
+                    labels: machineLabels,
+                    datasets: [{
+                        label: 'Jumlah Laporan',
+                        data: machineData,
+                        backgroundColor: 'rgba(239, 68, 68, 0.8)', // Red
+                        borderRadius: 6,
+                        barThickness: 20
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { label: function(context) { return context.parsed.x + ' laporan'; } } }
+                    },
+                    scales: {
+                        x: { beginAtZero: true, ticks: { precision: 0, stepSize: 1 } },
+                        y: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        // 4. Chart Top 5 Line Produksi (Horizontal Bar)
+        const topLinesCtx = document.getElementById('topLinesChart');
+        if (topLinesCtx && typeof Chart !== 'undefined') {
+            const lineLabels = {!! json_encode($topLine->map(fn($item) => $item->line?->nama_line_produksi ?? 'Line tidak tersedia')) !!};
+            const lineData = {!! json_encode($topLine->pluck('total')) !!};
+
+            new Chart(topLinesCtx, {
+                type: 'bar',
+                data: {
+                    labels: lineLabels,
+                    datasets: [{
+                        label: 'Jumlah Laporan',
+                        data: lineData,
+                        backgroundColor: 'rgba(99, 102, 241, 0.8)', // Indigo
+                        borderRadius: 6,
+                        barThickness: 20
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { label: function(context) { return context.parsed.x + ' laporan'; } } }
+                    },
+                    scales: {
+                        x: { beginAtZero: true, ticks: { precision: 0, stepSize: 1 } },
+                        y: { grid: { display: false } }
+                    }
                 }
             });
         }

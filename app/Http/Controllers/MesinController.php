@@ -252,6 +252,59 @@ class MesinController extends Controller
 
     /*
     |--------------------------------------------------------------------------
+    | Arsip Mesin (Soft Delete)
+    |--------------------------------------------------------------------------
+    |
+    | Route:
+    | DELETE /mesin/{mesin}
+    |
+    | Name:
+    | mesin.destroy
+    |
+    | Middleware:
+    | auth + access:mesin.delete
+    |
+    */
+
+    public function destroy(Mesin $mesin)
+    {
+        /*
+         * Simpan data sebelum diarsipkan
+         * untuk kebutuhan audit log.
+         */
+        $before = $mesin->toArray();
+
+        /*
+         * Soft delete:
+         * Data tidak dihapus permanen dari database.
+         * Laravel mengisi kolom deleted_at.
+         */
+        $mesin->delete();
+
+        /*
+         * Ambil kondisi data setelah diarsipkan.
+         */
+        $after = $mesin->toArray();
+
+        AuditLogger::write(
+            'Mengarsipkan mesin',
+            'mesin',
+            $mesin->id_mesin,
+            $before,
+            $after
+        );
+
+        return redirect()
+            ->route('mesin.index')
+            ->with(
+                'success',
+                'Mesin berhasil dipindahkan ke arsip.'
+            );
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
     | Regenerasi QR Code
     |--------------------------------------------------------------------------
     |
@@ -265,10 +318,6 @@ class MesinController extends Controller
 
     public function regenerateQr(Mesin $mesin)
     {
-        /*
-         * Simpan status sebelumnya tanpa mencatat token asli
-         * ke data audit tambahan.
-         */
         $before = [
             'kode_mesin' => $mesin->kode_mesin,
             'qr_token_status' => filled($mesin->qr_token)
@@ -286,18 +335,11 @@ class MesinController extends Controller
         );
 
         /*
-         * Simpan token baru.
-         *
-         * Model Mesin memasukkan qr_token ke fillable,
-         * sehingga atribut ini dapat disimpan.
+         * Simpan token QR baru.
          */
         $mesin->qr_token = $newToken;
         $mesin->save();
 
-        /*
-         * Catat aktivitas regenerasi tanpa menulis nilai
-         * token baru ke snapshot audit tambahan.
-         */
         $after = [
             'kode_mesin' => $mesin->kode_mesin,
             'qr_token_status' => 'diperbarui',
@@ -316,6 +358,78 @@ class MesinController extends Controller
             ->with(
                 'success',
                 'QR Code berhasil diperbarui. Cetak QR yang baru dan ganti QR lama pada mesin.'
+            );
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Daftar Mesin yang Diarsipkan
+    |--------------------------------------------------------------------------
+    |
+    | Route:
+    | GET /mesin/arsip
+    |
+    | Name:
+    | mesin.arsip
+    |
+    */
+
+    public function arsip()
+    {
+        $mesin = Mesin::onlyTrashed()
+            ->with('line.gedung')
+            ->orderByDesc('deleted_at')
+            ->paginate(10);
+
+        return view('mesin.arsip', compact('mesin'));
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Pulihkan Mesin dari Arsip
+    |--------------------------------------------------------------------------
+    |
+    | Route:
+    | PUT /mesin/{mesin}/restore
+    |
+    | Name:
+    | mesin.restore
+    |
+    */
+
+    public function restore($id)
+    {
+        /*
+         * Cari mesin yang memang berada di arsip.
+         */
+        $mesin = Mesin::onlyTrashed()
+            ->findOrFail($id);
+
+        $before = $mesin->toArray();
+
+        /*
+         * Pulihkan mesin.
+         * Kolom deleted_at akan menjadi NULL.
+         */
+        $mesin->restore();
+
+        $after = $mesin->fresh()->toArray();
+
+        AuditLogger::write(
+            'Memulihkan mesin dari arsip',
+            'mesin',
+            $mesin->id_mesin,
+            $before,
+            $after
+        );
+
+        return redirect()
+            ->route('mesin.arsip')
+            ->with(
+                'success',
+                'Mesin berhasil dikembalikan dari arsip.'
             );
     }
 }

@@ -131,7 +131,9 @@
                                    focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition appearance-none">
                         <option value="">Semua Line</option>
                         @foreach($lines as $l)
-                            <option value="{{ $l->id_line_produksi }}" {{ (string) $idLine === (string) $l->id_line_produksi ? 'selected' : '' }}>
+                            <option value="{{ $l->id_line_produksi }}" 
+                                    data-gedung-id="{{ $l->id_gedung }}"
+                                    {{ (string) $idLine === (string) $l->id_line_produksi ? 'selected' : '' }}>
                                 {{ $l->nama_line_produksi }} — {{ $l->gedung?->nama_gedung }}
                             </option>
                         @endforeach
@@ -380,5 +382,60 @@
     @endif
 
 </div>
+
+{{-- Script Filter Dinamis (Gedung -> Line) --}}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const gedungSelect = document.getElementById('id_gedung');
+        const lineSelect = document.getElementById('id_line_produksi');
+
+        if (gedungSelect && lineSelect) {
+            const allLineOptions = Array.from(lineSelect.options);
+
+            function filterLines() {
+                const selectedGedung = gedungSelect.value;
+                const currentLine = lineSelect.value;
+
+                lineSelect.innerHTML = '';
+                
+                // Tambahkan opsi default
+                const defaultOption = document.createElement('option');
+                defaultOption.value = '';
+                defaultOption.textContent = 'Semua Line';
+                lineSelect.appendChild(defaultOption);
+
+                let hasMatch = false;
+
+                allLineOptions.forEach(option => {
+                    if (!option.value) return; // Skip default option dari awal
+
+                    const lineGedungId = option.getAttribute('data-gedung-id');
+
+                    // Jika tidak ada gedung yang dipilih, atau gedung line sama dengan gedung terpilih
+                    if (!selectedGedung || lineGedungId === selectedGedung) {
+                        const clonedOption = option.cloneNode(true);
+                        if (clonedOption.value === currentLine) {
+                            clonedOption.selected = true;
+                            hasMatch = true;
+                        }
+                        lineSelect.appendChild(clonedOption);
+                    }
+                });
+
+                // Jika line yang tadinya dipilih tidak ada di gedung baru, reset
+                if (selectedGedung && !hasMatch && currentLine !== '') {
+                    lineSelect.value = '';
+                }
+            }
+
+            gedungSelect.addEventListener('change', filterLines);
+            
+            // Jalankan saat pertama kali load (jika ada filter gedung yang aktif)
+            if (gedungSelect.value) {
+                filterLines();
+            }
+        }
+    });
+</script>
 
 @endsection

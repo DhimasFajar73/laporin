@@ -7,7 +7,8 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\ServiceProvider;
-use App\Models\User; // ← Import model User
+use Illuminate\Pagination\Paginator; 
+use App\Models\User; 
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -25,6 +26,9 @@ class AppServiceProvider extends ServiceProvider
         ) {
             URL::forceScheme('https');
         }
+
+        // GUNAKAN TAILWIND UNTUK PAGINASI (Agar angka 1,2,3 muncul rapi)
+        Paginator::useTailwind();
 
         // Blade directive untuk cek permission
         Blade::if('access', function (string $permission) {

@@ -1,3 +1,4 @@
+
 <?php
 
 use App\Http\Controllers\AuthController;
@@ -8,6 +9,7 @@ use App\Http\Controllers\LeaderLaporanController;
 use App\Http\Controllers\LaporanKerusakanController;
 use App\Http\Controllers\LineProduksiController;
 use App\Http\Controllers\MesinController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PengaturanNikController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QrController;
@@ -101,6 +103,14 @@ Route::middleware('auth')->group(function () {
     | Notifikasi
     |--------------------------------------------------------------------------
     */
+
+    Route::get('/notifications', [NotificationController::class, 'index'])
+        ->name('notifications.index');
+
+    Route::post('/notifications/mark-all-read', function () {
+        auth()->user()->unreadNotifications->markAsRead();
+        return back()->with('success', 'Semua notifikasi telah ditandai sebagai dibaca.');
+    })->name('notifications.mark-all-read');
 
     Route::get('/notifications/{id}/read', function ($id) {
         $notif = auth()->user()->notifications()->findOrFail($id);
@@ -578,38 +588,52 @@ Route::middleware('auth')->group(function () {
         });
 
 
-        /*
-        |--------------------------------------------------------------------------
-        | Mesin
-        |--------------------------------------------------------------------------
-        */
+    /*
+    |--------------------------------------------------------------------------
+    | Mesin
+    |--------------------------------------------------------------------------
+    */
 
-        Route::get('/mesin', [MesinController::class, 'index'])
-            ->name('mesin.index')
-            ->middleware('access:mesin.read');
+    Route::get('/mesin', [MesinController::class, 'index'])
+        ->name('mesin.index')
+        ->middleware('access:mesin.read');
 
-        Route::get('/mesin/create', [MesinController::class, 'create'])
-            ->name('mesin.create')
-            ->middleware('access:mesin.create');
+    Route::get('/mesin/create', [MesinController::class, 'create'])
+        ->name('mesin.create')
+        ->middleware('access:mesin.create');
 
-        Route::post('/mesin', [MesinController::class, 'store'])
-            ->name('mesin.store')
-            ->middleware('access:mesin.create');
+    Route::post('/mesin', [MesinController::class, 'store'])
+        ->name('mesin.store')
+        ->middleware('access:mesin.create');
 
-        Route::post('/mesin/{mesin}/qr/regenerate', [
-            MesinController::class,
-            'regenerateQr',
-        ])
-            ->name('mesin.qr.regenerate')
-            ->middleware('access:mesin.update');
+    Route::post('/mesin/{mesin}/qr/regenerate', [
+        MesinController::class,
+        'regenerateQr',
+    ])
+        ->name('mesin.qr.regenerate')
+        ->middleware('access:mesin.update');
 
-        Route::get('/mesin/{mesin}/edit', [MesinController::class, 'edit'])
-            ->name('mesin.edit')
-            ->middleware('access:mesin.update');
+    Route::get('/mesin/{mesin}/edit', [MesinController::class, 'edit'])
+        ->name('mesin.edit')
+        ->middleware('access:mesin.update');
 
-        Route::put('/mesin/{mesin}', [MesinController::class, 'update'])
-            ->name('mesin.update')
-            ->middleware('access:mesin.update');
+    Route::put('/mesin/{mesin}', [MesinController::class, 'update'])
+        ->name('mesin.update')
+        ->middleware('access:mesin.update');
 
+    // Route Arsip Mesin
+    Route::get('/mesin/arsip', [MesinController::class, 'arsip'])
+        ->name('mesin.arsip')
+        ->middleware('access:mesin.read');
+
+    // Route Pindahkan Mesin ke Arsip
+    Route::delete('/mesin/{mesin}', [MesinController::class, 'destroy'])
+        ->name('mesin.destroy')
+        ->middleware('access:mesin.delete');
+
+    // Route Restore (Kembalikan dari Arsip)
+    Route::put('/mesin/{mesin}/restore', [MesinController::class, 'restore'])
+        ->name('mesin.restore')
+        ->middleware('access:mesin.update');
 
 });

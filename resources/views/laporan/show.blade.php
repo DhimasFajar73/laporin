@@ -89,6 +89,32 @@
     // LEADER: Verifikasi akhir
     $canVerifyAkhir = $bisaVerifikasiAkhir
         && $laporan->status_laporan === 'menunggu_verifikasi_selesai';
+
+    // ============================================
+    // GABUNGKAN TIMELINE (Verifikasi + Perbaikan)
+    // ============================================
+    $timeline = collect();
+
+    // 1. Masukkan data verifikasi
+    foreach ($laporan->verifikasi as $v) {
+        $timeline->push([
+            'type' => 'verifikasi',
+            'date' => $v->created_at,
+            'data' => $v,
+        ]);
+    }
+
+    // 2. Masukkan data perbaikan
+    foreach ($laporan->riwayatPerbaikan as $r) {
+        $timeline->push([
+            'type' => 'perbaikan',
+            'date' => $r->created_at,
+            'data' => $r,
+        ]);
+    }
+
+    // 3. Urutkan berdasarkan tanggal (terlama ke terbaru)
+    $timeline = $timeline->sortBy('date')->values();
 @endphp
 
 
@@ -171,7 +197,7 @@
 
 
 {{-- ============================================ --}}
-{{-- GRID: INFORMASI LAPORAN + VERIFIKASI --}}
+{{-- GRID: INFORMASI LAPORAN + TIMELINE TERPADU --}}
 {{-- ============================================ --}}
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 mb-4 sm:mb-5">
 
@@ -256,66 +282,113 @@
     </div>
 
 
-    {{-- CARD: VERIFIKASI --}}
+    {{-- CARD: TIMELINE TERPADU (VERIFIKASI + PERBAIKAN) --}}
     <div class="rounded-2xl bg-white border border-slate-200 overflow-hidden">
 
         <div class="px-4 sm:px-5 py-4 border-b border-slate-100 flex items-center gap-2">
             <div class="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center shrink-0">
-                <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
+                <i data-lucide="history" class="w-4 h-4 text-emerald-600"></i>
             </div>
 
-            <h3 class="font-bold text-slate-900">Verifikasi</h3>
+            <div>
+                <h3 class="font-bold text-slate-900">Riwayat & Timeline</h3>
+                <p class="text-xs text-slate-500">Alur proses laporan dari awal hingga akhir.</p>
+            </div>
         </div>
 
         <div class="p-4 sm:p-5">
-            @forelse($laporan->verifikasi as $v)
-                <div class="relative flex gap-3 pb-5 last:pb-0">
+            <div class="relative border-l-2 border-slate-200 ml-3 space-y-6">
+                @forelse($timeline as $item)
+                    @php
+                        $isVerifikasi = $item['type'] === 'verifikasi';
+                        $data = $item['data'];
+                    @endphp
 
-                    @if(!$loop->last)
-                        <div class="absolute left-[11px] top-6 bottom-0 w-px bg-slate-200"></div>
-                    @endif
-
-                    <div class="relative z-10 w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 {{ $v->hasil_verifikasi === 'disetujui' ? 'bg-emerald-100' : 'bg-red-100' }}">
-                        <i data-lucide="{{ $v->hasil_verifikasi === 'disetujui' ? 'check' : 'x' }}"
-                           class="w-3 h-3 {{ $v->hasil_verifikasi === 'disetujui' ? 'text-emerald-600' : 'text-red-600' }}"></i>
-                    </div>
-
-                    <div class="flex-1 min-w-0">
-                        <div class="flex flex-wrap items-center gap-2 mb-1">
-                            <strong class="text-sm text-slate-900">
-                                {{ $v->jenis_verifikasi === 'verifikasi_awal' ? 'Verifikasi Awal' : 'Verifikasi Akhir' }}
-                            </strong>
-
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold {{ $v->hasil_verifikasi === 'disetujui' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700' }}">
-                                {{ ucfirst($v->hasil_verifikasi) }}
-                            </span>
+                    <div class="relative pl-6">
+                        {{-- Dot Icon --}}
+                        <div class="absolute -left-[17px] top-0.5 w-8 h-8 rounded-full flex items-center justify-center border-4 border-white
+                            {{ $isVerifikasi ? ($data->hasil_verifikasi === 'disetujui' ? 'bg-emerald-100' : 'bg-red-100') : 'bg-purple-100' }}">
+                            <i data-lucide="{{ $isVerifikasi ? ($data->hasil_verifikasi === 'disetujui' ? 'check' : 'x') : 'wrench' }}"
+                               class="w-3.5 h-3.5 {{ $isVerifikasi ? ($data->hasil_verifikasi === 'disetujui' ? 'text-emerald-600' : 'text-red-600') : 'text-purple-600' }}"></i>
                         </div>
 
-                        <p class="text-xs text-slate-600">
-                            oleh <strong class="text-slate-800">{{ $v->leader?->nama_user ?? '-' }}</strong>
-                        </p>
+                        {{-- Konten --}}
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2 mb-1">
+                                <strong class="text-sm text-slate-900">
+                                    @if($isVerifikasi)
+                                        {{ $data->jenis_verifikasi === 'verifikasi_awal' ? 'Verifikasi Awal' : 'Verifikasi Akhir' }}
+                                    @else
+                                        {{ config('laporin.repair_statuses.' . $data->status_pekerjaan, $data->status_pekerjaan) }}
+                                    @endif
+                                </strong>
 
-                        @if($v->catatan_verifikasi)
-                            <p class="text-xs text-slate-600 mt-1.5 italic">
-                                "{{ $v->catatan_verifikasi }}"
-                            </p>
-                        @endif
+                                @if($isVerifikasi)
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold {{ $data->hasil_verifikasi === 'disetujui' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700' }}">
+                                        {{ ucfirst($data->hasil_verifikasi) }}
+                                    </span>
+                                @endif
+                            </div>
 
-                        @if($v->created_at)
-                            <p class="text-[10px] text-slate-400 mt-1.5">
-                                {{ $v->created_at->format('d-m-Y H:i') }}
-                            </p>
-                        @endif
+                            <div class="flex items-center gap-2 text-xs text-slate-600 mb-2">
+                                <span>oleh <strong class="text-slate-800">{{ $isVerifikasi ? ($data->leader?->nama_user ?? '-') : ($data->teknisi?->nama_user ?? '-') }}</strong></span>
+                                {{-- BADGE ROLE --}}
+                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider
+                                    {{ $isVerifikasi ? 'bg-emerald-50 text-emerald-700' : 'bg-purple-50 text-purple-700' }}">
+                                    {{ $isVerifikasi ? 'Leader' : 'Teknisi' }}
+                                </span>
+                            </div>
+
+                            {{-- Detail Verifikasi --}}
+                            @if($isVerifikasi && $data->catatan_verifikasi)
+                                <p class="text-xs text-slate-600 italic bg-slate-50 p-2 rounded-lg border border-slate-100">
+                                    "{{ $data->catatan_verifikasi }}"
+                                </p>
+                            @endif
+
+                            {{-- Detail Perbaikan --}}
+                            @if(!$isVerifikasi)
+                                <div class="mt-2 space-y-1.5">
+                                    @if($data->tindakan)
+                                        <div class="flex gap-2 text-xs">
+                                            <span class="font-semibold text-slate-500 shrink-0">Tindakan:</span>
+                                            <span class="text-slate-700">{{ $data->tindakan }}</span>
+                                        </div>
+                                    @endif
+
+                                    @if($data->sparepart_diganti)
+                                        <div class="flex gap-2 text-xs">
+                                            <span class="font-semibold text-slate-500 shrink-0">Sparepart:</span>
+                                            <span class="text-slate-700">{{ $data->sparepart_diganti }}</span>
+                                        </div>
+                                    @endif
+
+                                    @if($data->catatan)
+                                        <div class="flex gap-2 text-xs">
+                                            <span class="font-semibold text-slate-500 shrink-0">Catatan:</span>
+                                            <span class="text-slate-700 italic">"{{ $data->catatan }}"</span>
+                                        </div>
+                                    @endif
+                                </div>
+                            @endif
+
+                            {{-- Waktu --}}
+                            @if($data->created_at)
+                                <p class="text-[10px] text-slate-400 mt-2">
+                                    {{ $data->created_at->format('d-m-Y H:i') }}
+                                </p>
+                            @endif
+                        </div>
                     </div>
-                </div>
-            @empty
-                <div class="py-8 text-center">
-                    <div class="flex flex-col items-center gap-2 text-slate-400">
-                        <i data-lucide="clock" class="w-8 h-8"></i>
-                        <p class="text-sm">Belum ada verifikasi.</p>
+                @empty
+                    <div class="py-8 text-center pl-6">
+                        <div class="flex flex-col items-center gap-2 text-slate-400">
+                            <i data-lucide="clock" class="w-8 h-8"></i>
+                            <p class="text-sm">Belum ada riwayat proses.</p>
+                        </div>
                     </div>
-                </div>
-            @endforelse
+                @endforelse
+            </div>
         </div>
     </div>
 
@@ -631,90 +704,10 @@
 
 
 {{-- ============================================ --}}
-{{-- CARD: RIWAYAT PERBAIKAN --}}
-{{-- ============================================ --}}
-<div class="rounded-2xl bg-white border border-slate-200 overflow-hidden mb-4 sm:mb-5">
-
-    <div class="px-4 sm:px-5 py-4 border-b border-slate-100 flex items-center gap-2">
-        <div class="w-8 h-8 rounded-lg bg-purple-100 flex items-center justify-center shrink-0">
-            <i data-lucide="wrench" class="w-4 h-4 text-purple-600"></i>
-        </div>
-
-        <h3 class="font-bold text-slate-900">Riwayat Perbaikan</h3>
-    </div>
-
-    <div class="p-4 sm:p-5">
-        <div class="space-y-4">
-            @forelse($laporan->riwayatPerbaikan as $r)
-                <div class="relative flex gap-3 pb-5 last:pb-0">
-
-                    @if(!$loop->last)
-                        <div class="absolute left-[11px] top-6 bottom-0 w-px bg-slate-200"></div>
-                    @endif
-
-                    <div class="relative z-10 w-6 h-6 rounded-full bg-purple-100 flex items-center justify-center shrink-0 mt-0.5">
-                        <i data-lucide="wrench" class="w-3 h-3 text-purple-600"></i>
-                    </div>
-
-                    <div class="flex-1 min-w-0">
-                        <div class="flex flex-wrap items-center gap-2 mb-1">
-                            <strong class="text-sm text-slate-900">
-                                {{ config('laporin.repair_statuses.' . $r->status_pekerjaan, $r->status_pekerjaan) }}
-                            </strong>
-                        </div>
-
-                        <p class="text-xs text-slate-600">
-                            oleh <strong class="text-slate-800">{{ $r->teknisi?->nama_user ?? '-' }}</strong>
-                        </p>
-
-                        <div class="mt-2 space-y-1.5">
-                            @if($r->tindakan)
-                                <div class="flex gap-2 text-xs">
-                                    <span class="font-semibold text-slate-500 shrink-0">Tindakan:</span>
-                                    <span class="text-slate-700">{{ $r->tindakan }}</span>
-                                </div>
-                            @endif
-
-                            @if($r->sparepart_diganti)
-                                <div class="flex gap-2 text-xs">
-                                    <span class="font-semibold text-slate-500 shrink-0">Sparepart:</span>
-                                    <span class="text-slate-700">{{ $r->sparepart_diganti }}</span>
-                                </div>
-                            @endif
-
-                            @if($r->catatan)
-                                <div class="flex gap-2 text-xs">
-                                    <span class="font-semibold text-slate-500 shrink-0">Catatan:</span>
-                                    <span class="text-slate-700 italic">"{{ $r->catatan }}"</span>
-                                </div>
-                            @endif
-                        </div>
-
-                        @if($r->created_at)
-                            <p class="text-[10px] text-slate-400 mt-2">
-                                {{ $r->created_at->format('d-m-Y H:i') }}
-                            </p>
-                        @endif
-                    </div>
-                </div>
-            @empty
-                <div class="py-8 text-center">
-                    <div class="flex flex-col items-center gap-2 text-slate-400">
-                        <i data-lucide="wrench" class="w-8 h-8"></i>
-                        <p class="text-sm">Belum ada riwayat perbaikan.</p>
-                    </div>
-                </div>
-            @endforelse
-        </div>
-    </div>
-</div>
-
-
-{{-- ============================================ --}}
 {{-- CARD: FORM UPDATE STATUS PERBAIKAN TEKNISI --}}
 {{-- ============================================ --}}
 @if($canUpdatePerbaikan)
-    <div id="perbaikan" class="rounded-2xl bg-white border border-slate-200 overflow-hidden scroll-mt-20">
+    <div id="perbaikan" class="rounded-2xl bg-white border border-slate-200 overflow-hidden scroll-mt-20 mb-4 sm:mb-5">
 
         <div class="px-4 sm:px-5 py-4 border-b border-slate-100 flex items-center gap-2">
             <div class="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center shrink-0">

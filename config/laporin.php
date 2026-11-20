@@ -1,3 +1,4 @@
+
 <?php
 
 return [
@@ -48,7 +49,7 @@ return [
 
         // Shift
         'shift.read' => 'Melihat shift',
-        'shift.create' => 'Menambah shift',
+        'shift.create' => 'Membuat shift',
         'shift.update' => 'Mengubah shift',
         'shift.delete' => 'Menghapus shift',
 
@@ -62,7 +63,7 @@ return [
         'mesin.read' => 'Melihat mesin',
         'mesin.create' => 'Menambah mesin',
         'mesin.update' => 'Mengubah mesin',
-        'mesin.delete' => 'Menghapus mesin',
+        'mesin.delete' => 'Mengarsipkan mesin',
 
         // Preventive Maintenance
         'maintenance.read' => 'Melihat jadwal preventive maintenance',
@@ -106,41 +107,84 @@ return [
                 'dashboard.machines_attention',
             ],
         ],
+
         'users' => [
             'label' => 'Manajemen User',
             'description' => 'Pengelolaan data pengguna dan pengaturan NIK.',
-            'permissions' => ['user.read', 'user.create', 'user.update', 'user.delete'],
+            'permissions' => [
+                'user.read',
+                'user.create',
+                'user.update',
+                'user.delete',
+            ],
         ],
+
         'roles' => [
             'label' => 'Role dan Hak Akses',
             'description' => 'Pengelolaan role dan permission.',
-            'permissions' => ['role.read', 'role.create', 'role.update', 'role.delete'],
+            'permissions' => [
+                'role.read',
+                'role.create',
+                'role.update',
+                'role.delete',
+            ],
         ],
+
         'gedung' => [
             'label' => 'Master Gedung',
             'description' => 'Pengelolaan data gedung.',
-            'permissions' => ['gedung.read', 'gedung.create', 'gedung.update', 'gedung.delete'],
+            'permissions' => [
+                'gedung.read',
+                'gedung.create',
+                'gedung.update',
+                'gedung.delete',
+            ],
         ],
+
         'line' => [
             'label' => 'Master Line Produksi',
             'description' => 'Pengelolaan data line produksi.',
-            'permissions' => ['line.read', 'line.create', 'line.update', 'line.delete'],
+            'permissions' => [
+                'line.read',
+                'line.create',
+                'line.update',
+                'line.delete',
+            ],
         ],
+
         'shift' => [
             'label' => 'Master Shift',
             'description' => 'Pengelolaan jadwal shift.',
-            'permissions' => ['shift.read', 'shift.create', 'shift.update', 'shift.delete'],
+            'permissions' => [
+                'shift.read',
+                'shift.create',
+                'shift.update',
+                'shift.delete',
+            ],
         ],
+
         'shift_rotation' => [
             'label' => 'Rotasi Shift',
             'description' => 'Pengelolaan jadwal rotasi shift.',
-            'permissions' => ['shift_rotation.read', 'shift_rotation.create', 'shift_rotation.update', 'shift_rotation.assign'],
+            'permissions' => [
+                'shift_rotation.read',
+                'shift_rotation.create',
+                'shift_rotation.update',
+                'shift_rotation.assign',
+            ],
         ],
+
         'mesin' => [
             'label' => 'Master Mesin',
-            'description' => 'Pengelolaan data mesin.',
-            'permissions' => ['mesin.read', 'mesin.create', 'mesin.update', 'mesin.delete'],
+            'description' => 'Melihat, menambah, mengubah, dan mengarsipkan data mesin.',
+            'permissions' => [
+                'mesin.read',
+                'mesin.create',
+                'mesin.update',
+                'mesin.delete',
+            ],
         ],
+
         'maintenance' => [
             'label' => 'Preventive Maintenance',
             'description' => 'Pengelolaan jadwal dan pencatatan pelaksanaan preventive maintenance.',
@@ -150,6 +194,7 @@ return [
                 'maintenance.complete',
             ],
         ],
+
         'laporan' => [
             'label' => 'Laporan Kerusakan',
             'description' => 'Pelaporan, verifikasi, antrean, dan perbaikan.',
@@ -162,10 +207,13 @@ return [
                 'laporan.repair',
             ],
         ],
+
         'audit' => [
             'label' => 'Audit dan Aktivitas',
             'description' => 'Akses terhadap catatan aktivitas sistem.',
-            'permissions' => ['audit.read'],
+            'permissions' => [
+                'audit.read',
+            ],
         ],
     ],
 
@@ -209,6 +257,7 @@ return [
                 'audit.read',
             ],
         ],
+
         'operator' => [
             'label' => 'Operator Production',
             'permissions' => [
@@ -219,6 +268,7 @@ return [
                 'laporan.history',
             ],
         ],
+
         'leader_area' => [
             'label' => 'Leader Area',
             'permissions' => [
@@ -230,6 +280,7 @@ return [
                 'laporan.final_verify',
             ],
         ],
+
         'teknisi' => [
             'label' => 'Teknisi',
             'permissions' => [
@@ -241,6 +292,7 @@ return [
                 'laporan.repair',
             ],
         ],
+
         'maintenance_support' => [
             'label' => 'Maintenance Support',
             'permissions' => [
@@ -255,6 +307,7 @@ return [
                 'maintenance.complete',
             ],
         ],
+
         'ceo' => [
             'label' => 'CEO/Supervisor',
             'permissions' => [

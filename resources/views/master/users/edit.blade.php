@@ -162,13 +162,13 @@
                     <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Status User</label>
                     <div class="pt-1">
                         @if($user->status_aktif)
-                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-fulltext-xs font-semibold
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold
                                          bg-green-50 text-green-700">
                                 <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>
                                 Aktif
                             </span>
                         @else
-                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-fulltext-xs font-semibold
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold
                                          bg-red-50 text-red-700">
                                 <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
                                 Nonaktif
@@ -212,7 +212,7 @@
                 <div>
                     <h3 class="font-bold text-slate-900">Data Administrasi</h3>
                     <p class="text-xs text-slate-500">
-                        Data Entry dapat mengubah role, tanggal join, status akun, dan pengaturan rotasi shift.
+                        Data Entry dapat mengubah role, tanggal masuk, tanggal keluar, status akun, dan pengaturan rotasi shift.
                     </p>
                 </div>
             </div>
@@ -222,31 +222,59 @@
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 
-                {{-- TANGGAL JOIN --}}
+                {{-- TANGGAL MASUK --}}
                 <div>
                     <label for="tanggal_join" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                        Tanggal Join
+                        Tanggal Masuk
                     </label>
-                    <input type="date"
-                           name="tanggal_join"
-                           id="tanggal_join"
-                           value="{{ old('tanggal_join', optional($user->tanggal_join)->format('Y-m-d')) }}"
-                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-whitetext-sm text-slate-900
-                                  focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition">
+                    <div class="relative">
+                        <i data-lucide="calendar-days" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
+                        <input type="date"
+                               name="tanggal_join"
+                               id="tanggal_join"
+                               value="{{ old('tanggal_join', optional($user->tanggal_join)->format('Y-m-d')) }}"
+                               class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900
+                                      focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition">
+                        {{-- Tombol Clear (X) Tanggal Masuk --}}
+                        <button type="button" 
+                                onclick="document.getElementById('tanggal_join').value = ''"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition"
+                                title="Hapus Tanggal Masuk">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    @error('tanggal_join')
+                        <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
+                    @enderror
                 </div>
 
-                {{-- TANGGAL BERAKHIR JOIN --}}
+                {{-- TANGGAL KELUAR --}}
                 <div>
                     <label for="tanggal_berakhir_join" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                        Tanggal Berakhir Join
+                        Tanggal Keluar
                     </label>
-                    <input type="date"
-                           name="tanggal_berakhir_join"
-                           id="tanggal_berakhir_join"
-                           value="{{ old('tanggal_berakhir_join', optional($user->tanggal_berakhir_join)->format('Y-m-d')) }}"
-                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-whitetext-sm text-slate-900
-                                  focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition">
-                    <p class="text-xs text-slate-400 mt-1.5">Kosongkan apabila tidak memiliki tanggal berakhir join.</p>
+                    <div class="relative">
+                        <i data-lucide="calendar-x" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
+                        <input type="date"
+                               name="tanggal_berakhir_join"
+                               id="tanggal_berakhir_join"
+                               value="{{ old('tanggal_berakhir_join', optional($user->tanggal_berakhir_join)->format('Y-m-d')) }}"
+                               min="{{ optional($user->tanggal_join)->format('Y-m-d') }}"
+                               class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900
+                                      focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition">
+                        
+                        {{-- Tombol Clear (X) Tanggal Keluar --}}
+                        <button type="button" 
+                                onclick="document.getElementById('tanggal_berakhir_join').value = ''"
+                                class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition"
+                                title="Hapus Tanggal Keluar">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-1.5">*Kosongkan jika user masih aktif bekerja.</p>
+                    @error('tanggal_berakhir_join')
+                        <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
+                    @enderror
                 </div>
 
 
@@ -313,7 +341,7 @@
                 {{-- ALASAN NONAKTIF (muncul saat nonaktif)       --}}
                 {{-- ============================================ --}}
                 <div class="md:col-span-2 {{ $statusAktif ? 'hidden' : '' }}" id="alasan-wrapper">
-                    <label for="alasan_nonaktif" class="block text-xs font-semibold text-slate-500uppercase tracking-wider mb-2">
+                    <label for="alasan_nonaktif" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
                         Alasan Nonaktif <span class="text-red-500">*</span>
                     </label>
                     <div class="relative">
@@ -355,16 +383,20 @@
                         <label for="id_jadwal_rotasi" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
                             Jadwal Rotasi
                         </label>
-                        <select name="id_jadwal_rotasi" id="id_jadwal_rotasi"
-                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 transition">
-                            <option value="">-- Tidak menggunakan rotasi --</option>
-                            @foreach(($jadwalRotasi ?? collect()) as $jadwal)
-                                <option value="{{ $jadwal->id_jadwal_rotasi }}"
-                                    {{ (string) old('id_jadwal_rotasi', $anggotaRotasi?->id_jadwal_rotasi) === (string) $jadwal->id_jadwal_rotasi ? 'selected' : '' }}>
-                                    {{ $jadwal->nama_jadwal }} (setiap {{ $jadwal->interval_hari }} hari)
-                                </option>
-                            @endforeach
-                        </select>
+                        <div class="relative">
+                            <i data-lucide="calendar" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none z-10"></i>
+                            <select name="id_jadwal_rotasi" id="id_jadwal_rotasi"
+                                    class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 transition appearance-none">
+                                <option value="">-- Tidak menggunakan rotasi --</option>
+                                @foreach(($jadwalRotasi ?? collect()) as $jadwal)
+                                    <option value="{{ $jadwal->id_jadwal_rotasi }}"
+                                        {{ (string) old('id_jadwal_rotasi', $anggotaRotasi?->id_jadwal_rotasi) === (string) $jadwal->id_jadwal_rotasi ? 'selected' : '' }}>
+                                        {{ $jadwal->nama_jadwal }} (setiap {{ $jadwal->interval_hari }} hari)
+                                    </option>
+                                @endforeach
+                            </select>
+                            <i data-lucide="chevron-down" class="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
+                        </div>
                         @error('id_jadwal_rotasi')
                             <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
                         @enderror
@@ -374,9 +406,12 @@
                         <label for="tanggal_mulai_rotasi" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
                             Tanggal Mulai Rotasi
                         </label>
-                        <input type="date" name="tanggal_mulai_rotasi" id="tanggal_mulai_rotasi"
-                               value="{{ old('tanggal_mulai_rotasi', optional($anggotaRotasi?->tanggal_mulai_rotasi)->format('Y-m-d')) }}"
-                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 transition">
+                        <div class="relative">
+                            <i data-lucide="calendar-days" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
+                            <input type="date" name="tanggal_mulai_rotasi" id="tanggal_mulai_rotasi"
+                                   value="{{ old('tanggal_mulai_rotasi', optional($anggotaRotasi?->tanggal_mulai_rotasi)->format('Y-m-d')) }}"
+                                   class="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 transition">
+                        </div>
                         @error('tanggal_mulai_rotasi')
                             <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
                         @enderror
@@ -477,7 +512,7 @@
 
                     {{-- KONFIRMASI --}}
                     <div>
-                        <label for="password_baru_confirmation" class="block text-xs font-semiboldtext-slate-500 uppercase tracking-wider mb-2">
+                        <label for="password_baru_confirmation" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
                             Konfirmasi Password
                         </label>
                         <div class="relative">
@@ -522,6 +557,9 @@
 {{-- ============================================ --}}
 <script>
     document.addEventListener('DOMContentLoaded', function () {
+        // ============================================
+        // Toggle Status Akun
+        // ============================================
         const checkbox     = document.getElementById('status_aktif');
         const wrapper      = document.getElementById('status-wrapper');
         const label        = document.getElementById('status-label');
@@ -530,39 +568,63 @@
         const alasanWrap   = document.getElementById('alasan-wrapper');
         const alasanInput  = document.getElementById('alasan_nonaktif');
 
-        if (!checkbox) return;
+        if (checkbox) {
+            function updateUI() {
+                const active = checkbox.checked;
 
-        function updateUI() {
-            const active = checkbox.checked;
+                wrapper.classList.toggle('border-emerald-200', active);
+                wrapper.classList.toggle('bg-emerald-50', active);
+                wrapper.classList.toggle('border-slate-200', !active);
+                wrapper.classList.toggle('bg-slate-50', !active);
 
-            wrapper.classList.toggle('border-emerald-200', active);
-            wrapper.classList.toggle('bg-emerald-50', active);
-            wrapper.classList.toggle('border-slate-200', !active);
-            wrapper.classList.toggle('bg-slate-50', !active);
+                label.textContent = active ? 'Aktif' : 'Nonaktif';
+                badgeTxt.textContent = active ? 'Dapat Login' : 'Tidak Dapat Login';
 
-            label.textContent = active ? 'Aktif' : 'Nonaktif';
-            badgeTxt.textContent = active ? 'Dapat Login' : 'Tidak Dapat Login';
+                badge.classList.toggle('bg-emerald-100', active);
+                badge.classList.toggle('text-emerald-700', active);
+                badge.classList.toggle('bg-slate-200', !active);
+                badge.classList.toggle('text-slate-600', !active);
 
-            badge.classList.toggle('bg-emerald-100', active);
-            badge.classList.toggle('text-emerald-700', active);
-            badge.classList.toggle('bg-slate-200', !active);
-            badge.classList.toggle('text-slate-600', !active);
+                const dot = badge.querySelector('span');
+                if (dot) {
+                    dot.classList.toggle('bg-emerald-500', active);
+                    dot.classList.toggle('bg-slate-400', !active);
+                }
 
-            const dot = badge.querySelector('span');
-            if (dot) {
-                dot.classList.toggle('bg-emerald-500', active);
-                dot.classList.toggle('bg-slate-400', !active);
+                if (alasanWrap) {
+                    alasanWrap.classList.toggle('hidden', active);
+                }
+                if (alasanInput) {
+                    alasanInput.required = !active;
+                }
             }
 
-            if (alasanWrap) {
-                alasanWrap.classList.toggle('hidden', active);
-            }
-            if (alasanInput) {
-                alasanInput.required = !active;
-            }
+            checkbox.addEventListener('change', updateUI);
+            updateUI();
         }
 
-        checkbox.addEventListener('change', updateUI);
-        updateUI();
+        // ============================================
+        // Logika Tanggal: Min Date Tanggal Keluar
+        // ============================================
+        const tanggalJoin = document.getElementById('tanggal_join');
+        const tanggalKeluar = document.getElementById('tanggal_berakhir_join');
+
+        if (tanggalJoin && tanggalKeluar) {
+            // Saat tanggal masuk berubah, update min tanggal keluar
+            tanggalJoin.addEventListener('change', function() {
+                // Jika tanggal masuk dikosongkan (via tombol X atau hapus manual)
+                if (!this.value) {
+                    tanggalKeluar.removeAttribute('min');
+                    return; // Hentikan eksekusi, jangan reset tanggal keluar
+                }
+
+                tanggalKeluar.min = this.value;
+                
+                // Jika tanggal keluar sebelumnya lebih kecil dari tanggal masuk baru, reset
+                if (tanggalKeluar.value && tanggalKeluar.value < this.value) {
+                    tanggalKeluar.value = '';
+                }
+            });
+        }
     });
 </script>

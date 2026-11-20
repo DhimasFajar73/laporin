@@ -68,7 +68,7 @@
         </div>
 
 
-        {{-- MESIN --}}
+        {{-- MESIN (REVISI: Disable Mesin Maintenance) --}}
         <div>
             <label for="id_mesin" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
                 Mesin <span class="text-red-500">*</span>
@@ -85,12 +85,20 @@
                 >
                     <option value="">-- Pilih Mesin --</option>
                     @foreach ($mesin as $m)
+                        @php
+                            // Cek apakah mesin sedang dalam perbaikan/rusak
+                            $isUnavailable = in_array($m->kondisi_mesin, ['maintenance', 'rusak_ringan', 'rusak_berat']);
+                        @endphp
                         <option value="{{ $m->id_mesin }}"
                                 data-line-id="{{ $m->id_line_produksi }}"
+                                @if($isUnavailable) disabled @endif
                                 @selected((string) $selectedMesin === (string) $m->id_mesin)>
                             {{ $m->kode_mesin }} · {{ $m->nama_mesin }}
                             @if ($m->line)
                                 ({{ $m->line->kode_line }})
+                            @endif
+                            @if($isUnavailable)
+                                - [Sedang Maintenance/Rusak]
                             @endif
                         </option>
                     @endforeach
@@ -179,7 +187,7 @@
 
 
 {{-- ============================================ --}}
-{{-- SECTION: DESKRIPSI KERUSAKAN                  --}}
+{{-- SECTION: DESKRIPSI KERUSAKAN (REVISI: Minlength) --}}
 {{-- ============================================ --}}
 <div>
 
@@ -199,6 +207,7 @@
             id="deskripsi_kerusakan"
             rows="6"
             required
+            minlength="15"
             maxlength="2000"
             placeholder="Contoh: Mesin mengeluarkan suara tidak normal saat dioperasikan, ada asap dari bagian motor, dan getaran berlebih pada area poros utama..."
             class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-900
@@ -210,7 +219,7 @@
         <div class="flex items-center justify-between mt-1.5">
             <p class="text-xs text-slate-400">
                 <i data-lucide="info" class="w-3 h-3 inline-block -mt-0.5"></i>
-                Semakin detail, semakin cepat ditangani.
+                Minimal 15 karakter. Semakin detail, semakin cepat ditangani.
             </p>
             <p class="text-xs text-slate-400">
                 <span id="char-counter">0</span> / 2000
@@ -269,6 +278,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 if (String(option.dataset.lineId) === String(selectedLine)) {
                     const clonedOption = option.cloneNode(true);
+
+                    // Pastikan status disabled ikut tersalin
+                    if (option.hasAttribute('disabled')) {
+                        clonedOption.setAttribute('disabled', 'disabled');
+                    }
 
                     if (keepCurrent && String(option.value) === String(currentMesin)) {
                         clonedOption.selected = true;

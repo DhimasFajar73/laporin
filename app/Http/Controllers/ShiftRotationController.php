@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\ShiftRotationService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Pagination\LengthAwarePaginator; // <-- TAMBAHKAN IMPORT INI
 
 class ShiftRotationController extends Controller
 {
@@ -220,7 +221,6 @@ class ShiftRotationController extends Controller
             }
         }
 
-        // ✅ UDAH DIUBAH KE 'master.shift-rotation.jadwal-saya'
         return view('master.shift-rotation.jadwal-saya', compact(
             'user',
             'anggotaRotasi',
@@ -274,11 +274,33 @@ class ShiftRotationController extends Controller
             }
         }
 
-        return view('master.kalender-jadwal.index', compact(
-            'jadwalAktif',
-            'jadwalDipilih',
-            'kalender'
-        ));
+        // ============================================
+        // PROSES PAGINASI MANUAL
+        // ============================================
+        $perPage = 10; // Jumlah baris per halaman
+        $page = $request->input('page', 1);
+        $offset = ($page * $perPage) - $perPage;
+
+        // Potong array sesuai halaman
+        $kalenderPage = array_slice($kalender, $offset, $perPage, true);
+
+        // Buat LengthAwarePaginator
+        $paginatedKalender = new LengthAwarePaginator(
+            $kalenderPage,
+            count($kalender), // Total semua data
+            $perPage,
+            $page,
+            [
+                'path' => $request->url(),
+                'query' => $request->query(), // Pertahankan filter ?jadwal=
+            ]
+        );
+
+        return view('master.kalender-jadwal.index', [
+            'jadwalAktif' => $jadwalAktif,
+            'jadwalDipilih' => $jadwalDipilih,
+            'kalender' => $paginatedKalender, // <-- Kirim data yang sudah dipaginasi
+        ]);
     }
 
 }

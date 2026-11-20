@@ -1,33 +1,21 @@
 <?php
 
-namespace App\Notifications;
+namespace App\Http\Controllers;
 
-use App\Models\LaporanKerusakan;
-use Illuminate\Bus\Queueable;
-use Illuminate\Notifications\Notification;
+use Illuminate\Http\Request;
 
-class LaporanStatusNotification extends Notification
+class NotificationController extends Controller
 {
-    use Queueable;
-
-    public function __construct(
-        public LaporanKerusakan $laporan,
-        public string $pesan,
-    ) {}
-
-    public function via(object $notifiable): array
+    public function index()
     {
-        return ['database'];
-    }
+        // Mengambil semua notifikasi user yang login, diurutkan dari terbaru, dengan paginasi 10 per halaman
+        $notifications = auth()->user()->notifications()->paginate(10);
+        
+        // (Opsional) Tandai semua notifikasi sebagai dibaca saat halaman ini dibuka
+        // Hapus tanda komentar di bawah jika ingin notifikasi otomatis hilang tanda "belum dibaca" saat halaman dibuka.
+        
+        // auth()->user()->unreadNotifications->markAsRead();
 
-    public function toArray(object $notifiable): array
-    {
-        return [
-            'laporan_id' => $this->laporan->id_laporan_kerusakan,
-            'nomor_tiket' => $this->laporan->nomor_tiket,
-            'status' => $this->laporan->status_laporan,
-            'pesan' => $this->pesan,
-            'url' => route('laporan.show', $this->laporan->id_laporan_kerusakan),
-        ];
+        return view('notifications.index', compact('notifications'));
     }
 }

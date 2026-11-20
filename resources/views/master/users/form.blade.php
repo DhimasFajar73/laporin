@@ -34,6 +34,14 @@
     | Default: aktif
     */
     $statusAktif = (bool) old('status_aktif', $user->status_aktif ?? true);
+
+    /*
+    |--------------------------------------------------------------------------
+    | Tanggal Masuk & Keluar (Untuk Validasi UI)
+    |--------------------------------------------------------------------------
+    */
+    $tanggalJoin = old('tanggal_join', isset($user) && $user->tanggal_join ? $user->tanggal_join->format('Y-m-d') : '');
+    $tanggalKeluar = old('tanggal_keluar', isset($user) && $user->tanggal_keluar ? $user->tanggal_keluar->format('Y-m-d') : '');
 @endphp
 
 
@@ -227,6 +235,82 @@
             @enderror
         </div>
 
+    </div>
+</div>
+
+
+{{-- ============================================ --}}
+{{-- SECTION: MASA KERJA                           --}}
+{{-- ============================================ --}}
+<div class="mb-6">
+    <div class="flex items-center gap-2 mb-4">
+        <div class="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center shrink-0">
+            <i data-lucide="briefcase" class="w-4 h-4 text-amber-600"></i>
+        </div>
+        <div>
+            <h3 class="font-bold text-slate-900">Masa Kerja</h3>
+            <p class="text-xs text-slate-500">Tentukan tanggal masuk dan keluar user.</p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {{-- TANGGAL MASUK --}}
+        <div>
+            <label for="tanggal_join" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
+                Tanggal Masuk
+            </label>
+            <div class="relative">
+                <i data-lucide="calendar-days" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
+                <input
+                    type="date"
+                    name="tanggal_join"
+                    id="tanggal_join"
+                    value="{{ $tanggalJoin }}"
+                    class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900
+                           focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition"
+                >
+                {{-- Tombol Clear (X) Tanggal Masuk --}}
+                <button type="button" 
+                        onclick="document.getElementById('tanggal_join').value = ''"
+                        class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition"
+                        title="Hapus Tanggal Masuk">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            @error('tanggal_join')
+                <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
+            @enderror
+        </div>
+
+        {{-- TANGGAL KELUAR --}}
+        <div>
+            <label for="tanggal_keluar" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
+                Tanggal Keluar
+            </label>
+            <div class="relative">
+                <i data-lucide="calendar-x" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
+                <input
+                    type="date"
+                    name="tanggal_keluar"
+                    id="tanggal_keluar"
+                    value="{{ $tanggalKeluar }}"
+                    min="{{ $tanggalJoin }}"
+                    class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900
+                           focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition"
+                >
+                {{-- Tombol Clear (X) Tanggal Keluar --}}
+                <button type="button" 
+                        onclick="document.getElementById('tanggal_keluar').value = ''"
+                        class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition"
+                        title="Hapus Tanggal Keluar">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-1.5">*Kosongkan jika user masih aktif bekerja.</p>
+            @error('tanggal_keluar')
+                <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
+            @enderror
+        </div>
     </div>
 </div>
 
@@ -515,6 +599,30 @@
 
             statusCheckbox.addEventListener('change', updateStatusUI);
             updateStatusUI();
+        }
+
+        // ============================================
+        // Logika Tanggal: Min Date Tanggal Keluar
+        // ============================================
+        const tanggalJoin = document.getElementById('tanggal_join');
+        const tanggalKeluar = document.getElementById('tanggal_keluar');
+
+        if (tanggalJoin && tanggalKeluar) {
+            // Saat tanggal masuk berubah, update min tanggal keluar
+            tanggalJoin.addEventListener('change', function() {
+                // Jika tanggal masuk dikosongkan (via tombol X atau hapus manual)
+                if (!this.value) {
+                    tanggalKeluar.removeAttribute('min');
+                    return; // Hentikan eksekusi, jangan reset tanggal keluar
+                }
+
+                tanggalKeluar.min = this.value;
+                
+                // Jika tanggal keluar sebelumnya lebih kecil dari tanggal masuk baru, reset
+                if (tanggalKeluar.value && tanggalKeluar.value < this.value) {
+                    tanggalKeluar.value = '';
+                }
+            });
         }
     });
 

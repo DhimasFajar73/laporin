@@ -1,8 +1,13 @@
+import Chart from 'chart.js/auto';
+window.Chart = Chart;
+
 import './bootstrap';
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
+
 window.Pusher = Pusher;
 const meta = document.querySelector('meta[name="csrf-token"]');
+
 window.Echo = new Echo({
     broadcaster: 'reverb',
     key: import.meta.env.VITE_REVERB_APP_KEY,
@@ -14,6 +19,7 @@ window.Echo = new Echo({
     authEndpoint: '/broadcasting/auth',
     auth: { headers: { 'X-CSRF-TOKEN': meta?.content ?? '' } },
 });
+
 window.Echo.private('laporin').listen('.laporan.updated', (event) => {
     const title = event?.laporan?.nomor_tiket ?? 'Laporan';
     const status = event?.laporan?.status_label ?? event?.laporan?.status ?? '';
@@ -29,7 +35,10 @@ window.Echo.private('laporin').listen('.laporan.updated', (event) => {
         fetch('/dashboard/realtime', { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
             .then(r => r.json()).then(data => {
                 const s = data.stats ?? {};
-                ['total','menunggu','proses','selesai','mesin'].forEach(k => { const el = document.getElementById('stat-'+k); if (el) el.textContent = s[k === 'total' ? 'total_laporan' : k] ?? 0; });
+                ['total','menunggu','proses','selesai','mesin'].forEach(k => { 
+                    const el = document.getElementById('stat-'+k); 
+                    if (el) el.textContent = s[k === 'total' ? 'total_laporan' : k] ?? 0; 
+                });
             }).catch(() => {});
     }
 });

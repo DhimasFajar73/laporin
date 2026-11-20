@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="id">
 <head>
@@ -16,7 +17,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    
+
     {{-- ALPINE.JS UNTUK DROPDOWN --}}
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
@@ -216,12 +217,26 @@
                         <a
                             href="{{ route('mesin.index') }}"
                             class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition
-                            {{ request()->routeIs('mesin.*')
+                            {{ request()->routeIs('mesin.*') && !request()->routeIs('mesin.arsip')
                                 ? 'bg-brand-300 text-slate-900'
                                 : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
                         >
                             <i data-lucide="cpu" class="w-[18px] h-[18px] shrink-0"></i>
                             <span>Mesin</span>
+                        </a>
+                    @endaccess
+
+                    {{-- ARSIP MESIN --}}
+                    @access('mesin.read')
+                        <a
+                            href="{{ route('mesin.arsip') }}"
+                            class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition
+                            {{ request()->routeIs('mesin.arsip')
+                                ? 'bg-brand-300 text-slate-900'
+                                : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}"
+                        >
+                            <i data-lucide="archive" class="w-[18px] h-[18px] shrink-0"></i>
+                            <span>Arsip Mesin</span>
                         </a>
                     @endaccess
 
@@ -354,7 +369,7 @@
                             <span>Kalender Jadwal</span>
                         </a>
                     @endaccess
-                    
+
                 </nav>
 
                 {{-- LOGOUT --}}
@@ -415,11 +430,11 @@
 
                         {{-- TOMBOL NOTIFIKASI (BEL) --}}
                         <div x-data="{ open: false }" class="relative">
-                            
+
                             <button @click="open = !open" @click.away="open = false" type="button"
-                                    class="relative p-2.5 rounded-xl bg-slate-50 border border-slate-100 
+                                    class="relative p-2.5 rounded-xl bg-slate-50 border border-slate-100
                                            hover:bg-slate-100 transition text-slate-600 focus:outline-none focus:ring-2 focus:ring-slate-900">
-                                
+
                                 <i data-lucide="bell" class="w-5 h-5"></i>
 
                                 @if(isset($unreadCount) && $unreadCount > 0)
@@ -430,11 +445,11 @@
                                 @endif
                             </button>
 
-                            <div x-show="open" 
+                            <div x-show="open"
                                  x-transition.opacity.duration.200ms
                                  x-cloak
                                  class="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden z-50">
-                                
+
                                 <div class="px-4 py-3 border-b border-slate-100 flex justify-between items-center bg-slate-50">
                                     <h3 class="font-bold text-slate-900 text-sm">Notifikasi</h3>
                                     @if(isset($unreadCount) && $unreadCount > 0)
@@ -450,15 +465,15 @@
                                             $data = $notif->data;
                                             $isUnread = is_null($notif->read_at);
                                         @endphp
-                                        
-                                        <a href="{{ route('notifications.read', $notif->id) }}" 
+
+                                        <a href="{{ route('notifications.read', $notif->id) }}"
                                            class="block px-4 py-3 border-b border-slate-50 hover:bg-slate-50 transition {{ $isUnread ? 'bg-blue-50/30' : '' }}">
                                             <div class="flex gap-3">
-                                                <div class="w-8 h-8 rounded-full shrink-0 flex items-center justify-center 
+                                                <div class="w-8 h-8 rounded-full shrink-0 flex items-center justify-center
                                                             {{ $isUnread ? 'bg-blue-100 text-blue-600' : 'bg-slate-100 text-slate-500' }}">
                                                     <i data-lucide="info" class="w-4 h-4"></i>
                                                 </div>
-                                                
+
                                                 <div>
                                                     <p class="text-sm text-slate-800 leading-snug {{ $isUnread ? 'font-semibold' : '' }}">
                                                         {{ $data['pesan'] ?? 'Ada update baru' }}
@@ -478,7 +493,7 @@
                                 </div>
 
                                 <div class="p-3 border-t border-slate-100 text-center bg-slate-50">
-                                    <a href="#" class="text-xs font-semibold text-slate-600 hover:text-slate-900">
+                                    <a href="{{ route('notifications.index') }}" class="text-xs font-semibold text-slate-600 hover:text-slate-900">
                                         Lihat Semua Notifikasi
                                     </a>
                                 </div>

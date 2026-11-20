@@ -203,11 +203,65 @@
 
 
         {{-- ============================================ --}}
-        {{-- PAGINATION                                    --}}
+        {{-- PAGINATION (REVISI: Sebelumnya, Angka, Berikutnya) --}}
         {{-- ============================================ --}}
         @if($gedung->hasPages())
-            <div class="mt-5 pt-5 border-t border-slate-100">
-                {{ $gedung->links('pagination.simple') }}
+            <div class="mt-5 flex flex-col gap-4 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+
+                {{-- INFORMASI JUMLAH GEDUNG --}}
+                <p class="text-xs text-slate-500">
+                    Menampilkan
+                    <span class="font-semibold text-slate-700">{{ $gedung->firstItem() ?? 0 }}</span>
+                    sampai
+                    <span class="font-semibold text-slate-700">{{ $gedung->lastItem() ?? 0 }}</span>
+                    dari
+                    <span class="font-semibold text-slate-700">{{ $gedung->total() }}</span>
+                    gedung
+                </p>
+
+                {{-- NAVIGASI HALAMAN --}}
+                <nav aria-label="Navigasi halaman gedung" class="flex flex-wrap items-center gap-1.5">
+
+                    {{-- Tombol Sebelumnya --}}
+                    @if($gedung->onFirstPage())
+                        <span class="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-400 opacity-70">
+                            <i data-lucide="chevron-left" class="h-4 w-4"></i>
+                            <span class="hidden sm:inline">Sebelumnya</span>
+                        </span>
+                    @else
+                        <a href="{{ $gedung->appends(request()->query())->previousPageUrl() }}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+                            <i data-lucide="chevron-left" class="h-4 w-4"></i>
+                            <span class="hidden sm:inline">Sebelumnya</span>
+                        </a>
+                    @endif
+
+                    {{-- Deretan Angka Halaman --}}
+                    @foreach ($gedung->appends(request()->query())->getUrlRange(1, $gedung->lastPage()) as $page => $url)
+                        @if ($page == $gedung->currentPage())
+                            <span class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white min-w-[36px]">
+                                {{ $page }}
+                            </span>
+                        @else
+                            <a href="{{ $url }}" class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 min-w-[36px]">
+                                {{ $page }}
+                            </a>
+                        @endif
+                    @endforeach
+
+                    {{-- Tombol Berikutnya --}}
+                    @if($gedung->hasMorePages())
+                        <a href="{{ $gedung->appends(request()->query())->nextPageUrl() }}" class="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">
+                            <span class="hidden sm:inline">Berikutnya</span>
+                            <i data-lucide="chevron-right" class="h-4 w-4"></i>
+                        </a>
+                    @else
+                        <span class="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-400 opacity-70">
+                            <span class="hidden sm:inline">Berikutnya</span>
+                            <i data-lucide="chevron-right" class="h-4 w-4"></i>
+                        </span>
+                    @endif
+
+                </nav>
             </div>
         @endif
 

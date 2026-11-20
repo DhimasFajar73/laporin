@@ -85,7 +85,7 @@ class LeaderLaporanController extends Controller
     /**
      * Antrean laporan yang dapat ditinjau Leader.
      */
-    public function index()
+    public function index(Request $request) // <-- Tambahkan Request $request
     {
         $this->ensureActivePlacement();
 
@@ -95,31 +95,56 @@ class LeaderLaporanController extends Controller
             'line',
         ]);
 
-        // Prioritas 1: line penempatan Leader.
-        $this->prioritizeAssignedLines($query);
+        // =========================================================
+        // REVISI: HAPUS ATAU KOMENTARI BARIS DI BAWAH INI
+        // Agar urutan status (Prioritas 2) tidak tertimpa oleh
+        // urutan line penempatan.
+        // =========================================================
+        // $this->prioritizeAssignedLines($query);
 
-        // Prioritas 2: status yang membutuhkan tindakan Leader.
+        // --- LOGIKA FILTER PENCARIAN ---
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('nomor_tiket', 'like', "%{$search}%")
+                  ->orWhereHas('user', function ($u) use ($search) {
+                      $u->where('nama_user', 'like', "%{$search}%");
+                  })
+                  ->orWhereHas('mesin', function ($m) use ($search) {
+                      $m->where('nama_mesin', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        // --- LOGIKA FILTER STATUS ---
+        if ($request->filled('status')) {
+            $query->where('status_laporan', $request->input('status'));
+        }
+
+        // Prioritas Utama: status yang membutuhkan tindakan Leader.
+        // Laporan yang belum diverifikasi akan selalu berada di atas.
         $query->orderByRaw("
             CASE status_laporan
                 WHEN 'menunggu_verifikasi_leader' THEN 1
                 WHEN 'menunggu_verifikasi_selesai' THEN 2
                 WHEN 'perbaikan_ulang' THEN 3
                 WHEN 'disetujui_leader' THEN 4
-                WHEN 'selesai' THEN 5
+                WHEN 'diambil_teknisi' THEN 5
+                WHEN 'selesai' THEN 6
+                WHEN 'ditolak_leader' THEN 7
                 ELSE 99
             END ASC
         ");
 
-        // Prioritas 3: laporan yang terakhir diperbarui.
+        // Prioritas Terakhir: laporan yang terakhir diperbarui.
         $laporan = $query
             ->orderByDesc('updated_at')
             ->paginate(12)
-            ->withQueryString();
+            ->withQueryString(); // Penting agar filter tidak hilang saat pindah halaman
 
         return view('leader.index', compact('laporan'));
     }
 
-    
   
     /**
      * Verifikasi awal laporan.

@@ -249,7 +249,7 @@
                     <p class="text-xs text-slate-700 leading-relaxed font-mono break-words">
                         NIK | Nama User | Email | Role | Nomor Telepon | Tanggal Lahir |
                         Kota Lahir | Password | Wajib Ganti Password | Tanggal Join |
-                        Tanggal Berakhir Join | Status | Alasan Nonaktif
+                        Tanggal Keluar | Status | Alasan Nonaktif
                     </p>
                 </div>
 
@@ -309,12 +309,12 @@
                     <li class="flex gap-2">
                         <span class="text-slate-400">•</span>
                         <span>
-                            <strong>Tanggal Join dan Tanggal Berakhir Join:</strong>
+                            <strong>Tanggal Join dan Tanggal Keluar:</strong>
                             opsional. Format tanggal yang disarankan adalah
                             <code class="px-1 py-0.5 rounded bg-slate-100">YYYY-MM-DD</code>,
                             misalnya
                             <code class="px-1 py-0.5 rounded bg-slate-100">2026-10-11</code>.
-                            Tanggal berakhir tidak boleh lebih awal dari tanggal join.
+                            Tanggal keluar tidak boleh lebih awal dari tanggal join.
                         </span>
                     </li>
 
@@ -398,12 +398,12 @@
                 <div class="relative">
                     <i
                         data-lucide="key-round"
-                        class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"
+                        class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none z-10"
                     ></i>
 
                     <select
                         name="role_id"
-                        class="w-full pl-10 pr-8 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition appearance-none"
+                        class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition appearance-none"
                     >
                         <option value="">Semua Role</option>
 
@@ -416,18 +416,19 @@
                             </option>
                         @endforeach
                     </select>
+                    <i data-lucide="chevron-down" class="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
                 </div>
 
                 {{-- FILTER STATUS --}}
                 <div class="relative">
                     <i
                         data-lucide="activity"
-                        class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"
+                        class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none z-10"
                     ></i>
 
                     <select
                         name="status"
-                        class="w-full pl-10 pr-8 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition appearance-none"
+                        class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition appearance-none"
                     >
                         <option value="">Semua Status</option>
 
@@ -445,6 +446,7 @@
                             Nonaktif
                         </option>
                     </select>
+                    <i data-lucide="chevron-down" class="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
                 </div>
 
             </div>
@@ -500,16 +502,16 @@
                             Telepon
                         </th>
                         <th class="text-left py-3 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
-                            Tgl Lahir
+                            Tanggal Lahir
                         </th>
                         <th class="text-left py-3 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
                             Kota Lahir
                         </th>
                         <th class="text-left py-3 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
-                            Tgl Join
+                            Tanggal Masuk
                         </th>
                         <th class="text-left py-3 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
-                            Berakhir Join
+                            Tanggal Keluar
                         </th>
                         <th class="text-left py-3 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
                             Status
@@ -582,7 +584,7 @@
                                 {{ $user->tanggal_join ? $user->tanggal_join->format('d-m-Y') : '-' }}
                             </td>
 
-                            {{-- TANGGAL BERAKHIR JOIN --}}
+                            {{-- TANGGAL KELUAR --}}
                             <td class="py-3 px-3 align-middle text-slate-600 whitespace-nowrap">
                                 {{ $user->tanggal_berakhir_join ? $user->tanggal_berakhir_join->format('d-m-Y') : '-' }}
                             </td>
@@ -645,7 +647,7 @@
         </div>
 
         {{-- ============================================ --}}
-        {{-- PAGINATION --}}
+        {{-- PAGINATION (REVISI: Sebelumnya, Angka, Berikutnya) --}}
         {{-- ============================================ --}}
         @if($users->hasPages())
             <div class="mt-5 flex flex-col gap-4 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
@@ -653,59 +655,52 @@
                 {{-- INFORMASI JUMLAH USER --}}
                 <p class="text-xs text-slate-500">
                     Menampilkan
-                    <span class="font-semibold text-slate-700">
-                        {{ $users->firstItem() ?? 0 }}
-                    </span>
+                    <span class="font-semibold text-slate-700">{{ $users->firstItem() ?? 0 }}</span>
                     sampai
-                    <span class="font-semibold text-slate-700">
-                        {{ $users->lastItem() ?? 0 }}
-                    </span>
+                    <span class="font-semibold text-slate-700">{{ $users->lastItem() ?? 0 }}</span>
                     dari
-                    <span class="font-semibold text-slate-700">
-                        {{ $users->total() }}
-                    </span>
+                    <span class="font-semibold text-slate-700">{{ $users->total() }}</span>
                     user
                 </p>
 
                 {{-- NAVIGASI HALAMAN --}}
-                <nav
-                    aria-label="Navigasi halaman user"
-                    class="flex flex-wrap items-center gap-2"
-                >
+                <nav aria-label="Navigasi halaman user" class="flex flex-wrap items-center gap-1.5">
 
-                    {{-- SEBELUMNYA --}}
+                    {{-- Tombol Sebelumnya --}}
                     @if($users->onFirstPage())
-                        <span class="inline-flex cursor-not-allowed items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-400 opacity-70">
+                        <span class="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-400 opacity-70">
                             <i data-lucide="chevron-left" class="h-4 w-4"></i>
-                            Sebelumnya
+                            <span class="hidden sm:inline">Sebelumnya</span>
                         </span>
                     @else
-                        <a
-                            href="{{ $users->previousPageUrl() }}"
-                            class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:border-slate-300"
-                        >
+                        <a href="{{ $users->previousPageUrl() }}" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
                             <i data-lucide="chevron-left" class="h-4 w-4"></i>
-                            Sebelumnya
+                            <span class="hidden sm:inline">Sebelumnya</span>
                         </a>
                     @endif
 
-                    {{-- NOMOR HALAMAN --}}
-                    <span class="inline-flex items-center rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white">
-                        Halaman {{ $users->currentPage() }} dari {{ $users->lastPage() }}
-                    </span>
+                    {{-- Deretan Angka Halaman --}}
+                    @foreach ($users->getUrlRange(1, $users->lastPage()) as $page => $url)
+                        @if ($page == $users->currentPage())
+                            <span class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white min-w-[36px]">
+                                {{ $page }}
+                            </span>
+                        @else
+                            <a href="{{ $url }}" class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 min-w-[36px]">
+                                {{ $page }}
+                            </a>
+                        @endif
+                    @endforeach
 
-                    {{-- BERIKUTNYA --}}
+                    {{-- Tombol Berikutnya --}}
                     @if($users->hasMorePages())
-                        <a
-                            href="{{ $users->nextPageUrl() }}"
-                            class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
-                        >
-                            Berikutnya
+                        <a href="{{ $users->nextPageUrl() }}" class="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">
+                            <span class="hidden sm:inline">Berikutnya</span>
                             <i data-lucide="chevron-right" class="h-4 w-4"></i>
                         </a>
                     @else
-                        <span class="inline-flex cursor-not-allowed items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-400 opacity-70">
-                            Berikutnya
+                        <span class="inline-flex cursor-not-allowed items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-400 opacity-70">
+                            <span class="hidden sm:inline">Berikutnya</span>
                             <i data-lucide="chevron-right" class="h-4 w-4"></i>
                         </span>
                     @endif
