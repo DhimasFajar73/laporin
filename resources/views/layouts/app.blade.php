@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="id">
 <head>
@@ -6,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title ?? 'LaporIN' }}</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
+
+    {{-- TAMBAHAN CSS UNTUK MENCEGAH KEDIP NOTIFIKASI (ALPINE.JS) --}}
+    <style>
+        [x-cloak] { display: none !important; }
+    </style>
 
     {{-- FAVICON --}}
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
