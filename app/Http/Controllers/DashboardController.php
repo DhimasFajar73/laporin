@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\Gedung;
 use App\Models\LaporanKerusakan;
+use App\Models\LeaderLine;
 use App\Models\LineProduksi;
 use App\Models\Mesin;
 use App\Models\Role;
 use App\Models\Shift;
 use App\Models\User;
+use App\Models\VerifikasiLaporan;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,12 +23,19 @@ class DashboardController extends Controller
         $user = auth()->user();
 
         // ==========================================
+        // DETEKSI LEADER DARI AWAL
+        // ==========================================
+        $roleName = mb_strtolower(trim((string) ($user->role?->nama_role ?? '')));
+        $isLeader = $user->hasProfile('leader_area')
+            || $roleName === 'leader area'
+            || $user->hasPermission('laporan.verify');
+
+        // ==========================================
         // 1. TANGKAP FILTER TANGGAL
         // ==========================================
         $startDate = $request->input('start_date', now()->subDays(30)->format('Y-m-d'));
         $endDate = $request->input('end_date', now()->format('Y-m-d'));
 
-        // Validasi format tanggal
         try {
             $startDate = Carbon::parse($startDate)->format('Y-m-d');
             $endDate = Carbon::parse($endDate)->format('Y-m-d');
@@ -39,70 +48,94 @@ class DashboardController extends Controller
         // 2. DATA MASTER (Statis)
         // ==========================================
         $userStats = null;
-        if ($user->hasPermission('dashboard.user_stats')) {
-            $userStats = [
-                'total_user' => User::count(),
-                'user_aktif' => User::where('status_aktif', true)->count(),
-                'user_nonaktif' => User::where('status_aktif', false)->count(),
-            ];
-        }
-
-        $totalRole = $user->hasPermission('dashboard.role_stats') ? Role::count() : null;
-        $totalGedung = $user->hasPermission('dashboard.gedung_stats') ? Gedung::count() : null;
-        $totalLine = $user->hasPermission('dashboard.line_stats') ? LineProduksi::count() : null;
-        $totalShift = $user->hasPermission('dashboard.shift_stats') ? Shift::count() : null;
-
-        $machineStats = null;
-        if ($user->hasPermission('dashboard.machine_stats')) {
-            $machineStats = [
-                'total_mesin' => Mesin::count(),
-                'mesin_baik' => Mesin::where('kondisi_mesin', 'baik')->count(),
-                'mesin_rusak' => Mesin::whereIn('kondisi_mesin', ['rusak_ringan', 'rusak_berat'])->count(),
-                'mesin_maintenance' => Mesin::where('kondisi_mesin', 'maintenance')->count(),
-            ];
-        }
-
+        $totalRole = null;
+        $totalGedung = null;
+        $totalLine = null;
+        $totalShift = null;
         $userPerRole = collect();
-        if ($user->hasPermission('dashboard.users_per_role')) {
-            $userPerRole = Role::withCount('users')->orderByDesc('users_count')->get();
-        }
-
         $recentUsers = collect();
-        if ($user->hasPermission('dashboard.recent_users')) {
-            $recentUsers = User::where('created_at', '>=', now()->subDays(7))
-                ->with('role')->latest('created_at')->limit(5)->get();
-        }
 
-        $machinesAttention = collect();
-        if ($user->hasPermission('dashboard.machines_attention')) {
-            $machinesAttention = Mesin::with('line.gedung')
-                ->whereIn('kondisi_mesin', ['rusak_ringan', 'rusak_berat'])
-                ->orderByRaw("FIELD(kondisi_mesin, 'rusak_berat', 'rusak_ringan')")
-                ->limit(8)->get();
+        // JIKA BUKAN LEADER, TAMPILKAN DATA MASTER GLOBAL
+        if (!$isLeader) {
+            if ($user->hasPermission('dashboard.user_stats')) {
+                $userStats = [
+                    'total_user' => User::count(),
+                    'user_aktif' => User::where('status_aktif', true)->count(),
+                    'user_nonaktif' => User::where('status_aktif', false)->count(),
+                ];
+            }
+
+            $totalRole = $user->hasPermission('dashboard.role_stats') ? Role::count() : null;
+            $totalGedung = $user->hasPermission('dashboard.gedung_stats') ? Gedung::count() : null;
+            $totalLine = $user->hasPermission('dashboard.line_stats') ? LineProduksi::count() : null;
+            $totalShift = $user->hasPermission('dashboard.shift_stats') ? Shift::count() : null;
+
+            if ($user->hasPermission('dashboard.users_per_role')) {
+                $userPerRole = Role::withCount('users')->orderByDesc('users_count')->get();
+            }
+
+            if ($user->hasPermission('dashboard.recent_users')) {
+                $recentUsers = User::where('created_at', '>=', now()->subDays(7))
+                    ->with('role')->latest('created_at')->limit(5)->get();
+            }
         }
 
         // ==========================================
-        // 3. PERSIAPAN SCOPE LAPORAN
+        // 3. DATA MESIN (Difilter jika Leader)
+        // ==========================================
+        $machineStats = null;
+        $machinesAttention = collect();
+
+        if ($user->hasPermission('dashboard.machine_stats')) {
+            // Siapkan base query
+            $mesinQuery = Mesin::query();
+            $attentionQuery = Mesin::with('line.gedung')->whereIn('kondisi_mesin', ['rusak_ringan', 'rusak_berat']);
+
+            // Jika Leader, filter hanya mesin di line-nya
+            if ($isLeader) {
+                $lineIds = $user->leaderLines()->pluck('id_line_produksi')->toArray();
+                $mesinQuery->whereIn('id_line_produksi', $lineIds);
+                $attentionQuery->whereIn('id_line_produksi', $lineIds);
+            }
+
+            $machineStats = [
+                'total_mesin' => (clone $mesinQuery)->count(),
+                'mesin_baik' => (clone $mesinQuery)->where('kondisi_mesin', 'baik')->count(),
+                'mesin_rusak' => (clone $mesinQuery)->whereIn('kondisi_mesin', ['rusak_ringan', 'rusak_berat'])->count(),
+                'mesin_maintenance' => (clone $mesinQuery)->where('kondisi_mesin', 'maintenance')->count(),
+            ];
+
+            if ($user->hasPermission('dashboard.machines_attention')) {
+                $machinesAttention = $attentionQuery
+                    ->orderByRaw("FIELD(kondisi_mesin, 'rusak_berat', 'rusak_ringan')")
+                    ->limit(8)->get();
+            }
+        }
+
+        // ==========================================
+        // 4. PERSIAPAN SCOPE LAPORAN
         // ==========================================
         $reportPermissions = [
             'dashboard.report_stats', 'dashboard.recent_reports', 'dashboard.report_trend',
             'dashboard.report_status', 'dashboard.top_machines', 'dashboard.top_lines',
         ];
-        $wantsReportComponent = $user->hasAnyPermission($reportPermissions);
+        
+        $wantsReportComponent = $user->hasAnyPermission($reportPermissions) || $isLeader;
+        
         $reportBase = $wantsReportComponent ? $this->reportScopeFor($user) : null;
         $hasReportScope = $reportBase instanceof Builder;
 
-        $canReportStats = $hasReportScope && $user->hasPermission('dashboard.report_stats');
-        $canRecentReports = $hasReportScope && $user->hasPermission('dashboard.recent_reports');
-        $canReportTrend = $hasReportScope && $user->hasPermission('dashboard.report_trend');
-        $canReportStatus = $hasReportScope && $user->hasPermission('dashboard.report_status');
-        $canTopMachines = $hasReportScope && $user->hasPermission('dashboard.top_machines');
-        $canTopLines = $hasReportScope && $user->hasPermission('dashboard.top_lines');
+        $canReportStats = $hasReportScope && ($user->hasPermission('dashboard.report_stats') || $isLeader);
+        $canRecentReports = $hasReportScope && ($user->hasPermission('dashboard.recent_reports') || $isLeader);
+        $canReportTrend = $hasReportScope && ($user->hasPermission('dashboard.report_trend') || $isLeader);
+        $canReportStatus = $hasReportScope && ($user->hasPermission('dashboard.report_status') || $isLeader);
+        $canTopMachines = $hasReportScope && ($user->hasPermission('dashboard.top_machines') || $isLeader);
+        $canTopLines = $hasReportScope && ($user->hasPermission('dashboard.top_lines') || $isLeader);
 
         $dateFilter = [$startDate . ' 00:00:00', $endDate . ' 23:59:59'];
 
         // ==========================================
-        // 4. DATA LAPORAN BERDASARKAN FILTER TANGGAL
+        // 5. DATA LAPORAN BERDASARKAN FILTER TANGGAL
         // ==========================================
         $reportStats = null;
         if ($canReportStats) {
@@ -131,7 +164,7 @@ class DashboardController extends Controller
         }
 
         // ==========================================
-        // 5. DATA TREN DINAMIS
+        // 6. DATA TREN DINAMIS
         // ==========================================
         $trendLabels = [];
         $trendData = [];
@@ -139,7 +172,6 @@ class DashboardController extends Controller
             $start = Carbon::parse($startDate);
             $end = Carbon::parse($endDate);
 
-            // Batasi maksimal 31 hari
             if ($start->diffInDays($end) > 31) {
                 $start = $end->copy()->subDays(31);
             }
@@ -194,13 +226,92 @@ class DashboardController extends Controller
                 ->orderByDesc('total')->limit(5)->get();
         }
 
+        // ==========================================
+        // 7. LEADER EXTRAS
+        // ==========================================
+        $leaderExtras = null;
+        if ($isLeader && $hasReportScope) {
+            $leaderExtras = $this->getLeaderExtras($user, $reportBase);
+        }
+
         return view('dashboard.dynamic', compact(
             'userStats', 'totalRole', 'totalGedung', 'totalLine', 'machineStats', 'totalShift',
             'userPerRole', 'recentUsers', 'machinesAttention', 'reportStats', 'recentReports',
             'trendLabels', 'trendData', 'statusLabels', 'statusData', 'topMachines', 'topLines',
             'canReportStats', 'canRecentReports', 'canReportTrend', 'canReportStatus', 'canTopMachines', 'canTopLines',
-            'startDate', 'endDate'
+            'startDate', 'endDate', 'leaderExtras', 'isLeader'
         ));
+    }
+
+    private function getLeaderExtras(User $user, Builder $reportBase): object
+    {
+        $assignedLines = LeaderLine::with('line')
+            ->where('id_user', $user->id_user)
+            ->where(function ($q) {
+                $q->whereNull('tanggal_bergabung')
+                    ->orWhereDate('tanggal_bergabung', '<=', now()->toDateString());
+            })
+            ->where(function ($q) {
+                $q->whereNull('tanggal_berakhir')
+                    ->orWhereDate('tanggal_berakhir', '>=', now()->toDateString());
+            })
+            ->get();
+
+        $priorityAlerts = (clone $reportBase)
+            ->with(['user', 'mesin', 'line'])
+            ->whereIn('status_laporan', [
+                'menunggu_verifikasi_leader',
+                'menunggu_verifikasi_selesai',
+            ])
+            ->where(function ($q) {
+                $q->whereRaw("LOWER(tingkat_urgensi) LIKE '%kritis%'")
+                    ->orWhereRaw("LOWER(tingkat_urgensi) LIKE '%tinggi%'");
+            })
+            ->orderByRaw("
+                CASE
+                    WHEN LOWER(tingkat_urgensi) LIKE '%kritis%' THEN 1
+                    WHEN LOWER(tingkat_urgensi) LIKE '%tinggi%' THEN 2
+                    ELSE 3
+                END ASC
+            ")
+            ->orderBy('updated_at', 'asc')
+            ->limit(5)
+            ->get();
+
+        $weeklyActivity = collect();
+        for ($i = 6; $i >= 0; $i--) {
+            $date = now()->subDays($i)->toDateString();
+            $weeklyActivity->push([
+                'label' => now()->subDays($i)->isoFormat('ddd'),
+                'date'  => $date,
+                'count' => VerifikasiLaporan::where('id_leader', $user->id_user)
+                    ->whereDate('created_at', $date)
+                    ->count(),
+            ]);
+        }
+
+        $avgVerifyMinutes = VerifikasiLaporan::query()
+            ->where('verifikasi_laporan.id_leader', $user->id_user)
+            ->where('jenis_verifikasi', 'verifikasi_awal')
+            ->where('verifikasi_laporan.created_at', '>=', now()->startOfWeek())
+            ->join(
+                'laporan_kerusakan',
+                'verifikasi_laporan.id_laporan_kerusakan',
+                '=',
+                'laporan_kerusakan.id_laporan_kerusakan'
+            )
+            ->select(DB::raw(
+                'AVG(TIMESTAMPDIFF(MINUTE, laporan_kerusakan.tanggal_lapor, verifikasi_laporan.created_at)) as avg_minutes'
+            ))
+            ->value('avg_minutes');
+
+        return (object) [
+            'assignedLines'    => $assignedLines,
+            'priorityAlerts'   => $priorityAlerts,
+            'weeklyActivity'   => $weeklyActivity,
+            'totalWeek'        => $weeklyActivity->sum('count'),
+            'avgVerifyMinutes' => $avgVerifyMinutes,
+        ];
     }
 
     private function reportScopeFor(User $user): ?Builder
@@ -215,7 +326,7 @@ class DashboardController extends Controller
             return LaporanKerusakan::query();
         }
 
-        if ($user->hasProfile('leader_area') || $roleName === 'leader area') {
+        if ($user->hasProfile('leader_area') || $roleName === 'leader area' || $user->hasPermission('laporan.verify')) {
             $lineIds = $user->leaderLines()->pluck('id_line_produksi')->map(fn ($id) => (int) $id)->unique()->values()->all();
             return LaporanKerusakan::query()->whereIn('id_line_produksi', $lineIds);
         }

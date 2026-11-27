@@ -8,35 +8,25 @@ use Illuminate\Support\Facades\Storage;
 
 class ProfileController extends Controller
 {
-    /*
-    |--------------------------------------------------------------------------
-    | Halaman Edit Profil
-    |--------------------------------------------------------------------------
-    */
-
     public function edit()
     {
         $user = Auth::user();
-
-        // Ambil penempatan (read-only) sesuai role user
         $penempatan = collect();
+        
+        // Perbaikan: Deteksi role menggunakan string contains agar kebal terhadap multi-token
+        $roleName = strtolower(trim((string) ($user->role?->nama_role ?? '')));
 
-        if ($user->role?->hak_akses === 'operator') {
-            $penempatan = $user->operatorLines()
-                ->with(['lineProduksi.gedung'])
-                ->get();
-        } elseif ($user->role?->hak_akses === 'teknisi') {
-            $penempatan = $user->teknisiLines()
-                ->with(['lineProduksi.gedung', 'shift'])
-                ->get();
-        } elseif ($user->role?->hak_akses === 'leader_area') {
-            $penempatan = $user->leaderLines()
-                ->with(['lineProduksi.gedung', 'shift'])
-                ->get();
-        } elseif ($user->role?->hak_akses === 'maintenance_support') {
-            $penempatan = $user->maintenanceSupportLines()
-                ->with(['lineProduksi.gedung'])
-                ->get();
+        if (str_contains($roleName, 'operator')) {
+            $penempatan = $user->operatorLines()->with(['line.gedung', 'shift'])->get();
+        } elseif (str_contains($roleName, 'teknisi')) {
+            $penempatan = $user->teknisiLines()->with(['line.gedung', 'shift'])->get();
+        } elseif (str_contains($roleName, 'leader')) {
+            // FIX: Gunakan relasi 'line', bukan 'lineProduksi'
+            $penempatan = $user->leaderLines()->with(['line.gedung', 'shift'])->get();
+        } elseif (str_contains($roleName, 'maintenance')) {
+            $penempatan = $user->maintenanceSupportLines()->with(['line.gedung'])->get();
+        } elseif (str_contains($roleName, 'data entry')) {
+            $penempatan = $user->dataEntryLines()->with(['line.gedung'])->get();
         }
 
         return view('profile.edit', [
@@ -44,22 +34,6 @@ class ProfileController extends Controller
             'penempatan' => $penempatan,
         ]);
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Update Data Diri
-    |--------------------------------------------------------------------------
-    |
-    | HANYA field berikut yang boleh diubah user:
-    |   - email
-    |   - nomor_telepon
-    |   - tanggal_lahir
-    |   - kota_lahir
-    |
-    | Field lain (nik, nama_user, id_role, status_aktif, dll)
-    | TIDAK ADA di $validated → otomatis nggak akan ke-update.
-    |
-    */
 
     public function update(Request $request)
     {
@@ -72,21 +46,9 @@ class ProfileController extends Controller
                 'max:150',
                 'unique:users,email,' . $user->id_user . ',id_user',
             ],
-            'nomor_telepon' => [
-                'nullable',
-                'string',
-                'max:30',
-            ],
-            'tanggal_lahir' => [
-                'nullable',
-                'date',
-                'before:today',
-            ],
-            'kota_lahir' => [
-                'nullable',
-                'string',
-                'max:50',
-            ],
+            'nomor_telepon' => ['nullable', 'string', 'max:30'],
+            'tanggal_lahir' => ['nullable', 'date', 'before:today'],
+            'kota_lahir' => ['nullable', 'string', 'max:50'],
         ], [
             'email.email'           => 'Format email tidak valid.',
             'email.unique'          => 'Email sudah digunakan user lain.',
@@ -99,12 +61,6 @@ class ProfileController extends Controller
 
         return back()->with('success_profile', 'Data profil berhasil diperbarui!');
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Upload Foto Profil
-    |--------------------------------------------------------------------------
-    */
 
     public function updateFoto(Request $request)
     {
@@ -123,17 +79,10 @@ class ProfileController extends Controller
         }
 
         $path = $request->file('foto_profil')->store('foto_profil', 'public');
-
         $user->update(['foto_profil' => $path]);
 
         return back()->with('success', 'Foto profil berhasil diperbarui!');
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Hapus Foto Profil
-    |--------------------------------------------------------------------------
-    */
 
     public function hapusFoto()
     {

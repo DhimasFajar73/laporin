@@ -16,7 +16,6 @@ class User extends Authenticatable
     use Notifiable;
     use SoftDeletes;
 
-
     /*
     |--------------------------------------------------------------------------
     | Konfigurasi Tabel
@@ -30,7 +29,6 @@ class User extends Authenticatable
     public $incrementing = true;
 
     protected $keyType = 'int';
-
 
     /*
     |--------------------------------------------------------------------------
@@ -56,7 +54,6 @@ class User extends Authenticatable
         'wajib_ganti_password',
     ];
 
-
     /*
     |--------------------------------------------------------------------------
     | Hidden
@@ -67,7 +64,6 @@ class User extends Authenticatable
         'password',
         'remember_token',
     ];
-
 
     /*
     |--------------------------------------------------------------------------
@@ -88,7 +84,6 @@ class User extends Authenticatable
         ];
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | Nama User
@@ -100,19 +95,10 @@ class User extends Authenticatable
         return (string) $this->nama_user;
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | URL Foto Profil
     |--------------------------------------------------------------------------
-    |
-    | Mengembalikan URL foto profil jika ada.
-    | Mengembalikan null jika user belum upload foto
-    | atau file sudah tidak ada di storage.
-    |
-    | URL menggunakan route custom 'foto-profil.serve'
-    | karena route /storage/* bawaan Laravel bentrok.
-    |
     */
 
     public function getFotoProfilUrlAttribute(): ?string
@@ -125,12 +111,8 @@ class User extends Authenticatable
             return null;
         }
 
-        // Ambil nama file saja (tanpa folder 'foto_profil/')
-        $filename = basename($this->foto_profil);
-
-        return route('foto-profil.serve', ['filename' => $filename]);
+        return asset('storage/' . $this->foto_profil);
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -147,7 +129,6 @@ class User extends Authenticatable
         );
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | Laporan Kerusakan
@@ -162,7 +143,6 @@ class User extends Authenticatable
             'id_user'
         );
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -179,7 +159,6 @@ class User extends Authenticatable
         );
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | Riwayat Perbaikan
@@ -194,7 +173,6 @@ class User extends Authenticatable
             'id_user'
         );
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -211,7 +189,6 @@ class User extends Authenticatable
         );
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | Assignment Leader
@@ -226,7 +203,6 @@ class User extends Authenticatable
             'id_user'
         );
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -243,7 +219,6 @@ class User extends Authenticatable
         );
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | Assignment Maintenance Support
@@ -258,7 +233,6 @@ class User extends Authenticatable
             'id_user'
         );
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -275,6 +249,20 @@ class User extends Authenticatable
         );
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Assignment Data Entry
+    |--------------------------------------------------------------------------
+    */
+
+    public function dataEntryLines(): HasMany
+    {
+        return $this->hasMany(
+            DataEntryLine::class,
+            'id_user',
+            'id_user'
+        );
+    }
 
     /*
     |--------------------------------------------------------------------------
@@ -285,26 +273,18 @@ class User extends Authenticatable
     public function accessibleLineIds(
         string $relation = 'operatorLines'
     ): array {
-        if (!method_exists(
-            $this,
-            $relation
-        )) {
+        if (!method_exists($this, $relation)) {
             return [];
         }
 
         return $this
             ->{$relation}()
-            ->pluck(
-                'id_line_produksi'
-            )
-            ->map(
-                fn ($id) => (int) $id
-            )
+            ->pluck('id_line_produksi')
+            ->map(fn ($id) => (int) $id)
             ->unique()
             ->values()
             ->all();
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -314,11 +294,8 @@ class User extends Authenticatable
 
     public function accessibleOperatorLineIds(): array
     {
-        return $this->accessibleLineIds(
-            'operatorLines'
-        );
+        return $this->accessibleLineIds('operatorLines');
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -328,11 +305,8 @@ class User extends Authenticatable
 
     public function accessibleLeaderLineIds(): array
     {
-        return $this->accessibleLineIds(
-            'leaderLines'
-        );
+        return $this->accessibleLineIds('leaderLines');
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -342,11 +316,8 @@ class User extends Authenticatable
 
     public function accessibleTeknisiLineIds(): array
     {
-        return $this->accessibleLineIds(
-            'teknisiLines'
-        );
+        return $this->accessibleLineIds('teknisiLines');
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -356,11 +327,49 @@ class User extends Authenticatable
 
     public function accessibleMaintenanceSupportLineIds(): array
     {
-        return $this->accessibleLineIds(
-            'maintenanceSupportLines'
-        );
+        return $this->accessibleLineIds('maintenanceSupportLines');
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Pemeriksaan Masa Kerja
+    |--------------------------------------------------------------------------
+    | Tanggal keluar merupakan hari pertama user tidak boleh mengakses sistem.
+    */
+
+    public function isEmploymentExpired(): bool
+    {
+        if (!$this->tanggal_berakhir_join) {
+            return false;
+        }
+
+        return $this->tanggal_berakhir_join->toDateString()
+            <= now()->toDateString();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Penonaktifan Otomatis Berdasarkan Tanggal Keluar
+    |--------------------------------------------------------------------------
+    */
+
+    public function deactivateIfEmploymentExpired(): bool
+    {
+        if (!$this->status_aktif || !$this->isEmploymentExpired()) {
+            return false;
+        }
+
+        $this->status_aktif = false;
+
+        $this->tanggal_nonaktif = now()->toDateString();
+
+        $this->alasan_nonaktif = $this->alasan_nonaktif
+            ?: 'Masa kerja berakhir sesuai tanggal keluar.';
+
+        $this->save();
+
+        return true;
+    }
 
     /*
     |--------------------------------------------------------------------------
@@ -368,10 +377,9 @@ class User extends Authenticatable
     |--------------------------------------------------------------------------
     */
 
-    public function hasPermission(
-        mixed $permission
-    ): bool {
-        if (!$this->status_aktif) {
+    public function hasPermission(mixed $permission): bool
+    {
+        if (!$this->isActive()) {
             return false;
         }
 
@@ -386,22 +394,14 @@ class User extends Authenticatable
             return false;
         }
 
-        $permission =
-            strtolower(
-                trim(
-                    (string) $permission
-                )
-            );
+        $permission = strtolower(trim((string) $permission));
 
         if ($permission === '') {
             return false;
         }
 
-        return $this->role->hasPermission(
-            $permission
-        );
+        return $this->role->hasPermission($permission);
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -409,10 +409,9 @@ class User extends Authenticatable
     |--------------------------------------------------------------------------
     */
 
-    public function hasAllPermissions(
-        array $permissions
-    ): bool {
-        if (!$this->status_aktif) {
+    public function hasAllPermissions(array $permissions): bool
+    {
+        if (!$this->isActive()) {
             return false;
         }
 
@@ -420,11 +419,8 @@ class User extends Authenticatable
             return false;
         }
 
-        return $this->role->hasAllPermissions(
-            $permissions
-        );
+        return $this->role->hasAllPermissions($permissions);
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -432,10 +428,9 @@ class User extends Authenticatable
     |--------------------------------------------------------------------------
     */
 
-    public function hasAnyPermission(
-        array $permissions
-    ): bool {
-        if (!$this->status_aktif) {
+    public function hasAnyPermission(array $permissions): bool
+    {
+        if (!$this->isActive()) {
             return false;
         }
 
@@ -443,11 +438,8 @@ class User extends Authenticatable
             return false;
         }
 
-        return $this->role->hasAnyPermission(
-            $permissions
-        );
+        return $this->role->hasAnyPermission($permissions);
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -455,10 +447,9 @@ class User extends Authenticatable
     |--------------------------------------------------------------------------
     */
 
-    public function hasProfile(
-        mixed $profile
-    ): bool {
-        if (!$this->status_aktif) {
+    public function hasProfile(mixed $profile): bool
+    {
+        if (!$this->isActive()) {
             return false;
         }
 
@@ -466,11 +457,8 @@ class User extends Authenticatable
             return false;
         }
 
-        return $this->role->hasProfile(
-            $profile
-        );
+        return $this->role->hasProfile($profile);
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -487,7 +475,6 @@ class User extends Authenticatable
         return $this->role->accessTokens();
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | Expanded Permissions
@@ -503,18 +490,20 @@ class User extends Authenticatable
         return $this->role->expandedPermissions();
     }
 
-
     /*
     |--------------------------------------------------------------------------
     | Status Aktif
     |--------------------------------------------------------------------------
+    | User dianggap aktif jika:
+    | 1. status_aktif bernilai true.
+    | 2. Tanggal keluar belum tiba.
     */
 
     public function isActive(): bool
     {
-        return (bool) $this->status_aktif;
+        return (bool) $this->status_aktif
+            && !$this->isEmploymentExpired();
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -524,6 +513,6 @@ class User extends Authenticatable
 
     public function isInactive(): bool
     {
-        return !$this->status_aktif;
+        return !$this->isActive();
     }
 }

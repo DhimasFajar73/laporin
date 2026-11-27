@@ -8,7 +8,7 @@
 /* THEME — Warna Brand LaporIN + Font                           */
 /* ============================================================ */
 @theme {
-    /* Warna brand hijau pastel (mengganti bg-brand-300, dll) */
+    /* Warna brand hijau pastel */
     --color-brand-50:  #f7fee7;
     --color-brand-100: #ecfccb;
     --color-brand-200: #d9f99d;
@@ -28,9 +28,8 @@
 /* BASE                                                         */
 /* ============================================================ */
 @layer base {
-    html {
-        scroll-behavior: smooth;
-    }
+    /* CATATAN: scroll-behavior: smooth DIHAPUS karena konflik
+       dengan Lenis (smooth scroll library). Lenis yang handle. */
 
     body {
         font-family: var(--font-sans);
@@ -77,17 +76,23 @@
 /* COMPONENTS                                                   */
 /* ============================================================ */
 @layer components {
-    /* ---------- TOAST ---------- */
+    /* ---------- TOAST (realtime dari Echo) ---------- */
     .toast-root {
         position: fixed;
         top: 1rem;
         right: 1rem;
+        left: 1rem;              /* mobile: full width dengan margin */
         z-index: 9999;
         display: flex;
         flex-direction: column;
         gap: 0.5rem;
         pointer-events: none;
         max-width: 380px;
+        margin-left: auto;       /* dorong container ke kanan */
+    }
+
+    @media (min-width: 640px) {
+        .toast-root { left: auto; }  /* desktop: hanya kanan */
     }
 
     .toast-root > * {
@@ -117,9 +122,10 @@
     .toast.toast-error   { background-color: #991b1b; }
     .toast.toast-warning { background-color: #92400e; }
 
+    /* Animasi konsisten dengan toast Alpine (slide dari atas) */
     @keyframes toast-slide-in {
-        from { opacity: 0; transform: translateX(20px); }
-        to   { opacity: 1; transform: translateX(0); }
+        from { opacity: 0; transform: translateY(-12px); }
+        to   { opacity: 1; transform: translateY(0); }
     }
 
     /* ---------- LEGACY: Button ---------- */
@@ -348,5 +354,20 @@
     .page-head {
         align-items: flex-start;
         flex-direction: column;
+    }
+}
+
+
+/* ============================================================ */
+/* AKSESIBILITAS: Hormati preferensi reduce-motion              */
+/* ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
     }
 }

@@ -42,34 +42,44 @@
     */
     $tanggalJoin = old('tanggal_join', isset($user) && $user->tanggal_join ? $user->tanggal_join->format('Y-m-d') : '');
     $tanggalKeluar = old('tanggal_keluar', isset($user) && $user->tanggal_keluar ? $user->tanggal_keluar->format('Y-m-d') : '');
+
+    /*
+    |--------------------------------------------------------------------------
+    | Kelas Tailwind bersama (agar markup lebih ringkas)
+    |--------------------------------------------------------------------------
+    */
+    $lb   = 'mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-500';
+    $in   = 'w-full rounded-2xl border border-slate-200 bg-white py-3 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-slate-900';
+    $ico  = 'pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400';
+    $err  = 'mt-1.5 text-xs text-red-600';
+    $hint = 'mt-1.5 text-xs text-slate-400';
+    $clearBtn = 'absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-500';
 @endphp
 
 
 {{-- ============================================ --}}
 {{-- SECTION: IDENTITAS                            --}}
 {{-- ============================================ --}}
-<div class="mb-6">
+<div class="mb-8 border-b border-slate-100 pb-8">
 
-    <div class="flex items-center gap-2 mb-4">
-        <div class="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center shrink-0">
-            <i data-lucide="user-round" class="w-4 h-4 text-brand-300"></i>
+    <div class="mb-5 flex items-center gap-3">
+        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-900">
+            <i data-lucide="user-round" class="h-5 w-5 text-brand-300"></i>
         </div>
         <div>
-            <h3 class="font-bold text-slate-900">Identitas</h3>
+            <h3 data-split class="text-lg font-bold text-slate-900">Identitas</h3>
             <p class="text-xs text-slate-500">Masukkan informasi dasar pengguna.</p>
         </div>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5">
 
         {{-- NIK --}}
         <div>
-            <label for="nik" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                NIK
-            </label>
+            <label for="nik" class="{{ $lb }}">NIK</label>
 
             <div class="relative">
-                <i data-lucide="id-card" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
+                <i data-lucide="id-card" class="{{ $ico }}"></i>
                 <input
                     type="text"
                     name="nik"
@@ -80,38 +90,38 @@
                     style="text-transform: uppercase;"
                     {{ $editing ? 'readonly' : '' }}
                     placeholder="Contoh: EPE01"
-                    class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 uppercase
-                           focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition
-                           {{ $editing ? 'bg-slate-50 cursor-not-allowed' : 'bg-white' }}"
+                    class="{{ $in }} pl-11 pr-4 uppercase {{ $editing ? 'cursor-not-allowed bg-slate-50' : '' }}"
                 >
             </div>
 
             @if(!$editing)
-                <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                <p class="{{ $hint }} leading-relaxed">
                     Kosongkan NIK apabila ingin membuat nomor otomatis.
-                    Contoh: <strong class="text-slate-500">EPE01</strong>, <strong class="text-slate-500">EPE02</strong>, <strong class="text-slate-500">EPE03</strong>.
+                    Contoh: <strong class="text-slate-500">EPE01</strong>,
+                    <strong class="text-slate-500">EPE02</strong>,
+                    <strong class="text-slate-500">EPE03</strong>.
                 </p>
             @else
-                <p class="text-xs text-slate-400 mt-1.5 flex items-start gap-1.5">
-                    <i data-lucide="lock" class="w-3.5 h-3.5 shrink-0 mt-0.5"></i>
+                <p class="{{ $hint }} flex items-start gap-1.5">
+                    <i data-lucide="lock" class="mt-0.5 h-3.5 w-3.5 shrink-0"></i>
                     <span>NIK merupakan identitas login dan tidak dapat diubah.</span>
                 </p>
             @endif
 
             @error('nik')
-                <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
+                <p class="{{ $err }}">{{ $message }}</p>
             @enderror
         </div>
 
 
         {{-- NAMA USER --}}
         <div>
-            <label for="nama_user" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
+            <label for="nama_user" class="{{ $lb }}">
                 Nama User <span class="text-red-500">*</span>
             </label>
 
             <div class="relative">
-                <i data-lucide="user" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
+                <i data-lucide="user" class="{{ $ico }}"></i>
                 <input
                     type="text"
                     name="nama_user"
@@ -121,25 +131,22 @@
                     autocomplete="name"
                     required
                     placeholder="Nama lengkap user"
-                    class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900
-                           focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition"
+                    class="{{ $in }} pl-11 pr-4"
                 >
             </div>
 
             @error('nama_user')
-                <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
+                <p class="{{ $err }}">{{ $message }}</p>
             @enderror
         </div>
 
 
         {{-- EMAIL --}}
         <div>
-            <label for="email" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                Email
-            </label>
+            <label for="email" class="{{ $lb }}">Email</label>
 
             <div class="relative">
-                <i data-lucide="mail" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
+                <i data-lucide="mail" class="{{ $ico }}"></i>
                 <input
                     type="email"
                     name="email"
@@ -148,25 +155,22 @@
                     maxlength="150"
                     autocomplete="email"
                     placeholder="contoh@email.com"
-                    class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900
-                           focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition"
+                    class="{{ $in }} pl-11 pr-4"
                 >
             </div>
 
             @error('email')
-                <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
+                <p class="{{ $err }}">{{ $message }}</p>
             @enderror
         </div>
 
 
         {{-- NOMOR TELEPON --}}
         <div>
-            <label for="nomor_telepon" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                Nomor Telepon
-            </label>
+            <label for="nomor_telepon" class="{{ $lb }}">Nomor Telepon</label>
 
             <div class="relative">
-                <i data-lucide="phone" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
+                <i data-lucide="phone" class="{{ $ico }}"></i>
                 <input
                     type="text"
                     name="nomor_telepon"
@@ -175,49 +179,43 @@
                     maxlength="30"
                     autocomplete="tel"
                     placeholder="Contoh: 081234567890"
-                    class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900
-                           focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition"
+                    class="{{ $in }} pl-11 pr-4"
                 >
             </div>
 
             @error('nomor_telepon')
-                <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
+                <p class="{{ $err }}">{{ $message }}</p>
             @enderror
         </div>
 
 
         {{-- TANGGAL LAHIR --}}
         <div>
-            <label for="tanggal_lahir" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                Tanggal Lahir
-            </label>
+            <label for="tanggal_lahir" class="{{ $lb }}">Tanggal Lahir</label>
 
             <div class="relative">
-                <i data-lucide="calendar" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
+                <i data-lucide="calendar" class="{{ $ico }}"></i>
                 <input
                     type="date"
                     name="tanggal_lahir"
                     id="tanggal_lahir"
                     value="{{ old('tanggal_lahir', isset($user) && $user->tanggal_lahir ? $user->tanggal_lahir->format('Y-m-d') : '') }}"
-                    class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900
-                           focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition"
+                    class="{{ $in }} pl-11 pr-4"
                 >
             </div>
 
             @error('tanggal_lahir')
-                <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
+                <p class="{{ $err }}">{{ $message }}</p>
             @enderror
         </div>
 
 
         {{-- KOTA LAHIR --}}
         <div>
-            <label for="kota_lahir" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                Kota Lahir
-            </label>
+            <label for="kota_lahir" class="{{ $lb }}">Kota Lahir</label>
 
             <div class="relative">
-                <i data-lucide="map-pin" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
+                <i data-lucide="map-pin" class="{{ $ico }}"></i>
                 <input
                     type="text"
                     name="kota_lahir"
@@ -225,13 +223,12 @@
                     value="{{ old('kota_lahir', $user->kota_lahir ?? '') }}"
                     maxlength="50"
                     placeholder="Contoh: Batam"
-                    class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900
-                           focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition"
+                    class="{{ $in }} pl-11 pr-4"
                 >
             </div>
 
             @error('kota_lahir')
-                <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
+                <p class="{{ $err }}">{{ $message }}</p>
             @enderror
         </div>
 
@@ -242,73 +239,72 @@
 {{-- ============================================ --}}
 {{-- SECTION: MASA KERJA                           --}}
 {{-- ============================================ --}}
-<div class="mb-6">
-    <div class="flex items-center gap-2 mb-4">
-        <div class="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center shrink-0">
-            <i data-lucide="briefcase" class="w-4 h-4 text-amber-600"></i>
+<div class="mb-8 border-b border-slate-100 pb-8">
+
+    <div class="mb-5 flex items-center gap-3">
+        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100">
+            <i data-lucide="briefcase" class="h-5 w-5 text-amber-600"></i>
         </div>
         <div>
-            <h3 class="font-bold text-slate-900">Masa Kerja</h3>
+            <h3 data-split class="text-lg font-bold text-slate-900">Masa Kerja</h3>
             <p class="text-xs text-slate-500">Tentukan tanggal masuk dan keluar user.</p>
         </div>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5">
+
         {{-- TANGGAL MASUK --}}
         <div>
-            <label for="tanggal_join" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                Tanggal Masuk
-            </label>
+            <label for="tanggal_join" class="{{ $lb }}">Tanggal Masuk</label>
             <div class="relative">
-                <i data-lucide="calendar-days" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
+                <i data-lucide="calendar-days" class="{{ $ico }}"></i>
                 <input
                     type="date"
                     name="tanggal_join"
                     id="tanggal_join"
                     value="{{ $tanggalJoin }}"
-                    class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900
-                           focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition"
+                    class="{{ $in }} pl-11 pr-11"
                 >
-                {{-- Tombol Clear (X) Tanggal Masuk --}}
-                <button type="button" 
+
+                <button type="button"
                         onclick="document.getElementById('tanggal_join').value = ''"
-                        class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition"
+                        class="{{ $clearBtn }}"
                         title="Hapus Tanggal Masuk">
-                    <i data-lucide="x" class="w-4 h-4"></i>
+                    <i data-lucide="x" class="h-4 w-4"></i>
                 </button>
             </div>
             @error('tanggal_join')
-                <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
+                <p class="{{ $err }}">{{ $message }}</p>
             @enderror
         </div>
 
+
         {{-- TANGGAL KELUAR --}}
         <div>
-            <label for="tanggal_keluar" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                Tanggal Keluar
-            </label>
+            <label for="tanggal_keluar" class="{{ $lb }}">Tanggal Keluar</label>
             <div class="relative">
-                <i data-lucide="calendar-x" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
+                <i data-lucide="calendar-x" class="{{ $ico }}"></i>
                 <input
                     type="date"
                     name="tanggal_keluar"
                     id="tanggal_keluar"
                     value="{{ $tanggalKeluar }}"
                     min="{{ $tanggalJoin }}"
-                    class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900
-                           focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition"
+                    class="{{ $in }} pl-11 pr-11"
                 >
-                {{-- Tombol Clear (X) Tanggal Keluar --}}
-                <button type="button" 
+
+                <button type="button"
                         onclick="document.getElementById('tanggal_keluar').value = ''"
-                        class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition"
+                        class="{{ $clearBtn }}"
                         title="Hapus Tanggal Keluar">
-                    <i data-lucide="x" class="w-4 h-4"></i>
+                    <i data-lucide="x" class="h-4 w-4"></i>
                 </button>
             </div>
-            <p class="text-[11px] text-slate-500 mt-1.5">*Kosongkan jika user masih aktif bekerja.</p>
+            <p class="mt-1.5 text-[11px] text-slate-500">
+                *Kosongkan jika user masih aktif bekerja.
+            </p>
             @error('tanggal_keluar')
-                <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
+                <p class="{{ $err }}">{{ $message }}</p>
             @enderror
         </div>
     </div>
@@ -318,36 +314,34 @@
 {{-- ============================================ --}}
 {{-- SECTION: AKSES                                --}}
 {{-- ============================================ --}}
-<div class="mb-6">
+<div class="mb-8 border-b border-slate-100 pb-8">
 
-    <div class="flex items-center gap-2 mb-4">
-        <div class="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
-            <i data-lucide="key-round" class="w-4 h-4 text-blue-600"></i>
+    <div class="mb-5 flex items-center gap-3">
+        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-100">
+            <i data-lucide="key-round" class="h-5 w-5 text-blue-600"></i>
         </div>
         <div>
-            <h3 class="font-bold text-slate-900">Akses</h3>
+            <h3 data-split class="text-lg font-bold text-slate-900">Akses</h3>
             <p class="text-xs text-slate-500">Tentukan role dan password pengguna.</p>
         </div>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5">
 
         {{-- ROLE --}}
         <div>
-            <label for="id_role" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
+            <label for="id_role" class="{{ $lb }}">
                 Role <span class="text-red-500">*</span>
             </label>
 
             <div class="relative">
-                <i data-lucide="shield" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none z-10"></i>
+                <i data-lucide="shield" class="{{ $ico }} z-10"></i>
                 <select
                     name="id_role"
                     id="id_role"
                     {{ $isCurrentUser ? 'disabled' : '' }}
                     required
-                    class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900
-                           focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition appearance-none
-                           {{ $isCurrentUser ? 'bg-slate-50 cursor-not-allowed' : 'bg-white' }}"
+                    class="{{ $in }} appearance-none pl-11 pr-11 {{ $isCurrentUser ? 'cursor-not-allowed bg-slate-50' : '' }}"
                 >
                     <option value="">-- Pilih Role --</option>
                     @foreach($roles as $role)
@@ -358,31 +352,31 @@
                     @endforeach
                 </select>
 
-                <i data-lucide="chevron-down" class="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
+                <i data-lucide="chevron-down" class="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
             </div>
 
             @if($isCurrentUser)
                 <input type="hidden" name="id_role" value="{{ $user->id_role }}">
-                <p class="text-xs text-amber-600 mt-1.5 flex items-start gap-1.5">
-                    <i data-lucide="info" class="w-3.5 h-3.5 shrink-0 mt-0.5"></i>
+                <p class="mt-1.5 flex items-start gap-1.5 text-xs text-amber-600">
+                    <i data-lucide="info" class="mt-0.5 h-3.5 w-3.5 shrink-0"></i>
                     <span>Role akun sendiri tidak dapat diubah.</span>
                 </p>
             @endif
 
             @error('id_role')
-                <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
+                <p class="{{ $err }}">{{ $message }}</p>
             @enderror
         </div>
 
 
         {{-- PASSWORD --}}
         <div>
-            <label for="password" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
+            <label for="password" class="{{ $lb }}">
                 Password @if(!$editing)<span class="text-red-500">*</span>@endif
             </label>
 
             <div class="relative">
-                <i data-lucide="lock" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
+                <i data-lucide="lock" class="{{ $ico }}"></i>
                 <input
                     type="password"
                     name="password"
@@ -391,31 +385,74 @@
                     minlength="8"
                     autocomplete="new-password"
                     placeholder="Masukkan password"
-                    class="w-full pl-10 pr-12 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900
-                           focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition"
+                    class="{{ $in }} pl-11 pr-12"
                 >
+
                 <button type="button"
-                        onclick="togglePasswordVisibility()"
-                        class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg hover:bg-slate-100 transition">
-                    <i data-lucide="eye" id="eye-icon" class="w-4 h-4 text-slate-400"></i>
+                        onclick="togglePasswordVisibility('password', 'eye-icon-password')"
+                        class="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 transition hover:bg-slate-100"
+                        title="Tampilkan password">
+                    <i data-lucide="eye" id="eye-icon-password" class="h-4 w-4 text-slate-400"></i>
                 </button>
             </div>
 
             @if($editing)
-                <p class="text-xs text-slate-400 mt-1.5">Kosongkan apabila tidak ingin mengubah password.</p>
+                <p class="{{ $hint }}">Kosongkan apabila tidak ingin mengubah password.</p>
             @else
-                <p class="text-xs text-slate-400 mt-1.5">Password minimal 8 karakter.</p>
+                <p class="{{ $hint }}">Password minimal 8 karakter.</p>
             @endif
 
             @error('password')
-                <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
+                <p class="{{ $err }}">{{ $message }}</p>
+            @enderror
+        </div>
+
+
+        {{-- KONFIRMASI PASSWORD --}}
+        <div>
+            <label for="password_confirmation" class="{{ $lb }}">
+                Konfirmasi Password
+                @if(!$editing)
+                    <span class="text-red-500">*</span>
+                @endif
+            </label>
+
+            <div class="relative">
+                <i data-lucide="lock-keyhole" class="{{ $ico }}"></i>
+                <input
+                    type="password"
+                    name="password_confirmation"
+                    id="password_confirmation"
+                    {{ $editing ? '' : 'required' }}
+                    minlength="8"
+                    autocomplete="new-password"
+                    placeholder="Masukkan ulang password"
+                    class="{{ $in }} pl-11 pr-12"
+                >
+
+                <button type="button"
+                        onclick="togglePasswordVisibility('password_confirmation', 'eye-icon-confirmation')"
+                        class="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 transition hover:bg-slate-100"
+                        title="Tampilkan konfirmasi password">
+                    <i data-lucide="eye" id="eye-icon-confirmation" class="h-4 w-4 text-slate-400"></i>
+                </button>
+            </div>
+
+            @if($editing)
+                <p class="{{ $hint }}">Isi jika ingin mengganti password baru.</p>
+            @else
+                <p class="{{ $hint }}">Masukkan kembali password yang sama.</p>
+            @endif
+
+            @error('password_confirmation')
+                <p class="{{ $err }}">{{ $message }}</p>
             @enderror
         </div>
 
 
         {{-- WAJIB GANTI PASSWORD --}}
         <div class="md:col-span-2">
-            <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer hover:bg-slate-100 transition">
+            <label class="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 transition hover:bg-slate-100">
                 <input type="hidden" name="wajib_ganti_password" value="0">
                 <input
                     type="checkbox"
@@ -423,11 +460,11 @@
                     id="wajib_ganti_password"
                     value="1"
                     {{ $wajibGantiPassword ? 'checked' : '' }}
-                    class="mt-0.5 w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 focus:ring-offset-0 cursor-pointer"
+                    class="mt-0.5 h-4 w-4 cursor-pointer rounded border-slate-300 text-slate-900 focus:ring-slate-900 focus:ring-offset-0"
                 >
                 <div>
                     <div class="text-sm font-semibold text-slate-700">Wajib ganti password</div>
-                    <div class="text-xs text-slate-500 mt-0.5">
+                    <div class="mt-0.5 text-xs text-slate-500">
                         User akan diminta membuat password baru saat login berikutnya.
                     </div>
                 </div>
@@ -444,12 +481,12 @@
 @if(!$editing)
 <div>
 
-    <div class="flex items-center gap-2 mb-4">
-        <div class="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center shrink-0">
-            <i data-lucide="power" class="w-4 h-4 text-emerald-600"></i>
+    <div class="mb-5 flex items-center gap-3">
+        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100">
+            <i data-lucide="power" class="h-5 w-5 text-emerald-600"></i>
         </div>
         <div>
-            <h3 class="font-bold text-slate-900">Status Akun</h3>
+            <h3 data-split class="text-lg font-bold text-slate-900">Status Akun</h3>
             <p class="text-xs text-slate-500">Tentukan apakah user dapat login ke sistem.</p>
         </div>
     </div>
@@ -457,7 +494,7 @@
     <div class="space-y-4">
 
         {{-- TOGGLE STATUS --}}
-        <label class="flex items-start gap-4 p-4 rounded-2xl border-2 cursor-pointer transition
+        <label class="flex cursor-pointer items-start gap-4 rounded-3xl border-2 p-4 transition sm:p-5
                       {{ $statusAktif ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-slate-50' }}"
                id="status-wrapper">
 
@@ -470,25 +507,25 @@
                    class="peer sr-only"
                    {{ $statusAktif ? 'checked' : '' }}>
 
-            <span class="relative inline-flex items-center justify-center w-11 h-6 rounded-full shrink-0 mt-0.5
-                         bg-slate-300 peer-checked:bg-emerald-500 transition-colors
+            <span class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center justify-center rounded-full
+                         bg-slate-300 transition-colors peer-checked:bg-emerald-500
                          after:content-[''] after:absolute after:top-0.5 after:left-0.5
-                         after:bg-white after:rounded-full after:h-5 after:w-5 after:shadow-sm
+                         after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow-sm
                          after:transition-transform peer-checked:after:translate-x-5"></span>
 
-            <div class="flex-1 min-w-0">
-                <div class="flex items-center gap-2 flex-wrap">
+            <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
                     <span class="font-semibold text-slate-900" id="status-label">
                         {{ $statusAktif ? 'Aktif' : 'Nonaktif' }}
                     </span>
-                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold
+                    <span class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold
                                  {{ $statusAktif ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}"
                           id="status-badge">
-                        <span class="w-1.5 h-1.5 rounded-full {{ $statusAktif ? 'bg-emerald-500' : 'bg-slate-400' }}"></span>
+                        <span class="h-1.5 w-1.5 rounded-full {{ $statusAktif ? 'bg-emerald-500' : 'bg-slate-400' }}"></span>
                         <span id="status-badge-text">{{ $statusAktif ? 'Dapat Login' : 'Tidak Dapat Login' }}</span>
                     </span>
                 </div>
-                <p class="text-xs text-slate-500 mt-1.5">
+                <p class="mt-1.5 text-xs text-slate-500">
                     User <strong>aktif</strong> dapat login dan menggunakan sistem.
                     User <strong>nonaktif</strong> tidak dapat login.
                 </p>
@@ -496,30 +533,28 @@
         </label>
 
         @error('status_aktif')
-            <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
+            <p class="{{ $err }}">{{ $message }}</p>
         @enderror
 
 
         {{-- ALASAN NONAKTIF --}}
         <div class="{{ $statusAktif ? 'hidden' : '' }}" id="alasan-wrapper">
-            <label for="alasan_nonaktif" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
+            <label for="alasan_nonaktif" class="{{ $lb }}">
                 Alasan Nonaktif <span class="text-red-500">*</span>
             </label>
             <div class="relative">
-                <i data-lucide="file-text" class="absolute left-3.5 top-3.5 w-4 h-4 text-slate-400 pointer-events-none"></i>
+                <i data-lucide="file-text" class="pointer-events-none absolute left-4 top-4 h-4 w-4 text-slate-400"></i>
                 <textarea
                     name="alasan_nonaktif"
                     id="alasan_nonaktif"
                     rows="3"
                     maxlength="500"
                     placeholder="Contoh: User resign, cuti panjang, kontrak berakhir, dll."
-                    class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900
-                           focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent transition
-                           resize-none">{{ old('alasan_nonaktif') }}</textarea>
+                    class="w-full resize-none rounded-2xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-red-500">{{ old('alasan_nonaktif') }}</textarea>
             </div>
-            <p class="text-xs text-slate-400 mt-1.5">Wajib diisi jika user dinonaktifkan.</p>
+            <p class="{{ $hint }}">Wajib diisi jika user dinonaktifkan.</p>
             @error('alasan_nonaktif')
-                <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
+                <p class="{{ $err }}">{{ $message }}</p>
             @enderror
         </div>
 
@@ -564,7 +599,7 @@
         const alasanInput    = document.getElementById('alasan_nonaktif');
 
         if (statusCheckbox && statusWrapper) {
-            function updateStatusUI() {
+            const updateStatusUI = function () {
                 const active = statusCheckbox.checked;
 
                 // Wrapper
@@ -574,10 +609,14 @@
                 statusWrapper.classList.toggle('bg-slate-50', !active);
 
                 // Label
-                if (statusLabel) statusLabel.textContent = active ? 'Aktif' : 'Nonaktif';
+                if (statusLabel) {
+                    statusLabel.textContent = active ? 'Aktif' : 'Nonaktif';
+                }
 
                 // Badge
-                if (statusBadgeTxt) statusBadgeTxt.textContent = active ? 'Dapat Login' : 'Tidak Dapat Login';
+                if (statusBadgeTxt) {
+                    statusBadgeTxt.textContent = active ? 'Dapat Login' : 'Tidak Dapat Login';
+                }
 
                 if (statusBadge) {
                     statusBadge.classList.toggle('bg-emerald-100', active);
@@ -586,6 +625,7 @@
                     statusBadge.classList.toggle('text-slate-600', !active);
 
                     const dot = statusBadge.querySelector('span');
+
                     if (dot) {
                         dot.classList.toggle('bg-emerald-500', active);
                         dot.classList.toggle('bg-slate-400', !active);
@@ -593,9 +633,14 @@
                 }
 
                 // Alasan nonaktif
-                if (alasanWrap) alasanWrap.classList.toggle('hidden', active);
-                if (alasanInput) alasanInput.required = !active;
-            }
+                if (alasanWrap) {
+                    alasanWrap.classList.toggle('hidden', active);
+                }
+
+                if (alasanInput) {
+                    alasanInput.required = !active;
+                }
+            };
 
             statusCheckbox.addEventListener('change', updateStatusUI);
             updateStatusUI();
@@ -608,17 +653,15 @@
         const tanggalKeluar = document.getElementById('tanggal_keluar');
 
         if (tanggalJoin && tanggalKeluar) {
-            // Saat tanggal masuk berubah, update min tanggal keluar
-            tanggalJoin.addEventListener('change', function() {
-                // Jika tanggal masuk dikosongkan (via tombol X atau hapus manual)
+            tanggalJoin.addEventListener('change', function () {
+
                 if (!this.value) {
                     tanggalKeluar.removeAttribute('min');
-                    return; // Hentikan eksekusi, jangan reset tanggal keluar
+                    return;
                 }
 
                 tanggalKeluar.min = this.value;
-                
-                // Jika tanggal keluar sebelumnya lebih kecil dari tanggal masuk baru, reset
+
                 if (tanggalKeluar.value && tanggalKeluar.value < this.value) {
                     tanggalKeluar.value = '';
                 }
@@ -626,12 +669,15 @@
         }
     });
 
+
     // ============================================
-    // Toggle password visibility
+    // Toggle Password Visibility
+    // Berlaku untuk password dan konfirmasi password
     // ============================================
-    function togglePasswordVisibility() {
-        const input = document.getElementById('password');
-        const icon = document.getElementById('eye-icon');
+    function togglePasswordVisibility(inputId, iconId) {
+        const input = document.getElementById(inputId);
+        const icon = document.getElementById(iconId);
+
         if (!input || !icon) return;
 
         if (input.type === 'password') {
@@ -641,6 +687,9 @@
             input.type = 'password';
             icon.setAttribute('data-lucide', 'eye');
         }
-        if (window.lucide) lucide.createIcons();
+
+        if (window.lucide) {
+            window.lucide.createIcons();
+        }
     }
 </script>

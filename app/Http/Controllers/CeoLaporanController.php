@@ -6,30 +6,24 @@ use App\Exports\LaporanExport;
 use App\Models\Gedung;
 use App\Models\LaporanKerusakan;
 use App\Models\LineProduksi;
+use App\Services\DashboardCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 
 class CeoLaporanController extends Controller
 {
-    /*
-    |--------------------------------------------------------------------------
-    | Index — Laporan & Analitik
-    |--------------------------------------------------------------------------
-    */
+    public function __construct(
+        protected DashboardCacheService $cache
+    ) {}
 
     public function index(Request $request)
     {
         $filters = $this->extractFilters($request);
         $query   = $this->buildQuery($filters);
 
-        // STATISTIK
-        $stats = [
-            'total'   => (clone $query)->count(),
-            'selesai' => (clone $query)->where('status_laporan', 'selesai')->count(),
-            'proses'  => (clone $query)->whereNotIn('status_laporan', ['selesai', 'ditolak_leader'])->count(),
-            'ditolak' => (clone $query)->where('status_laporan', 'ditolak_leader')->count(),
-        ];
+        // Statistik dari cache (fast!)
+        $stats = $this->cache->reportStats();
 
         $laporan = $query->latest('tanggal_lapor')
             ->paginate(15)
@@ -45,12 +39,6 @@ class CeoLaporanController extends Controller
             'lines'   => $lines,
         ]));
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | History — Riwayat Laporan (Arsip)
-    |--------------------------------------------------------------------------
-    */
 
     public function history(Request $request)
     {
@@ -114,24 +102,10 @@ class CeoLaporanController extends Controller
         }
 
         return view('ceo.laporan.history', compact(
-            'laporan',
-            'stats',
-            'gedungs',
-            'lines',
-            'listTahun',
-            'tahun',
-            'bulan',
-            'idGedung',
-            'idLine',
-            'search'
+            'laporan', 'stats', 'gedungs', 'lines', 'listTahun',
+            'tahun', 'bulan', 'idGedung', 'idLine', 'search'
         ));
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Show — Detail Laporan (Read-only)
-    |--------------------------------------------------------------------------
-    */
 
     public function show(LaporanKerusakan $laporan)
     {
@@ -147,12 +121,6 @@ class CeoLaporanController extends Controller
         return view('ceo.laporan.show', compact('laporan'));
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Export — Excel
-    |--------------------------------------------------------------------------
-    */
-
     public function exportExcel(Request $request)
     {
         $filters = $this->extractFilters($request);
@@ -164,12 +132,6 @@ class CeoLaporanController extends Controller
 
         return Excel::download(new LaporanExport($laporan), $filename);
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Export — PDF
-    |--------------------------------------------------------------------------
-    */
 
     public function exportPdf(Request $request)
     {
@@ -189,12 +151,6 @@ class CeoLaporanController extends Controller
         return $pdf->download($filename);
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Helper: extract filter dari request (biar konsisten antara index & export)
-    |--------------------------------------------------------------------------
-    */
-
     protected function extractFilters(Request $request): array
     {
         return [
@@ -207,17 +163,10 @@ class CeoLaporanController extends Controller
         ];
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Helper: build query berdasarkan filter
-    |--------------------------------------------------------------------------
-    */
-
     protected function buildQuery(array $filters)
     {
         $query = LaporanKerusakan::with(['user', 'mesin', 'line.gedung']);
 
-        // PERIODE
         switch ($filters['periode']) {
             case 'hari':
                 $query->whereDate('tanggal_lapor', today());
@@ -240,27 +189,22 @@ class CeoLaporanController extends Controller
                 break;
         }
 
-        // GEDUNG
         if (!empty($filters['idGedung'])) {
             $query->whereHas('line', fn($q) => $q->where('id_gedung', $filters['idGedung']));
         }
 
-        // LINE
         if (!empty($filters['idLine'])) {
             $query->where('id_line_produksi', $filters['idLine']);
         }
 
-        // STATUS
         if (!empty($filters['status'])) {
             $query->where('status_laporan', $filters['status']);
         }
 
-        // URGENSI
         if (!empty($filters['urgensi'])) {
             $query->where('tingkat_urgensi', $filters['urgensi']);
         }
 
-        // SEARCH
         if ($filters['search'] !== '') {
             $search = $filters['search'];
             $query->where(function ($q) use ($search) {

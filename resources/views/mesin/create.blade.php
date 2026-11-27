@@ -2,264 +2,61 @@
 
 @section('title', 'Tambah Mesin')
 @section('heading', 'Tambah Mesin')
+@section('hide_header', '1')
+@section('bare_content', '1')
 
 @section('content')
+<div class="space-y-4 sm:space-y-5 lg:space-y-6">
 
-{{-- PAGE HEADER --}}
-<div class="mb-5 sm:mb-6">
+    {{-- ============ HERO ============ --}}
+    <section class="relative overflow-hidden rounded-3xl border border-slate-200/70 bg-gradient-to-br from-white via-slate-50 to-blue-50/60 p-5 shadow-sm sm:p-8 lg:p-10">
+        <div data-parallax="-40" class="pointer-events-none absolute -top-16 -right-10 h-56 w-56 rounded-full bg-blue-200/50 blur-3xl sm:h-72 sm:w-72"></div>
+        <div data-parallax="30" class="pointer-events-none absolute -bottom-20 left-1/3 h-56 w-56 rounded-full bg-emerald-200/40 blur-3xl sm:h-72 sm:w-72"></div>
 
-    <div class="flex items-center gap-2 mb-2">
-        <a href="{{ route('mesin.index') }}"
-           class="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition">
-            <i data-lucide="arrow-left" class="w-4 h-4"></i>
-        </a>
+        <div class="relative z-10">
+            <a href="{{ route('mesin.index') }}" data-reveal
+               class="glass-chip inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 py-1.5 pl-1.5 pr-4 text-xs font-medium text-slate-600 transition hover:bg-white hover:text-slate-900">
+                <span class="flex h-7 w-7 items-center justify-center rounded-full bg-slate-900"><i data-lucide="arrow-left" class="h-3.5 w-3.5 text-white"></i></span>
+                Kembali ke daftar mesin
+            </a>
 
-        <span class="text-xs font-medium text-slate-400">
-            Kembali ke daftar mesin
-        </span>
-    </div>
+            <h2 data-split class="mt-4 text-2xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
+                Tambah Mesin Baru
+            </h2>
+            <p data-reveal class="mt-3 max-w-2xl text-sm text-slate-500 sm:text-base">
+                Tambahkan data mesin baru ke sistem LaporIN.
+            </p>
+        </div>
+    </section>
 
-    <h2 class="text-xl sm:text-2xl font-bold text-slate-900">
-        Tambah Mesin Baru
-    </h2>
+    {{-- ============ FORM ============ --}}
+    <form method="POST" action="{{ route('mesin.store') }}" data-reveal
+          class="overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-sm">
+        @csrf
 
-    <p class="text-sm text-slate-500 mt-1">
-        Tambahkan data mesin baru ke sistem.
-    </p>
+        <div class="p-4 sm:p-8">
+            @include('mesin._form-fields', ['lines' => $lines])
+        </div>
+
+        {{-- Aksi --}}
+        <div class="flex flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-8">
+            <a href="{{ route('mesin.index') }}"
+               class="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100">
+                <i data-lucide="x" class="h-4 w-4"></i>
+                <span>Batal</span>
+            </a>
+
+            <button type="submit"
+                    class="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-slate-900/10 transition hover:-translate-y-0.5 hover:bg-slate-800">
+                <i data-lucide="save" class="h-4 w-4"></i>
+                <span>Simpan Mesin</span>
+            </button>
+        </div>
+    </form>
+
 </div>
-
-{{-- ERROR ALERT --}}
-@if ($errors->any())
-    <div class="mb-5 p-4 rounded-xl bg-red-50 border border-red-100 text-sm text-red-700 flex items-start gap-3">
-        <i data-lucide="alert-circle" class="w-5 h-5 shrink-0 mt-0.5"></i>
-
-        <div>
-            <strong class="block mb-1">Terjadi kesalahan.</strong>
-
-            <ul class="list-disc list-inside space-y-0.5">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    </div>
-@endif
-
-{{-- FORM CARD --}}
-<form
-    method="POST"
-    action="{{ route('mesin.store') }}"
-    class="rounded-2xl bg-white border border-slate-200 overflow-hidden"
->
-    @csrf
-
-    <div class="p-4 sm:p-6">
-
-        {{-- SECTION HEADER --}}
-        <div class="flex items-center gap-2 mb-4">
-            <div class="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center shrink-0">
-                <i data-lucide="cpu" class="w-4 h-4 text-brand-300"></i>
-            </div>
-
-            <div>
-                <h3 class="font-bold text-slate-900">
-                    Informasi Mesin
-                </h3>
-
-                <p class="text-xs text-slate-500">
-                    Isi data mesin yang akan ditambahkan.
-                </p>
-            </div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-
-            {{-- LINE PRODUKSI --}}
-            <div class="md:col-span-2">
-                <label for="id_line_produksi"
-                       class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                    Line Produksi <span class="text-red-500">*</span>
-                </label>
-
-                <div class="relative">
-                    <i data-lucide="git-branch"
-                       class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none z-10"></i>
-
-                    <select
-                        name="id_line_produksi"
-                        id="id_line_produksi"
-                        required
-                        class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition appearance-none"
-                    >
-                        <option value="">-- Pilih Line Produksi --</option>
-
-                        @foreach ($lines as $line)
-                            <option
-                                value="{{ $line->id_line_produksi }}"
-                                @selected((string) old('id_line_produksi') === (string) $line->id_line_produksi)
-                            >
-                                {{ $line->gedung?->kode_gedung ?? '-' }}
-                                · {{ $line->kode_line }}
-                                · {{ $line->nama_line_produksi }}
-                            </option>
-                        @endforeach
-                    </select>
-
-                    <i data-lucide="chevron-down"
-                       class="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
-                </div>
-
-                @error('id_line_produksi')
-                    <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
-                @enderror
-            </div>
-
-            {{-- KODE MESIN --}}
-            <div>
-                <label for="kode_mesin"
-                       class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                    Kode Mesin <span class="text-red-500">*</span>
-                </label>
-
-                <div class="relative">
-                    <i data-lucide="hash"
-                       class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
-
-                    <input
-                        type="text"
-                        name="kode_mesin"
-                        id="kode_mesin"
-                        value="{{ old('kode_mesin') }}"
-                        required
-                        maxlength="30"
-                        autocomplete="off"
-                        placeholder="Contoh: ASM-01"
-                        class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition"
-                    >
-                </div>
-
-                @error('kode_mesin')
-                    <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
-                @enderror
-            </div>
-
-            {{-- NAMA MESIN --}}
-            <div>
-                <label for="nama_mesin"
-                       class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                    Nama Mesin <span class="text-red-500">*</span>
-                </label>
-
-                <div class="relative">
-                    <i data-lucide="cpu"
-                       class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
-
-                    <input
-                        type="text"
-                        name="nama_mesin"
-                        id="nama_mesin"
-                        value="{{ old('nama_mesin') }}"
-                        required
-                        maxlength="100"
-                        autocomplete="off"
-                        placeholder="Contoh: Mesin Assembly 01"
-                        class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition"
-                    >
-                </div>
-
-                @error('nama_mesin')
-                    <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
-                @enderror
-            </div>
-
-            {{-- KONDISI MESIN --}}
-            <div>
-                <label for="kondisi_mesin"
-                       class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                    Kondisi Awal <span class="text-red-500">*</span>
-                </label>
-
-                <div class="relative">
-                    <i data-lucide="activity"
-                       class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none z-10"></i>
-
-                    <select
-                        name="kondisi_mesin"
-                        id="kondisi_mesin"
-                        required
-                        class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition appearance-none"
-                    >
-                        <option value="">-- Pilih Kondisi --</option>
-
-                        @foreach (config('laporin.machine_conditions', []) as $key => $label)
-                            <option
-                                value="{{ $key }}"
-                                @selected((string) old('kondisi_mesin') === (string) $key)
-                            >
-                                {{ $label }}
-                            </option>
-                        @endforeach
-                    </select>
-
-                    <i data-lucide="chevron-down"
-                       class="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
-                </div>
-
-                @error('kondisi_mesin')
-                    <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
-                @enderror
-            </div>
-
-            {{-- TANGGAL INSTALASI --}}
-            <div>
-                <label for="tanggal_instalasi"
-                       class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                    Tanggal Instalasi
-                </label>
-
-                <div class="relative">
-                    <i data-lucide="calendar"
-                       class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
-
-                    <input
-                        type="date"
-                        name="tanggal_instalasi"
-                        id="tanggal_instalasi"
-                        value="{{ old('tanggal_instalasi') }}"
-                        class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:border-transparent transition"
-                    >
-                </div>
-
-                <p class="text-xs text-slate-400 mt-1.5">
-                    Opsional. Kosongkan jika belum diketahui.
-                </p>
-
-                @error('tanggal_instalasi')
-                    <p class="text-xs text-red-600 mt-1.5">{{ $message }}</p>
-                @enderror
-            </div>
-
-        </div>
-    </div>
-
-    {{-- FORM ACTIONS --}}
-    <div class="px-4 sm:px-6 py-4 bg-slate-50 border-t border-slate-100 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
-
-        <a href="{{ route('mesin.index') }}"
-           class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">
-            <i data-lucide="x" class="w-4 h-4"></i>
-            <span>Batal</span>
-        </a>
-
-        <button
-            type="submit"
-            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition"
-        >
-            <i data-lucide="save" class="w-4 h-4"></i>
-            <span>Simpan Mesin</span>
-        </button>
-
-    </div>
-</form>
-
 @endsection
+
+@push('scripts')
+    @include('partials.motion')
+@endpush

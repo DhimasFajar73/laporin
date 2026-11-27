@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 
 class AuthController extends Controller
 {
@@ -13,14 +15,12 @@ class AuthController extends Controller
     |--------------------------------------------------------------------------
     | Halaman Login
     |--------------------------------------------------------------------------
-    |
-    | Jika login dibuka dari halaman detail QR, simpan tujuan tersebut
-    | agar pengguna dapat kembali ke mesin yang dipindai setelah login.
-    |
     */
 
     public function showLogin(Request $request)
     {
+        $lockoutSeconds = $this->getLockoutSeconds($request);
+
         $redirectPath = $this->validatedQrRedirect(
             $request->query('redirect')
         );
@@ -32,20 +32,41 @@ class AuthController extends Controller
             );
         }
 
-        return view('auth.login');
+        return view('auth.login', compact('lockoutSeconds'));
     }
-
 
     /*
     |--------------------------------------------------------------------------
-    | Validasi Tujuan Redirect QR
+    | Mengambil Waktu Lockout
     |--------------------------------------------------------------------------
-    |
-    | Hanya menerima path lokal dengan format:
-    | /qr/{token}
-    |
-    | URL eksternal tidak diterima untuk mencegah open redirect.
-    |
+    */
+
+    private function getLockoutSeconds(Request $request): int
+    {
+        $nik = strtoupper(trim(
+            (string) $request->old(
+                'nik',
+                $request->query('nik', '')
+            )
+        ));
+
+        if ($nik === '') {
+            return 0;
+        }
+
+        $throttleKey = 'login:' . $nik . '|' . $request->ip();
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            return RateLimiter::availableIn($throttleKey);
+        }
+
+        return 0;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Validasi Redirect QR
+    |--------------------------------------------------------------------------
     */
 
     private function validatedQrRedirect(mixed $candidate): ?string
@@ -69,7 +90,6 @@ class AuthController extends Controller
             return null;
         }
 
-        // Tolak URL eksternal, URL dengan kredensial, atau port eksplisit.
         if (
             isset($parts['scheme']) ||
             isset($parts['host']) ||
@@ -80,7 +100,6 @@ class AuthController extends Controller
             return null;
         }
 
-        // Redirect QR hanya menerima path, tanpa query atau fragment.
         if (
             isset($parts['query']) ||
             isset($parts['fragment'])
@@ -92,17 +111,13 @@ class AuthController extends Controller
 
         if (
             !is_string($path) ||
-            !preg_match(
-                '#\A/qr/[A-Za-z0-9-]+\z#D',
-                $path
-            )
+            !preg_match('#\A/qr/[A-Za-z0-9-]+\z#D', $path)
         ) {
             return null;
         }
 
         return $path;
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -120,21 +135,9 @@ class AuthController extends Controller
 
         $data = $request->validate(
             [
-                'nik' => [
-                    'required',
-                    'string',
-                    'max:20',
-                ],
-
-                'password' => [
-                    'required',
-                    'string',
-                ],
-
-                'remember' => [
-                    'nullable',
-                    'boolean',
-                ],
+                'nik' => ['required', 'string', 'max:20'],
+                'password' => ['required', 'string'],
+                'remember' => ['nullable', 'boolean'],
             ],
             [
                 'nik.required' => 'NIK wajib diisi.',
@@ -143,22 +146,43 @@ class AuthController extends Controller
             ]
         );
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | Normalisasi NIK
-        |--------------------------------------------------------------------------
-        |
-        | epe01, Epe01, dan EPE01 dianggap sebagai NIK yang sama.
-        |
-        */
-
         $nik = strtoupper(trim($data['nik']));
 
+        $throttleKey = 'login:' . $nik . '|' . $request->ip();
 
         /*
         |--------------------------------------------------------------------------
-        | Cari User berdasarkan NIK
+        | Pemeriksaan Rate Limit
+        |--------------------------------------------------------------------------
+        */
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            AuditLogger::write(
+                'Login diblokir (rate limit)',
+                'auth',
+                null,
+                null,
+                [
+                    'nik' => $nik,
+                    'ip' => $request->ip(),
+                ],
+                null
+            );
+
+            return back()
+                ->withErrors([
+                    'nik' => "Terlalu banyak percobaan login. Coba lagi dalam {$seconds} detik.",
+                ])
+                ->withInput($request->only('nik'))
+                ->with('lockout_seconds', $seconds);
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Mencari User Berdasarkan NIK
         |--------------------------------------------------------------------------
         */
 
@@ -166,93 +190,207 @@ class AuthController extends Controller
             ->whereRaw('UPPER(nik) = ?', [$nik])
             ->first();
 
-
         /*
         |--------------------------------------------------------------------------
-        | User Tidak Ditemukan
+        | Pemeriksaan Tanggal Keluar
         |--------------------------------------------------------------------------
+        | Jika tanggal keluar sudah tiba atau terlewati,
+        | akun otomatis diubah menjadi Nonaktif.
         */
 
-        if (!$user) {
-            return back()
-                ->withErrors([
-                    'nik' => 'NIK atau password salah.',
-                ])
-                ->withInput(
-                    $request->only('nik')
+        $expiredOtomatis = false;
+
+        if ($user) {
+
+            $expiredOtomatis = $user->deactivateIfEmploymentExpired();
+
+            if ($expiredOtomatis) {
+
+                AuditLogger::write(
+                    'Menonaktifkan user otomatis karena tanggal keluar',
+                    'users',
+                    $user->id_user,
+                    [
+                        'status_aktif' => true,
+                    ],
+                    [
+                        'status_aktif' => false,
+                        'tanggal_berakhir_join' => $user->tanggal_berakhir_join?->toDateString(),
+                        'tanggal_nonaktif' => $user->tanggal_nonaktif?->toDateString(),
+                        'alasan_nonaktif' => $user->alasan_nonaktif,
+                    ],
+                    $user->id_user
                 );
+
+                $user->refresh();
+            }
         }
 
-
         /*
         |--------------------------------------------------------------------------
-        | Periksa Status Akun
+        | Pemeriksaan Kredensial dan Status Akun
         |--------------------------------------------------------------------------
         */
 
-        if (!$user->status_aktif) {
-            return back()
-                ->withErrors([
-                    'nik' => 'Akun Anda sedang nonaktif. Silakan hubungi Data Entry.',
-                ])
-                ->withInput(
-                    $request->only('nik')
-                );
-        }
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | Periksa Password
-        |--------------------------------------------------------------------------
-        */
+        $akunNonaktif = $user && !$user->isActive();
 
         if (
+            !$user ||
+            $akunNonaktif ||
             empty($user->password) ||
             !Hash::check($data['password'], $user->password)
         ) {
-            return back()
-                ->withErrors([
-                    'nik' => 'NIK atau password salah.',
-                ])
-                ->withInput(
-                    $request->only('nik')
-                );
-        }
 
+            RateLimiter::hit($throttleKey, 60);
+
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            $isLocked = RateLimiter::tooManyAttempts(
+                $throttleKey,
+                5
+            );
+
+            $alasanGagal = !$user
+                ? 'user_tidak_ditemukan'
+                : (
+                    $akunNonaktif
+                        ? (
+                            $user->isEmploymentExpired()
+                                ? 'masa_kerja_berakhir'
+                                : 'akun_nonaktif'
+                        )
+                        : 'password_salah'
+                );
+
+            AuditLogger::write(
+                'Login gagal',
+                'auth',
+                null,
+                null,
+                [
+                    'nik' => $nik,
+                    'ip' => $request->ip(),
+                    'ua' => $request->userAgent(),
+                    'alasan' => $alasanGagal,
+                ],
+                null
+            );
+
+            $pesan = $akunNonaktif
+                ? 'Akun Anda sedang nonaktif. Silakan hubungi Data Entry.'
+                : 'NIK atau password salah.';
+
+            $response = back()
+                ->withErrors([
+                    'nik' => $pesan,
+                ])
+                ->withInput($request->only('nik'));
+
+            if ($isLocked) {
+                return $response->with(
+                    'lockout_seconds',
+                    $seconds
+                );
+            }
+
+            return $response;
+        }
 
         /*
         |--------------------------------------------------------------------------
-        | Login User
+        | Pemeriksaan Role User
+        |--------------------------------------------------------------------------
+        | Cegah login jika user belum memiliki role.
+        */
+
+        if (empty($user->id_role)) {
+
+            RateLimiter::hit($throttleKey, 60);
+
+            AuditLogger::write(
+                'Login ditolak (belum ada role)',
+                'auth',
+                $user->id_user,
+                null,
+                [
+                    'nik' => $nik,
+                    'ip' => $request->ip(),
+                ],
+                $user->id_user
+            );
+
+            return back()
+                ->withErrors([
+                    'nik' => 'Akun Anda belum memiliki role. Silakan hubungi Data Entry untuk mengatur role terlebih dahulu.',
+                ])
+                ->withInput($request->only('nik'));
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Pemeriksaan Role di Database
         |--------------------------------------------------------------------------
         */
+
+        if (!$user->role) {
+
+            RateLimiter::hit($throttleKey, 60);
+
+            AuditLogger::write(
+                'Login ditolak (role tidak valid)',
+                'auth',
+                $user->id_user,
+                null,
+                [
+                    'nik' => $nik,
+                    'id_role' => $user->id_role,
+                    'ip' => $request->ip(),
+                ],
+                $user->id_user
+            );
+
+            return back()
+                ->withErrors([
+                    'nik' => 'Role akun Anda tidak valid (mungkin sudah dihapus). Silakan hubungi Data Entry.',
+                ])
+                ->withInput($request->only('nik'));
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Login Berhasil
+        |--------------------------------------------------------------------------
+        */
+
+        RateLimiter::clear($throttleKey);
 
         Auth::login(
             $user,
             $request->boolean('remember')
         );
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | Regenerasi Session setelah Login
-        |--------------------------------------------------------------------------
-        */
-
         $request->session()->regenerate();
 
+        AuditLogger::write(
+            'Login berhasil',
+            'auth',
+            $user->id_user,
+            null,
+            [
+                'ip' => $request->ip(),
+                'ua' => $request->userAgent(),
+            ],
+            $user->id_user
+        );
 
         /*
         |--------------------------------------------------------------------------
         | Wajib Ganti Password
         |--------------------------------------------------------------------------
-        |
-        | Jangan melewati kewajiban mengganti password.
-        | Tujuan QR tetap disimpan di session.
-        |
         */
 
         if ($user->wajib_ganti_password) {
+
             return redirect()
                 ->route('profile.password')
                 ->with(
@@ -261,24 +399,16 @@ class AuthController extends Controller
                 );
         }
 
-
         /*
         |--------------------------------------------------------------------------
-        | Redirect ke Halaman Tujuan
+        | Redirect Setelah Login
         |--------------------------------------------------------------------------
-        |
-        | Prioritas:
-        | 1. Halaman QR yang disimpan saat membuka halaman login.
-        | 2. Tujuan sebelumnya yang disimpan middleware autentikasi.
-        | 3. Dashboard sebagai tujuan default.
-        |
         */
 
         return redirect()->intended(
             route('dashboard')
         );
     }
-
 
     /*
     |--------------------------------------------------------------------------
@@ -288,6 +418,19 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        $userId = Auth::id();
+
+        AuditLogger::write(
+            'Logout',
+            'auth',
+            $userId,
+            null,
+            [
+                'ip' => $request->ip(),
+            ],
+            $userId
+        );
+
         Auth::logout();
 
         $request->session()->invalidate();

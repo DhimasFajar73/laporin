@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Events\LaporanUpdated;
+use App\Http\Requests\Laporan\StoreLaporanRequest;
 use App\Models\LampiranLaporan;
 use App\Models\LaporanKerusakan;
 use App\Models\LineProduksi;
@@ -16,110 +17,64 @@ use Illuminate\Validation\Rule;
 
 class LaporanKerusakanController extends Controller
 {
-    /*
-    |--------------------------------------------------------------------------
-    | Line Operator
-    |--------------------------------------------------------------------------
-    */
-
     private function operatorLineIds(): array
     {
-        return auth()
-            ->user()
-            ->accessibleLineIds('operatorLines');
+        return auth()->user()->accessibleLineIds('operatorLines');
     }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | Query Mesin yang Dapat Diakses Operator
-    |--------------------------------------------------------------------------
-    */
 
     private function machinesQuery()
     {
-        return Mesin::with('line')
-            ->whereIn(
-                'id_line_produksi',
-                $this->operatorLineIds()
-            );
+        return Mesin::with('line')->whereIn('id_line_produksi', $this->operatorLineIds());
     }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | Query Line Produksi yang Dapat Diakses Operator
-    |--------------------------------------------------------------------------
-    */
 
     private function linesQuery()
     {
-        return LineProduksi::with('gedung')
-            ->whereIn(
-                'id_line_produksi',
-                $this->operatorLineIds()
-            );
+        return LineProduksi::with('gedung')->whereIn('id_line_produksi', $this->operatorLineIds());
     }
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | Index
-    |--------------------------------------------------------------------------
-    */
-
-    public function index()
+    public function index(Request $request)
     {
         $user = auth()->user();
         $role = $user->role?->hak_akses;
 
-        // Teknisi: laporan yang pernah dikerjakan.
+        $query = LaporanKerusakan::with(['mesin', 'line', 'user']);
+
         if ($role === 'teknisi') {
-            $laporan = LaporanKerusakan::with([
-                    'mesin',
-                    'line',
-                    'user',
-                ])
-                ->whereHas('riwayatPerbaikan', function ($query) use ($user) {
-                    $query->where('id_user', $user->id_user);
-                })
-                ->latest('updated_at')
-                ->paginate(12);
-
-            return view('laporan.index', compact('laporan'));
+            $query->whereHas('riwayatPerbaikan', function ($q) use ($user) {
+                $q->where('id_user', $user->id_user);
+            })->latest('updated_at');
+        } elseif (in_array($role, ['leader_area', 'ceo'], true)) {
+            $query->latest('tanggal_lapor');
+        } else {
+            $query->where('id_user', $user->id_user)->latest('tanggal_lapor');
         }
 
-        // Leader Area / CEO: laporan untuk kebutuhan pemantauan.
-        if (in_array($role, ['leader_area', 'ceo'], true)) {
-            $laporan = LaporanKerusakan::with([
-                    'mesin',
-                    'line',
-                    'user',
-                ])
-                ->latest('tanggal_lapor')
-                ->paginate(12);
-
-            return view('laporan.index', compact('laporan'));
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('nomor_tiket', 'like', "%{$search}%")
+                  ->orWhere('deskripsi_kerusakan', 'like', "%{$search}%")
+                  ->orWhereHas('mesin', function ($m) use ($search) {
+                      $m->where('nama_mesin', 'like', "%{$search}%");
+                  })
+                  ->orWhereHas('line', function ($l) use ($search) {
+                      $l->where('nama_line_produksi', 'like', "%{$search}%");
+                  });
+            });
         }
 
-        // Pengguna lain: laporan yang dibuat sendiri.
-        $laporan = LaporanKerusakan::with([
-                'mesin',
-                'line',
-            ])
-            ->where('id_user', $user->id_user)
-            ->latest('tanggal_lapor')
-            ->paginate(12);
+        if ($request->filled('status')) {
+            $query->where('status_laporan', $request->status);
+        }
+
+        if ($request->filled('urgency')) {
+            $query->where('tingkat_urgensi', $request->urgency);
+        }
+
+        $laporan = $query->paginate(12)->withQueryString();
 
         return view('laporan.index', compact('laporan'));
     }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | Create
-    |--------------------------------------------------------------------------
-    */
 
     public function create(Request $request)
     {
@@ -127,150 +82,59 @@ class LaporanKerusakanController extends Controller
         $requestedMachineId = $request->query('mesin');
 
         if ($requestedMachineId !== null && $requestedMachineId !== '') {
-            $validMachineId = filter_var(
-                $requestedMachineId,
-                FILTER_VALIDATE_INT
-            );
+            $validMachineId = filter_var($requestedMachineId, FILTER_VALIDATE_INT);
 
             if ($validMachineId === false || $validMachineId < 1) {
                 abort(404, 'Mesin tidak ditemukan.');
             }
 
-            // Pencarian dibatasi pada line yang dapat diakses operator.
-            $mesinTerpilih = $this->machinesQuery()
-                ->where('id_mesin', $validMachineId)
-                ->first();
+            $mesinTerpilih = $this->machinesQuery()->where('id_mesin', $validMachineId)->first();
 
-            // Tidak membocorkan keberadaan mesin di luar area operator.
             if (!$mesinTerpilih) {
                 abort(404, 'Mesin tidak ditemukan atau tidak dapat diakses.');
             }
         }
 
-        $mesin = $this->machinesQuery()
-            ->orderBy('nama_mesin')
-            ->get();
+        $mesin = $this->machinesQuery()->orderBy('nama_mesin')->get();
+        $lines = $this->linesQuery()->orderBy('nama_line_produksi')->get();
 
-        $lines = $this->linesQuery()
-            ->orderBy('nama_line_produksi')
-            ->get();
-
-        return view('laporan.create', compact(
-            'mesin',
-            'lines',
-            'mesinTerpilih'
-        ));
+        return view('laporan.create', compact('mesin', 'lines', 'mesinTerpilih'));
     }
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | Store
-    |--------------------------------------------------------------------------
-    */
-
-    public function store(Request $request)
+    public function store(StoreLaporanRequest $request)
     {
-        $data = $request->validate(
-            [
-                'id_mesin' => [
-                    'required',
-                    'integer',
-                    'exists:mesin,id_mesin',
-                ],
+        $data = $request->validated();
 
-                'id_line_produksi' => [
-                    'required',
-                    'integer',
-                    'exists:line_produksi,id_line_produksi',
-                ],
+        // Ambil mesin + line
+        $machine = Mesin::with('line')->findOrFail($data['id_mesin']);
 
-                'deskripsi_kerusakan' => [
-                    'required',
-                    'string',
-                    'max:2000',
-                ],
+        // Derive id_line_produksi dari mesin
+        $data['id_line_produksi'] = $machine->id_line_produksi;
 
-                'tingkat_urgensi' => [
-                    'required',
-                    Rule::in(array_keys(config('laporin.urgencies', []))),
-                ],
+        // Validasi akses ke line
+        $accessibleLineIds = array_map('intval', $this->operatorLineIds());
 
-                'lampiran' => [
-                    'nullable',
-                    'array',
-                    'max:10',
-                ],
-
-                'lampiran.*' => [
-                    'file',
-                    'max:5120',
-                    'mimes:jpg,jpeg,png,pdf,webp',
-                ],
-            ]
-        );
-
-        $machine = Mesin::with('line')
-            ->findOrFail($data['id_mesin']);
-
-        abort_unless(
-            (int) $machine->id_line_produksi ===
-                (int) $data['id_line_produksi'],
-            422,
-            'Line produksi tidak sesuai dengan mesin.'
-        );
-
-        $accessibleLineIds = array_map(
-            'intval',
-            $this->operatorLineIds()
-        );
-
-        if (!in_array(
-            (int) $data['id_line_produksi'],
-            $accessibleLineIds,
-            true
-        )) {
-            abort(
-                403,
-                'Anda tidak memiliki akses ke line produksi tersebut.'
-            );
+        if (!in_array((int) $data['id_line_produksi'], $accessibleLineIds, true)) {
+            abort(403, 'Anda tidak memiliki akses ke line produksi tersebut.');
         }
 
-        $hasActiveReport = LaporanKerusakan::where(
-            'id_mesin',
-            $data['id_mesin']
-        )
+        // Cek laporan aktif
+        $hasActiveReport = LaporanKerusakan::where('id_mesin', $data['id_mesin'])
             ->where('status_laporan', '!=', 'selesai')
             ->exists();
 
         if ($hasActiveReport) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'id_mesin' =>
-                        'Mesin ini masih memiliki laporan kerusakan yang belum selesai. '
-                        . 'Selesaikan laporan sebelumnya terlebih dahulu '
-                        . 'sebelum membuat laporan baru.',
-                ]);
+            return back()->withInput()->withErrors([
+                'id_mesin' => 'Mesin ini masih memiliki laporan kerusakan yang belum selesai. Selesaikan laporan sebelumnya terlebih dahulu sebelum membuat laporan baru.',
+            ]);
         }
 
         $uploadedFiles = $request->file('lampiran', []);
 
-        $laporan = DB::transaction(function () use (
-            $data,
-            $uploadedFiles
-        ) {
+        $laporan = DB::transaction(function () use ($data, $uploadedFiles) {
             do {
-                $ticket = 'LPN-'
-                    . now()->format('YmdHis')
-                    . '-'
-                    . random_int(100, 999);
-            } while (
-                LaporanKerusakan::where(
-                    'nomor_tiket',
-                    $ticket
-                )->exists()
-            );
+                $ticket = 'LPN-' . now()->format('YmdHis') . '-' . random_int(100, 999);
+            } while (LaporanKerusakan::where('nomor_tiket', $ticket)->exists());
 
             $laporan = LaporanKerusakan::create([
                 'nomor_tiket' => $ticket,
@@ -284,14 +148,10 @@ class LaporanKerusakanController extends Controller
             ]);
 
             foreach ($uploadedFiles as $file) {
-                $path = $file->store(
-                    'laporan/kerusakan',
-                    'public'
-                );
+                $path = $file->store('laporan/kerusakan', 'public');
 
                 LampiranLaporan::create([
-                    'id_laporan_kerusakan' =>
-                        $laporan->id_laporan_kerusakan,
+                    'id_laporan_kerusakan' => $laporan->id_laporan_kerusakan,
                     'jenis' => 'kerusakan',
                     'file_path' => $path,
                     'file_type' => $file->getClientMimeType(),
@@ -310,53 +170,15 @@ class LaporanKerusakanController extends Controller
             $laporan->toArray()
         );
 
-        event(new LaporanUpdated(
-            $laporan->fresh(),
-            'created'
-        ));
+        event(new LaporanUpdated($laporan->fresh(), 'created'));
 
-        /*
-        |--------------------------------------------------------------------------
-        | 🔔 NOTIFIKASI KE LEADER
-        |--------------------------------------------------------------------------
-        */
+        $this->notifyLeaders($laporan, $data['id_line_produksi'], 'Laporan baru masuk');
 
-        $leaderUsers = User::whereHas('role', function ($q) {
-                $q->where('hak_akses', 'like', '%laporan.verify%');
-            })
-            ->whereHas('leaderLines', function ($q) use ($data) {
-                $q->where('id_line_produksi', $data['id_line_produksi']);
-            })
-            ->get();
-
-        if ($leaderUsers->isEmpty()) {
-            $leaderUsers = User::whereHas('role', function ($q) {
-                $q->where('hak_akses', 'like', '%laporan.verify%');
-            })->get();
-        }
-
-        foreach ($leaderUsers as $leader) {
-            $leader->notify(new LaporanStatusNotification(
-                $laporan,
-                "Laporan baru masuk: {$laporan->nomor_tiket} dari " . auth()->user()->nama_user . "."
-            ));
-        }
-
-        return redirect()
-            ->route('laporan.index')
-            ->with(
-                'success',
-                'Laporan berhasil dikirim. Nomor tiket: '
-                    . $laporan->nomor_tiket
-            );
+        return redirect()->route('laporan.index')->with(
+            'success',
+            'Laporan berhasil dikirim. Nomor tiket: ' . $laporan->nomor_tiket
+        );
     }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | Show
-    |--------------------------------------------------------------------------
-    */
 
     public function show(LaporanKerusakan $laporan)
     {
@@ -382,150 +204,56 @@ class LaporanKerusakanController extends Controller
         return view('laporan.show', compact('laporan'));
     }
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | Edit
-    |--------------------------------------------------------------------------
-    */
-
     public function edit(LaporanKerusakan $laporan)
     {
-        abort_unless(
-            (int) $laporan->id_user === (int) auth()->user()->id_user,
-            403
-        );
+        abort_unless((int) $laporan->id_user === (int) auth()->user()->id_user, 403);
+        abort_unless($laporan->status_laporan === 'ditolak_leader', 403);
 
-        abort_unless(
-            $laporan->status_laporan === 'ditolak_leader',
-            403
-        );
+        $mesin = $this->machinesQuery()->orderBy('nama_mesin')->get();
+        $lines = $this->linesQuery()->orderBy('nama_line_produksi')->get();
 
-        $mesin = $this->machinesQuery()
-            ->orderBy('nama_mesin')
-            ->get();
-
-        $lines = $this->linesQuery()
-            ->orderBy('nama_line_produksi')
-            ->get();
-
-        return view('laporan.edit', compact(
-            'laporan',
-            'mesin',
-            'lines'
-        ));
+        return view('laporan.edit', compact('laporan', 'mesin', 'lines'));
     }
 
+    public function update(Request $request, LaporanKerusakan $laporan)
+    {
+        abort_unless((int) $laporan->id_user === (int) auth()->user()->id_user, 403);
+        abort_unless($laporan->status_laporan === 'ditolak_leader', 403);
 
-    /*
-    |--------------------------------------------------------------------------
-    | Update
-    |--------------------------------------------------------------------------
-    */
-
-    public function update(
-        Request $request,
-        LaporanKerusakan $laporan
-    ) {
-        abort_unless(
-            (int) $laporan->id_user === (int) auth()->user()->id_user,
-            403
-        );
-
-        abort_unless(
-            $laporan->status_laporan === 'ditolak_leader',
-            403
-        );
-
-        $data = $request->validate(
-            [
-                'id_mesin' => [
-                    'required',
-                    'integer',
-                    'exists:mesin,id_mesin',
-                ],
-
-                'id_line_produksi' => [
-                    'required',
-                    'integer',
-                    'exists:line_produksi,id_line_produksi',
-                ],
-
-                'deskripsi_kerusakan' => [
-                    'required',
-                    'string',
-                    'max:2000',
-                ],
-
-                'tingkat_urgensi' => [
-                    'required',
-                    Rule::in(array_keys(config('laporin.urgencies', []))),
-                ],
-
-                'lampiran' => [
-                    'nullable',
-                    'array',
-                    'max:10',
-                ],
-
-                'lampiran.*' => [
-                    'file',
-                    'max:5120',
-                    'mimes:jpg,jpeg,png,pdf,webp',
-                ],
-            ]
-        );
+        $data = $request->validate([
+            'id_mesin' => ['required', 'integer', 'exists:mesin,id_mesin'],
+            'deskripsi_kerusakan' => ['required', 'string', 'max:2000'],
+            'tingkat_urgensi' => ['required', Rule::in(array_keys(config('laporin.urgencies', [])))],
+            'lampiran' => ['nullable', 'array', 'max:10'],
+            'lampiran.*' => ['file', 'max:5120', 'mimes:jpg,jpeg,png,pdf,webp'],
+        ]);
 
         $before = $laporan->toArray();
-
         $machine = Mesin::findOrFail($data['id_mesin']);
 
-        abort_unless(
-            (int) $machine->id_line_produksi ===
-                (int) $data['id_line_produksi'],
-            422,
-            'Line produksi tidak sesuai dengan mesin.'
-        );
+        // Derive id_line_produksi dari mesin
+        $data['id_line_produksi'] = $machine->id_line_produksi;
 
-        $accessibleLineIds = array_map(
-            'intval',
-            $this->operatorLineIds()
-        );
+        $accessibleLineIds = array_map('intval', $this->operatorLineIds());
 
-        if (!in_array(
-            (int) $data['id_line_produksi'],
-            $accessibleLineIds,
-            true
-        )) {
-            abort(
-                403,
-                'Anda tidak memiliki akses ke line produksi tersebut.'
-            );
+        if (!in_array((int) $data['id_line_produksi'], $accessibleLineIds, true)) {
+            abort(403, 'Anda tidak memiliki akses ke line produksi tersebut.');
         }
 
         $uploadedFiles = $request->file('lampiran', []);
-
         unset($data['lampiran']);
 
         $data['status_laporan'] = 'menunggu_verifikasi_leader';
         $data['tanggal_lapor'] = now();
 
-        DB::transaction(function () use (
-            $laporan,
-            $data,
-            $uploadedFiles
-        ) {
+        DB::transaction(function () use ($laporan, $data, $uploadedFiles) {
             $laporan->update($data);
 
             foreach ($uploadedFiles as $file) {
-                $path = $file->store(
-                    'laporan/kerusakan',
-                    'public'
-                );
+                $path = $file->store('laporan/kerusakan', 'public');
 
                 LampiranLaporan::create([
-                    'id_laporan_kerusakan' =>
-                        $laporan->id_laporan_kerusakan,
+                    'id_laporan_kerusakan' => $laporan->id_laporan_kerusakan,
                     'jenis' => 'kerusakan',
                     'file_path' => $path,
                     'file_type' => $file->getClientMimeType(),
@@ -542,22 +270,23 @@ class LaporanKerusakanController extends Controller
             $laporan->fresh()->toArray()
         );
 
-        event(new LaporanUpdated(
-            $laporan->fresh(),
-            'resubmitted'
-        ));
+        event(new LaporanUpdated($laporan->fresh(), 'resubmitted'));
 
-        /*
-        |--------------------------------------------------------------------------
-        | 🔔 NOTIFIKASI KE LEADER (SETELAH REVISI)
-        |--------------------------------------------------------------------------
-        */
+        $this->notifyLeaders($laporan, $data['id_line_produksi'], 'Laporan revisi masuk');
 
+        return redirect()->route('laporan.index')->with(
+            'success',
+            'Laporan diperbarui dan dikirim kembali ke Leader.'
+        );
+    }
+
+    private function notifyLeaders(LaporanKerusakan $laporan, int $idLine, string $prefix): void
+    {
         $leaderUsers = User::whereHas('role', function ($q) {
                 $q->where('hak_akses', 'like', '%laporan.verify%');
             })
-            ->whereHas('leaderLines', function ($q) use ($data) {
-                $q->where('id_line_produksi', $data['id_line_produksi']);
+            ->whereHas('leaderLines', function ($q) use ($idLine) {
+                $q->where('id_line_produksi', $idLine);
             })
             ->get();
 
@@ -570,15 +299,8 @@ class LaporanKerusakanController extends Controller
         foreach ($leaderUsers as $leader) {
             $leader->notify(new LaporanStatusNotification(
                 $laporan,
-                "Laporan revisi masuk: {$laporan->nomor_tiket} dari " . auth()->user()->nama_user . "."
+                "{$prefix}: {$laporan->nomor_tiket} dari " . auth()->user()->nama_user . "."
             ));
         }
-
-        return redirect()
-            ->route('laporan.index')
-            ->with(
-                'success',
-                'Laporan diperbarui dan dikirim kembali ke Leader.'
-            );
     }
 }

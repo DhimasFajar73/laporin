@@ -3,21 +3,38 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class NotificationController extends Controller
 {
-    /**
-     * Menampilkan daftar semua notifikasi milik user yang sedang login.
-     */
-    public function index()
+    public function index(Request $request)
     {
-        // Mengambil notifikasi dengan paginasi (10 per halaman)
-        $notifications = auth()->user()->notifications()->paginate(10);
+        $user = $request->user();
+        $filter = $request->input('filter', 'semua');
 
-        // (Opsional) Jika Anda ingin semua notifikasi otomatis bertanda "sudah dibaca" 
-        // saat halaman ini dibuka, hapus komentar di bawah ini:
-        // auth()->user()->unreadNotifications->markAsRead();
+        $query = $user->notifications()->latest();
 
-        return view('notifications.index', compact('notifications'));
+        if ($filter === 'belum') {
+            $query->whereNull('read_at');
+        } elseif ($filter === 'sudah') {
+            $query->whereNotNull('read_at');
+        }
+
+        $notifications = $query->paginate(10)->withQueryString();
+        $unreadCount = $user->unreadNotifications()->count();
+
+        return view('notifications.index', compact('notifications', 'filter', 'unreadCount'));
+    }
+
+    public function markAllRead(Request $request)
+    {
+        $user = $request->user();
+        $user->unreadNotifications->markAsRead();
+
+        // Invalidate cache
+        Cache::forget("notif.list.{$user->id_user}");
+        Cache::forget("notif.unread.{$user->id_user}");
+
+        return back()->with('success', 'Semua notifikasi telah ditandai sebagai dibaca.');
     }
 }

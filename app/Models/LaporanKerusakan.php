@@ -4,14 +4,18 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class LaporanKerusakan extends Model
 {
     protected $table = 'laporan_kerusakan';
+
     protected $primaryKey = 'id_laporan_kerusakan';
+
     public $incrementing = true;
+
     protected $keyType = 'int';
 
     protected $fillable = [
@@ -23,6 +27,7 @@ class LaporanKerusakan extends Model
         'tingkat_urgensi',
         'status_laporan',
         'tanggal_lapor',
+        'id_teknisi_aktif',
     ];
 
     protected function casts(): array
@@ -31,12 +36,6 @@ class LaporanKerusakan extends Model
             'tanggal_lapor' => 'datetime',
         ];
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Relasi
-    |--------------------------------------------------------------------------
-    */
 
     public function user(): BelongsTo
     {
@@ -50,7 +49,29 @@ class LaporanKerusakan extends Model
 
     public function line(): BelongsTo
     {
-        return $this->belongsTo(LineProduksi::class, 'id_line_produksi', 'id_line_produksi');
+        return $this->belongsTo(
+            LineProduksi::class,
+            'id_line_produksi',
+            'id_line_produksi'
+        );
+    }
+
+    public function teknisiAktif(): BelongsTo
+    {
+        return $this->belongsTo(
+            User::class,
+            'id_teknisi_aktif',
+            'id_user'
+        );
+    }
+
+    public function pengalihanTeknisi(): HasMany
+    {
+        return $this->hasMany(
+            PengalihanTeknisi::class,
+            'id_laporan_kerusakan',
+            'id_laporan_kerusakan'
+        );
     }
 
     public function verifikasi(): HasMany
@@ -62,11 +83,6 @@ class LaporanKerusakan extends Model
         );
     }
 
-    /**
-     * Verifikasi awal terbaru.
-     * Dipakai untuk menampilkan badge "Awal · Disetujui/Ditolak"
-     * pada halaman riwayat verifikasi leader.
-     */
     public function verifikasiAwal(): HasOne
     {
         return $this->hasOne(
@@ -78,11 +94,6 @@ class LaporanKerusakan extends Model
             ->orderByDesc('id_verifikasi');
     }
 
-    /**
-     * Verifikasi akhir terbaru.
-     * Satu laporan bisa punya >1 verifikasi akhir (ditolak lalu disetujui),
-     * jadi kita ambil yang paling baru.
-     */
     public function verifikasiAkhir(): HasOne
     {
         return $this->hasOne(
@@ -111,12 +122,6 @@ class LaporanKerusakan extends Model
             'id_laporan_kerusakan'
         );
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Helper Label
-    |--------------------------------------------------------------------------
-    */
 
     public function statusLabel(): string
     {

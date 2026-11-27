@@ -6,6 +6,7 @@ import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 
 window.Pusher = Pusher;
+
 const meta = document.querySelector('meta[name="csrf-token"]');
 
 window.Echo = new Echo({
@@ -20,25 +21,77 @@ window.Echo = new Echo({
     auth: { headers: { 'X-CSRF-TOKEN': meta?.content ?? '' } },
 });
 
-window.Echo.private('laporin').listen('.laporan.updated', (event) => {
-    const title = event?.laporan?.nomor_tiket ?? 'Laporan';
-    const status = event?.laporan?.status_label ?? event?.laporan?.status ?? '';
-    const root = document.getElementById('toast-root');
-    if (root) {
-        const el = document.createElement('div');
-        el.className = 'toast';
-        el.innerHTML = `<strong>Update Laporan</strong><div>${title} · ${status}</div>`;
-        root.appendChild(el);
-        setTimeout(() => el.remove(), 4500);
-    }
-    if (document.querySelector('[data-realtime-dashboard]')) {
-        fetch('/dashboard/realtime', { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
-            .then(r => r.json()).then(data => {
+/* ============================================================ */
+/* HELPER: Escape HTML (cegah XSS dari event realtime)          */
+/* ============================================================ */
+function escapeHtml(str) {
+    const span = document.createElement('span');
+    span.textContent = str ?? '';
+    return span.innerHTML;
+}
+
+/* ============================================================ */
+/* REALTIME STATS REFRESH — debounce                            */
+/* Agar event storm tidak membanjiri server                     */
+/* ============================================================ */
+let realtimeTimer = null;
+
+function refreshStatsDebounced() {
+    clearTimeout(realtimeTimer);
+
+    realtimeTimer = setTimeout(() => {
+        fetch('/dashboard/realtime', {
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json',
+            },
+        })
+            .then((r) => r.json())
+            .then((data) => {
                 const s = data.stats ?? {};
-                ['total','menunggu','proses','selesai','mesin'].forEach(k => { 
-                    const el = document.getElementById('stat-'+k); 
-                    if (el) el.textContent = s[k === 'total' ? 'total_laporan' : k] ?? 0; 
+                const map = {
+                    total:    'total_laporan',
+                    menunggu: 'menunggu',
+                    proses:   'proses',
+                    selesai:  'selesai',
+                    mesin:    'mesin',
+                };
+
+                Object.entries(map).forEach(([key, statKey]) => {
+                    const el = document.getElementById('stat-' + key);
+                    if (el) el.textContent = s[statKey] ?? 0;
                 });
-            }).catch(() => {});
-    }
-});
+            })
+            .catch(() => {});
+    }, 400);
+}
+
+/* ============================================================ */
+/* SUBSCRIBE KE CHANNEL PRIVAT (guard dobel)                    */
+/* ============================================================ */
+if (!window.__laporinSubscribed) {
+    window.__laporinSubscribed = true;
+
+    window.Echo.private('laporin').listen('.laporan.updated', (event) => {
+        const title  = event?.laporan?.nomor_tiket ?? 'Laporan';
+        const status = event?.laporan?.status_label ?? event?.laporan?.status ?? '';
+
+        const root = document.getElementById('toast-root');
+        if (root) {
+            const el = document.createElement('div');
+            el.className = 'toast';
+            el.innerHTML = `
+                <div>
+                    <strong>Update Laporan</strong>
+                    <div>${escapeHtml(title)} · ${escapeHtml(status)}</div>
+                </div>
+            `;
+            root.appendChild(el);
+            setTimeout(() => el.remove(), 4500);
+        }
+
+        if (document.querySelector('[data-realtime-dashboard]')) {
+            refreshStatsDebounced();
+        }
+    });
+}

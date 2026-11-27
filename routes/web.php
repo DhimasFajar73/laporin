@@ -1,4 +1,3 @@
-
 <?php
 
 use App\Http\Controllers\AuthController;
@@ -10,33 +9,18 @@ use App\Http\Controllers\LaporanKerusakanController;
 use App\Http\Controllers\LineProduksiController;
 use App\Http\Controllers\MesinController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PasswordConfirmController;
 use App\Http\Controllers\PengaturanNikController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QrController;
 use App\Http\Controllers\RealtimeDashboardController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ShiftController;
+use App\Http\Controllers\System\AuditLogController;
 use App\Http\Controllers\TeknisiLaporanController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\ShiftRotationController;
 use Illuminate\Support\Facades\Route;
-
-
-/*
-|--------------------------------------------------------------------------
-| Serve Foto Profil
-|--------------------------------------------------------------------------
-*/
-
-Route::get('/foto-profil/{filename}', function ($filename) {
-    $fullPath = storage_path('app/public/foto_profil/' . $filename);
-
-    if (!file_exists($fullPath)) {
-        abort(404);
-    }
-
-    return response()->file($fullPath);
-})->where('filename', '[A-Za-z0-9._-]+')->name('foto-profil.serve');
 
 
 /*
@@ -82,20 +66,45 @@ Route::middleware('guest')->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| Authenticated User
+| Logout
+|--------------------------------------------------------------------------
+| Logout dipisahkan agar user nonaktif tetap bisa keluar dari sesi.
 |--------------------------------------------------------------------------
 */
 
 Route::middleware('auth')->group(function () {
 
+    Route::post('/logout', [AuthController::class, 'logout'])
+        ->name('logout');
+
+});
+
+
+/*
+|--------------------------------------------------------------------------
+| Authenticated User
+|--------------------------------------------------------------------------
+| Semua halaman internal wajib melewati:
+| 1. auth   : memastikan user sudah login
+| 2. access : memeriksa tanggal keluar, status aktif, dan permission
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware(['auth', 'access'])->group(function () {
+
+
     /*
     |--------------------------------------------------------------------------
-    | Logout
+    | Konfirmasi Password (Re-authentication)
     |--------------------------------------------------------------------------
     */
 
-    Route::post('/logout', [AuthController::class, 'logout'])
-        ->name('logout');
+    Route::get('/password/confirm', [PasswordConfirmController::class, 'show'])
+        ->name('password.confirm');
+
+    Route::post('/password/confirm', [PasswordConfirmController::class, 'confirm'])
+        ->name('password.confirm.post')
+        ->middleware('throttle:password-confirm');
 
 
     /*
@@ -109,6 +118,7 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/notifications/mark-all-read', function () {
         auth()->user()->unreadNotifications->markAsRead();
+
         return back()->with('success', 'Semua notifikasi telah ditandai sebagai dibaca.');
     })->name('notifications.mark-all-read');
 
@@ -117,6 +127,7 @@ Route::middleware('auth')->group(function () {
         $notif->markAsRead();
 
         $laporanId = $notif->data['laporan_id'] ?? null;
+
         if ($laporanId) {
             return redirect()->route('laporan.show', $laporanId);
         }
@@ -236,36 +247,50 @@ Route::middleware('auth')->group(function () {
         ->name('leader.')
         ->group(function () {
 
+            // Daftar laporan pada line penempatan aktif Leader.
             Route::get('/laporan', [LeaderLaporanController::class, 'index'])
                 ->name('laporan.index')
                 ->middleware('access:laporan.verify');
 
+            // Verifikasi awal.
             Route::post('/laporan/{laporan}/verifikasi', [LeaderLaporanController::class, 'verify'])
                 ->name('laporan.verify')
                 ->middleware('access:laporan.verify');
 
-            Route::post(
-                '/laporan/{laporan}/verifikasi-selesai',
-                [LeaderLaporanController::class, 'finalVerify']
-            )
+            // Verifikasi akhir.
+            Route::post('/laporan/{laporan}/verifikasi-selesai', [LeaderLaporanController::class, 'finalVerify'])
                 ->name('laporan.finalVerify')
                 ->middleware('access:laporan.final_verify');
 
-            Route::put(
-                '/laporan/{laporan}/urgensi',
-                [LeaderLaporanController::class, 'updateUrgency']
-            )
+            // Form pengalihan teknisi.
+            Route::get('/laporan/{laporan}/handover', [LeaderLaporanController::class, 'handoverForm'])
+                ->name('laporan.handover.form')
+                ->middleware('access:laporan.verify');
+
+            // Proses pengalihan teknisi.
+            Route::post('/laporan/{laporan}/handover', [LeaderLaporanController::class, 'handover'])
+                ->name('laporan.handover')
+                ->middleware('access:laporan.verify');
+
+            // Perubahan urgensi.
+            Route::put('/laporan/{laporan}/urgensi', [LeaderLaporanController::class, 'updateUrgency'])
                 ->name('laporan.urgency.update')
                 ->middleware('access:laporan.verify');
 
+            // Detail laporan Leader.
             Route::get('/laporan/{laporan}', [LaporanKerusakanController::class, 'show'])
                 ->name('laporan.show')
                 ->middleware('access:laporan.verify,laporan.final_verify');
 
+            // Riwayat verifikasi Leader.
             Route::get('/riwayat-verifikasi', [LeaderLaporanController::class, 'history'])
                 ->name('laporan.history')
                 ->middleware('access:laporan.verify');
 
+            // Daftar laporan untuk pengalihan teknisi.
+            Route::get('/pengalihan-teknisi', [LeaderLaporanController::class, 'handoverIndex'])
+                ->name('laporan.handover.index')
+                ->middleware('access:laporan.verify');
         });
 
 
@@ -294,7 +319,6 @@ Route::middleware('auth')->group(function () {
             Route::get('/laporan/{laporan}', [LaporanKerusakanController::class, 'show'])
                 ->name('laporan.show')
                 ->middleware('access:laporan.queue,laporan.repair');
-
         });
 
 
@@ -323,7 +347,6 @@ Route::middleware('auth')->group(function () {
 
             Route::get('/laporan/{laporan}', [CeoLaporanController::class, 'show'])
                 ->name('laporan.show');
-
         });
 
 
@@ -336,6 +359,7 @@ Route::middleware('auth')->group(function () {
     Route::prefix('master')
         ->name('master.')
         ->group(function () {
+
 
             /*
             |--------------------------------------------------------------------------
@@ -367,6 +391,21 @@ Route::middleware('auth')->group(function () {
                 ->name('users.temporary-passwords.clear')
                 ->middleware('access:user.update');
 
+            // Halaman arsip user.
+            Route::get('/users/arsip', [UserController::class, 'arsip'])
+                ->name('users.arsip')
+                ->middleware('access:user.read');
+
+            // Arsipkan user.
+            Route::delete('/users/{user}', [UserController::class, 'destroy'])
+                ->name('users.destroy')
+                ->middleware('access:user.update');
+
+            // Kembalikan user dari arsip.
+            Route::put('/users/{id}/restore', [UserController::class, 'restore'])
+                ->name('users.restore')
+                ->middleware('access:user.update');
+
             Route::get('/users/{user}/edit', [UserController::class, 'edit'])
                 ->name('users.edit')
                 ->middleware('access:user.update');
@@ -375,7 +414,7 @@ Route::middleware('auth')->group(function () {
                 ->name('users.update')
                 ->middleware('access:user.update');
 
-            // Penempatan
+            // Penempatan.
             Route::post('/users/{user}/penempatan', [UserController::class, 'assignPenempatan'])
                 ->name('users.penempatan.store')
                 ->middleware('access:user.update');
@@ -621,19 +660,42 @@ Route::middleware('auth')->group(function () {
         ->name('mesin.update')
         ->middleware('access:mesin.update');
 
-    // Route Arsip Mesin
+
+    // Route Arsip Mesin.
     Route::get('/mesin/arsip', [MesinController::class, 'arsip'])
         ->name('mesin.arsip')
         ->middleware('access:mesin.read');
 
-    // Route Pindahkan Mesin ke Arsip
+    // Route Pindahkan Mesin ke Arsip.
     Route::delete('/mesin/{mesin}', [MesinController::class, 'destroy'])
         ->name('mesin.destroy')
         ->middleware('access:mesin.delete');
 
-    // Route Restore (Kembalikan dari Arsip)
+    // Route Restore (Kembalikan dari Arsip).
     Route::put('/mesin/{mesin}/restore', [MesinController::class, 'restore'])
         ->name('mesin.restore')
         ->middleware('access:mesin.update');
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Sistem & Keamanan — Audit Log
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('system/audit-log')
+        ->name('system.audit-log.')
+        ->middleware('access:audit.read')
+        ->group(function () {
+
+            Route::get('/', [AuditLogController::class, 'index'])
+                ->name('index');
+
+            Route::get('/export/csv', [AuditLogController::class, 'export'])
+                ->name('export');
+
+            Route::get('/{log}', [AuditLogController::class, 'show'])
+                ->name('show');
+        });
 
 });
