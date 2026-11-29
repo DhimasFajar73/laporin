@@ -11,9 +11,10 @@ use InvalidArgumentException;
 class ShiftRotationService
 {
     /**
-     * Menghitung shift yang seharusnya aktif untuk anggota.
+     * Menghitung shift aktif anggota berdasarkan siklus grup.
      *
-     * Tidak mengubah tabel penempatan atau riwayat shift.
+     * Anggota baru langsung mengikuti posisi siklus grup
+     * berdasarkan tanggal ketika anggota ditambahkan.
      */
     public function calculateForMember(
         AnggotaJadwalRotasi $anggota,
@@ -23,7 +24,6 @@ class ShiftRotationService
 
         $jadwal = $anggota->jadwalRotasi;
 
-        // Anggota, user, atau jadwal tidak aktif.
         if (
             !$anggota->status_aktif ||
             !$anggota->user?->status_aktif ||
@@ -33,9 +33,18 @@ class ShiftRotationService
             return null;
         }
 
-        if ($jadwal->interval_hari < 1) {
+        $intervalKerja = (int) $jadwal->interval_hari;
+        $jumlahHariLibur = (int) $jadwal->jumlah_hari_libur;
+
+        if ($intervalKerja < 1) {
             throw new InvalidArgumentException(
-                'Interval rotasi harus minimal 1 hari.'
+                'Interval kerja harus minimal 1 hari.'
+            );
+        }
+
+        if ($jumlahHariLibur < 0) {
+            throw new InvalidArgumentException(
+                'Jumlah hari libur tidak boleh negatif.'
             );
         }
 
@@ -47,7 +56,6 @@ class ShiftRotationService
             );
         }
 
-        // Pastikan setiap elemen merupakan ID shift yang valid.
         foreach ($urutanShift as $idShift) {
             if (
                 !is_int($idShift) &&
@@ -70,50 +78,60 @@ class ShiftRotationService
             array_values($urutanShift)
         );
 
-        // Tanggal mulai jadwal dan tanggal mulai khusus anggota.
-        if (
-            !$jadwal->tanggal_mulai ||
-            !$anggota->tanggal_mulai_rotasi
-        ) {
+        if (!$jadwal->tanggal_mulai || !$anggota->created_at) {
             throw new InvalidArgumentException(
-                'Tanggal mulai jadwal dan anggota wajib diisi.'
+                'Tanggal mulai jadwal dan tanggal penambahan anggota wajib diisi.'
             );
         }
 
+        // Awal siklus ditentukan oleh grup.
         $tanggalMulaiJadwal = CarbonImmutable::parse(
             $jadwal->tanggal_mulai
         )->startOfDay();
 
-        $tanggalMulaiAnggota = CarbonImmutable::parse(
-            $anggota->tanggal_mulai_rotasi
+        // Tanggal anggota didaftarkan ke grup.
+        $tanggalDitambahkan = CarbonImmutable::parse(
+            $anggota->created_at
         )->startOfDay();
 
-        // Rotasi anggota tidak dimulai sebelum jadwal berlaku.
-        $tanggalEfektif = $tanggalMulaiJadwal->greaterThan(
-            $tanggalMulaiAnggota
-        )
-            ? $tanggalMulaiJadwal
-            : $tanggalMulaiAnggota;
-
+        // Tanggal yang ingin dihitung.
         $tanggalPerhitungan = $tanggal
             ? CarbonImmutable::instance($tanggal)->startOfDay()
             : CarbonImmutable::now()->startOfDay();
 
-        // Belum masuk tanggal efektif rotasi.
-        if ($tanggalPerhitungan->lessThan($tanggalEfektif)) {
+        // Anggota belum ditambahkan pada tanggal tersebut.
+        if ($tanggalPerhitungan->lessThan($tanggalDitambahkan)) {
             return null;
         }
 
-        // Selisih hari kalender sejak rotasi efektif dimulai.
-        $jumlahHari = (int) $tanggalEfektif->diffInDays(
+        // Jadwal grup belum dimulai.
+        if ($tanggalPerhitungan->lessThan($tanggalMulaiJadwal)) {
+            return null;
+        }
+
+        // Total satu siklus kerja dan libur.
+        $totalHariSiklus = $intervalKerja + $jumlahHariLibur;
+
+        // Hitung hari kalender sejak grup mulai.
+        $jumlahHariSejakMulai = (int) $tanggalMulaiJadwal->diffInDays(
             $tanggalPerhitungan
         );
 
-        // Setiap interval berpindah ke shift berikutnya.
-        $indeksShift = intdiv(
-            $jumlahHari,
-            $jadwal->interval_hari
-        ) % count($urutanShift);
+        // Posisi hari dalam siklus.
+        $posisiHariSiklus = $jumlahHariSejakMulai % $totalHariSiklus;
+
+        // Jika melewati jumlah hari kerja, berarti libur.
+        if ($posisiHariSiklus >= $intervalKerja) {
+            return null;
+        }
+
+        // Pergantian shift setelah periode kerja dan libur selesai.
+        $jumlahSiklusSelesai = intdiv(
+            $jumlahHariSejakMulai,
+            $totalHariSiklus
+        );
+
+        $indeksShift = $jumlahSiklusSelesai % count($urutanShift);
 
         $idShiftAktif = $urutanShift[$indeksShift];
 

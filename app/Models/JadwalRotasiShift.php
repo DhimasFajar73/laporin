@@ -15,7 +15,9 @@ class JadwalRotasiShift extends Model
     protected $fillable = [
         'nama_jadwal',
         'interval_hari',
+        'jumlah_hari_libur',
         'urutan_shift',
+        'hari_kerja',
         'tanggal_mulai',
         'status_aktif',
         'id_user_pembuat',
@@ -25,7 +27,9 @@ class JadwalRotasiShift extends Model
     {
         return [
             'interval_hari' => 'integer',
+            'jumlah_hari_libur' => 'integer',
             'urutan_shift' => 'array',
+            'hari_kerja' => 'array',
             'tanggal_mulai' => 'date',
             'status_aktif' => 'boolean',
         ];

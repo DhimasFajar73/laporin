@@ -9,11 +9,14 @@ use App\Models\User;
 use App\Services\ShiftRotationService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Illuminate\Pagination\LengthAwarePaginator; // <-- TAMBAHKAN IMPORT INI
+use Illuminate\Pagination\LengthAwarePaginator;
+use Carbon\Carbon;
 
 class ShiftRotationController extends Controller
 {
-
+    /**
+     * Halaman daftar jadwal rotasi shift.
+     */
     public function index()
     {
         $jadwal = JadwalRotasiShift::with([
@@ -27,13 +30,15 @@ class ShiftRotationController extends Controller
             ->orderBy('nama_shift')
             ->get();
 
-        return view(
-            'master.shift-rotation.index',
-            compact('jadwal', 'shifts')
-        );
+        return view('master.shift-rotation.index', compact(
+            'jadwal',
+            'shifts'
+        ));
     }
 
-
+    /**
+     * Menyimpan jadwal rotasi baru.
+     */
     public function store(Request $request)
     {
         $data = $this->validateJadwal($request);
@@ -47,11 +52,12 @@ class ShiftRotationController extends Controller
             ->with('success', 'Jadwal rotasi shift berhasil dibuat.');
     }
 
-    public function update(
-        Request $request,
-        JadwalRotasiShift $jadwal
-    ) {
-        $data = $this->validateJadwal($request);
+    /**
+     * Memperbarui jadwal rotasi.
+     */
+    public function update(Request $request, JadwalRotasiShift $jadwal)
+    {
+        $data = $this->validateJadwal($request, $jadwal);
 
         $jadwal->update($data);
 
@@ -60,12 +66,38 @@ class ShiftRotationController extends Controller
             ->with('success', 'Jadwal rotasi shift berhasil diperbarui.');
     }
 
-    protected function validateJadwal(Request $request): array
-    {
+    /**
+     * Validasi data jadwal rotasi.
+     */
+    protected function validateJadwal(
+        Request $request,
+        ?JadwalRotasiShift $jadwal = null
+    ): array {
         $data = $request->validate([
-            'nama_jadwal' => ['required', 'string', 'max:255'],
-            'interval_hari' => ['required', 'integer', 'min:1'],
-            'urutan_shift' => ['required', 'array', 'min:1'],
+            'nama_jadwal' => [
+                'required',
+                'string',
+                'max:100',
+            ],
+
+            'interval_hari' => [
+                'required',
+                'integer',
+                'min:1',
+            ],
+
+            'jumlah_hari_libur' => [
+                'required',
+                'integer',
+                'min:0',
+            ],
+
+            'urutan_shift' => [
+                'required',
+                'array',
+                'min:1',
+            ],
+
             'urutan_shift.*' => [
                 'required',
                 'integer',
@@ -73,8 +105,16 @@ class ShiftRotationController extends Controller
                 Rule::exists('shifts', 'id_shift')
                     ->where('status_aktif', true),
             ],
-            'tanggal_mulai' => ['required', 'date'],
-            'status_aktif' => ['required', 'boolean'],
+
+            'tanggal_mulai' => [
+                'required',
+                'date',
+            ],
+
+            'status_aktif' => [
+                'required',
+                'boolean',
+            ],
         ]);
 
         $data['urutan_shift'] = array_map(
@@ -82,21 +122,28 @@ class ShiftRotationController extends Controller
             array_values($data['urutan_shift'])
         );
 
+        $data['interval_hari'] = (int) $data['interval_hari'];
+
+        $data['jumlah_hari_libur'] = (int) $data['jumlah_hari_libur'];
+
         return $data;
     }
 
-
+    /**
+     * Halaman pengelolaan anggota jadwal rotasi.
+     */
     public function anggota(
         JadwalRotasiShift $jadwal,
         ShiftRotationService $rotation
     ) {
-        $jadwal->load('anggota.user');
+        $jadwal->load('anggota.user.role');
 
         $anggotaTerdaftar = $jadwal->anggota
             ->pluck('id_user')
             ->all();
 
         $shiftSekarang = [];
+
         foreach ($jadwal->anggota as $anggota) {
             try {
                 $shiftSekarang[$anggota->id_anggota_rotasi] =
@@ -107,6 +154,7 @@ class ShiftRotationController extends Controller
         }
 
         $users = User::query()
+            ->with('role')
             ->where('status_aktif', true)
             ->whereNotIn('id_user', $anggotaTerdaftar)
             ->orderBy('nama_user')
@@ -120,28 +168,43 @@ class ShiftRotationController extends Controller
         ));
     }
 
-    public function simpanAnggota(Request $request, JadwalRotasiShift $jadwal)
-    {
+    /**
+     * Menambahkan anggota ke jadwal rotasi.
+     */
+    public function simpanAnggota(
+        Request $request,
+        JadwalRotasiShift $jadwal
+    ) {
         $data = $request->validate([
-            'id_user' => ['required', 'array', 'min:1'],
+            'id_user' => [
+                'required',
+                'array',
+                'min:1',
+            ],
+
             'id_user.*' => [
                 'required',
                 'numeric',
-                Rule::exists('users', 'id_user'),
-            ],
-            'tanggal_mulai_rotasi' => [
-                'required',
-                'date',
-                'after_or_equal:' . $jadwal->tanggal_mulai->format('Y-m-d'),
+                'distinct',
+                Rule::exists('users', 'id_user')
+                    ->where('status_aktif', true),
             ],
         ]);
 
         $idUsers = array_map('intval', $data['id_user']);
-        $tanggalMulai = $data['tanggal_mulai_rotasi'];
 
-        $sudahDiGrupLain = AnggotaJadwalRotasi::whereIn('id_user', $idUsers)
+        $tanggalDitambahkan = now();
+
+        $sudahDiGrupLain = AnggotaJadwalRotasi::whereIn(
+            'id_user',
+            $idUsers
+        )
             ->where('status_aktif', true)
-            ->where('id_jadwal_rotasi', '!=', $jadwal->id_jadwal_rotasi)
+            ->where(
+                'id_jadwal_rotasi',
+                '!=',
+                $jadwal->id_jadwal_rotasi
+            )
             ->pluck('id_user')
             ->all();
 
@@ -150,8 +213,10 @@ class ShiftRotationController extends Controller
 
         foreach ($idUsers as $idUser) {
             if (in_array($idUser, $sudahDiGrupLain)) {
-                $user = User::find($idUser);
+                $user = User::where('id_user', $idUser)->first();
+
                 $dilewati[] = $user?->nama_user ?? "ID {$idUser}";
+
                 continue;
             }
 
@@ -161,8 +226,9 @@ class ShiftRotationController extends Controller
                     'id_user' => $idUser,
                 ],
                 [
-                    'tanggal_mulai_rotasi' => $tanggalMulai,
+                    'tanggal_mulai_rotasi' => $tanggalDitambahkan->toDateString(),
                     'status_aktif' => true,
+                    'created_at' => $tanggalDitambahkan,
                 ]
             );
 
@@ -170,8 +236,11 @@ class ShiftRotationController extends Controller
         }
 
         $pesan = "{$berhasil} anggota berhasil ditambahkan.";
+
         if (count($dilewati) > 0) {
-            $pesan .= ' Dilewati (sudah di grup rotasi lain): ' . implode(', ', $dilewati) . '.';
+            $pesan .= ' Dilewati (sudah di grup rotasi lain): '
+                . implode(', ', $dilewati)
+                . '.';
         }
 
         return redirect()
@@ -179,11 +248,17 @@ class ShiftRotationController extends Controller
             ->with('success', $pesan);
     }
 
+    /**
+     * Menghapus anggota dari jadwal rotasi.
+     */
     public function hapusAnggota(
         JadwalRotasiShift $jadwal,
         AnggotaJadwalRotasi $anggota
     ) {
-        if ($anggota->id_jadwal_rotasi !== $jadwal->id_jadwal_rotasi) {
+        if (
+            $anggota->id_jadwal_rotasi !==
+            $jadwal->id_jadwal_rotasi
+        ) {
             abort(404);
         }
 
@@ -193,9 +268,11 @@ class ShiftRotationController extends Controller
 
         return redirect()
             ->route('master.shift-rotation.anggota', $jadwal)
-            ->with('success', "{$namaUser} berhasil dihapus dari grup rotasi.");
+            ->with(
+                'success',
+                "{$namaUser} berhasil dihapus dari grup rotasi."
+            );
     }
-
 
     /**
      * Halaman jadwal rotasi untuk user yang sedang login.
@@ -212,6 +289,7 @@ class ShiftRotationController extends Controller
             ->get();
 
         $shiftSekarang = [];
+
         foreach ($anggotaRotasi as $anggota) {
             try {
                 $shiftSekarang[$anggota->id_anggota_rotasi] =
@@ -228,44 +306,78 @@ class ShiftRotationController extends Controller
         ));
     }
 
-
     /**
-     * Halaman kalender jadwal rotasi (admin).
-     * Tampilkan semua anggota di semua grup, 7 hari ke depan.
+     * Kalender jadwal rotasi untuk admin.
+     * Menampilkan jadwal 7 hari ke depan.
      */
     public function kalenderJadwal(
         Request $request,
         ShiftRotationService $rotation
     ) {
-        // Semua jadwal aktif
         $jadwalAktif = JadwalRotasiShift::with('anggota.user')
             ->where('status_aktif', true)
             ->orderBy('nama_jadwal')
             ->get();
 
-        // Filter by ?jadwal=ID
         $jadwalDipilih = $request->input('jadwal');
+
         $jadwalList = $jadwalDipilih
-            ? $jadwalAktif->where('id_jadwal_rotasi', (int) $jadwalDipilih)
+            ? $jadwalAktif->where(
+                'id_jadwal_rotasi',
+                (int) $jadwalDipilih
+            )
             : $jadwalAktif;
 
-        // Bangun matriks kalender 7 hari
         $kalender = [];
+
         foreach ($jadwalList as $jadwal) {
             foreach ($jadwal->anggota as $anggota) {
                 $hari = [];
+
                 for ($i = 0; $i < 7; $i++) {
-                    $tanggal = \Carbon\Carbon::today()->addDays($i);
+                    $tanggal = Carbon::today()->addDays($i);
+
                     try {
-                        $shift = $rotation->calculateForMember($anggota, $tanggal);
+                        $shift = $rotation->calculateForMember(
+                            $anggota,
+                            $tanggal
+                        );
+
+                        $tanggalMulaiJadwal = Carbon::parse(
+                            $jadwal->tanggal_mulai
+                        )->startOfDay();
+
+                        $tanggalMulaiAnggota = Carbon::parse(
+                            $anggota->created_at
+                        )->startOfDay();
+
+                        $tanggalEfektif = $tanggalMulaiJadwal->greaterThan(
+                            $tanggalMulaiAnggota
+                        )
+                            ? $tanggalMulaiJadwal
+                            : $tanggalMulaiAnggota;
+
+                        $sudahMulai = $tanggal->greaterThanOrEqualTo(
+                            $tanggalEfektif
+                        );
+
+                        $isLibur = $sudahMulai && $shift === null;
+
+                        $belumMulai = !$sudahMulai;
                     } catch (\Throwable $e) {
                         $shift = null;
+                        $isLibur = false;
+                        $belumMulai = true;
                     }
+
                     $hari[] = [
                         'tanggal' => $tanggal,
                         'shift' => $shift,
+                        'is_libur' => $isLibur,
+                        'belum_mulai' => $belumMulai,
                     ];
                 }
+
                 $kalender[] = [
                     'jadwal' => $jadwal,
                     'anggota' => $anggota,
@@ -274,33 +386,34 @@ class ShiftRotationController extends Controller
             }
         }
 
-        // ============================================
-        // PROSES PAGINASI MANUAL
-        // ============================================
-        $perPage = 10; // Jumlah baris per halaman
-        $page = $request->input('page', 1);
+        $perPage = 10;
+
+        $page = max(1, (int) $request->input('page', 1));
+
         $offset = ($page * $perPage) - $perPage;
 
-        // Potong array sesuai halaman
-        $kalenderPage = array_slice($kalender, $offset, $perPage, true);
+        $kalenderPage = array_slice(
+            $kalender,
+            $offset,
+            $perPage,
+            true
+        );
 
-        // Buat LengthAwarePaginator
         $paginatedKalender = new LengthAwarePaginator(
             $kalenderPage,
-            count($kalender), // Total semua data
+            count($kalender),
             $perPage,
             $page,
             [
                 'path' => $request->url(),
-                'query' => $request->query(), // Pertahankan filter ?jadwal=
+                'query' => $request->query(),
             ]
         );
 
         return view('master.kalender-jadwal.index', [
             'jadwalAktif' => $jadwalAktif,
             'jadwalDipilih' => $jadwalDipilih,
-            'kalender' => $paginatedKalender, // <-- Kirim data yang sudah dipaginasi
+            'kalender' => $paginatedKalender,
         ]);
     }
-
 }
