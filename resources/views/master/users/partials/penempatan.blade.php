@@ -9,8 +9,6 @@
             'tile' => 'bg-indigo-100',
             'iconText' => 'text-indigo-600',
             'badge' => 'bg-indigo-50 text-indigo-700',
-            'with_shift' => true,
-            'with_tipe_prioritas' => true,
         ],
         'teknisi' => [
             'label' => 'Teknisi',
@@ -18,8 +16,6 @@
             'tile' => 'bg-amber-100',
             'iconText' => 'text-amber-600',
             'badge' => 'bg-amber-50 text-amber-700',
-            'with_shift' => true,
-            'with_tipe_prioritas' => true,
         ],
         'ms' => [
             'label' => 'Maintenance Support',
@@ -27,8 +23,6 @@
             'tile' => 'bg-emerald-100',
             'iconText' => 'text-emerald-600',
             'badge' => 'bg-emerald-50 text-emerald-700',
-            'with_shift' => false,
-            'with_tipe_prioritas' => false,
         ],
         'operator' => [
             'label' => 'Operator',
@@ -36,8 +30,6 @@
             'tile' => 'bg-sky-100',
             'iconText' => 'text-sky-600',
             'badge' => 'bg-sky-50 text-sky-700',
-            'with_shift' => true,
-            'with_tipe_prioritas' => false,
         ],
         'data_entry' => [
             'label' => 'Data Entry',
@@ -45,20 +37,16 @@
             'tile' => 'bg-teal-100',
             'iconText' => 'text-teal-600',
             'badge' => 'bg-teal-50 text-teal-700',
-            'with_shift' => false,
-            'with_tipe_prioritas' => false,
         ],
         default => null,
     };
 
     $isAktif = $user->status_aktif ?? true;
 
-    // Tanggal Bergabung mengikuti Tanggal Masuk user.
     $tanggalBergabungDefault = $user->tanggal_join
         ? \Carbon\Carbon::parse($user->tanggal_join)->format('Y-m-d')
         : '';
 
-    // Tanggal Berakhir mengikuti Tanggal Keluar user.
     $tanggalBerakhirDefault = $user->tanggal_berakhir_join
         ? \Carbon\Carbon::parse($user->tanggal_berakhir_join)->format('Y-m-d')
         : '';
@@ -69,7 +57,6 @@
     $err = 'mt-1.5 text-xs text-red-600';
     $th  = 'px-4 py-3 text-left text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap';
 @endphp
-
 
 @if($config)
 
@@ -91,8 +78,7 @@
         </div>
     @endif
 
-
-    {{-- CARD: PENEMPATAN LINE & SHIFT --}}
+    {{-- CARD: PENEMPATAN LINE --}}
     <section data-reveal class="overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-sm mt-6">
 
         {{-- HEADER --}}
@@ -104,7 +90,7 @@
                     </div>
                     <div>
                         <h3 data-split class="text-lg font-bold text-slate-900 sm:text-xl">
-                            Penempatan Line &amp; Shift
+                            Penempatan Line
                         </h3>
                         <p class="mt-0.5 text-xs text-slate-500">
                             Atur penempatan user <strong>{{ $config['label'] }}</strong> ke line produksi.
@@ -128,13 +114,12 @@
             </div>
         </div>
 
-
         <div class="space-y-6 p-4 sm:p-6">
 
-            {{-- TABEL PENEMPATAN YANG SUDAH ADA --}}
+            {{-- TABEL RIWAYAT PENEMPATAN --}}
             <div>
                 <div class="mb-3 flex items-center justify-between">
-                    <h4 class="text-sm font-semibold text-slate-700">Penempatan Aktif</h4>
+                    <h4 class="text-sm font-semibold text-slate-700">Riwayat Penempatan</h4>
                     <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">
                         {{ count($penempatan) }} penempatan
                     </span>
@@ -152,22 +137,12 @@
                     </div>
                 @else
                     <div class="overflow-x-auto rounded-2xl border border-slate-200">
-                        <table class="w-full min-w-[640px] text-sm">
+                        <table class="w-full min-w-[600px] text-sm">
                             <thead class="border-b border-slate-200 bg-slate-50">
                                 <tr>
                                     <th class="{{ $th }}">Line Produksi</th>
-
-                                    @if($config['with_shift'])
-                                        <th class="{{ $th }}">Shift</th>
-                                    @endif
-
-                                    @if($config['with_tipe_prioritas'])
-                                        <th class="{{ $th }}">Tipe</th>
-                                        <th class="{{ $th }}">Prioritas</th>
-                                    @endif
-
-                                    <th class="{{ $th }}">Bergabung</th>
-                                    <th class="{{ $th }}">Berakhir</th>
+                                    <th class="{{ $th }}">Tanggal Bergabung Line</th>
+                                    <th class="{{ $th }}">Tanggal Berakhir</th>
                                     <th class="{{ $th }} text-right">Aksi</th>
                                 </tr>
                             </thead>
@@ -191,44 +166,6 @@
                                             </div>
                                         </td>
 
-                                        @if($config['with_shift'])
-                                            <td class="px-4 py-3">
-                                                @if(!empty($p['shift']))
-                                                    <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
-                                                          style="background-color: {{ $p['shift']['warna'] ?? '#e2e8f0' }}20;
-                                                                 color: {{ $p['shift']['warna'] ?? '#475569' }};">
-                                                        <span class="h-1.5 w-1.5 rounded-full"
-                                                              style="background-color: {{ $p['shift']['warna'] ?? '#475569' }};"></span>
-                                                        {{ $p['shift']['nama_shift'] }}
-                                                    </span>
-                                                @else
-                                                    <span class="text-slate-400">-</span>
-                                                @endif
-                                            </td>
-                                        @endif
-
-                                        @if($config['with_tipe_prioritas'])
-                                            <td class="px-4 py-3">
-                                                @if(($p['tipe'] ?? '') === 'primary')
-                                                    <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                                                        <i data-lucide="star" class="h-3 w-3"></i>
-                                                        Primary
-                                                    </span>
-                                                @else
-                                                    <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
-                                                        <i data-lucide="star-off" class="h-3 w-3"></i>
-                                                        Backup
-                                                    </span>
-                                                @endif
-                                            </td>
-
-                                            <td class="px-4 py-3">
-                                                <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-700">
-                                                    {{ $p['prioritas'] ?? 1 }}
-                                                </span>
-                                            </td>
-                                        @endif
-
                                         <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">
                                             {{ !empty($p['tanggal_bergabung']) ? \Carbon\Carbon::parse($p['tanggal_bergabung'])->format('d M Y') : '-' }}
                                         </td>
@@ -246,15 +183,15 @@
                                         <td class="px-4 py-3 text-right">
                                             <form method="POST"
                                                   action="{{ route('master.users.penempatan.destroy', [$user, $p['id']]) }}"
-                                                  onsubmit="return confirm('Yakin ingin menghapus penempatan ini?');"
+                                                  onsubmit="return confirm('Yakin ingin menutup penempatan ini?');"
                                                   class="inline-block">
                                                 @csrf
                                                 @method('DELETE')
 
                                                 <button type="submit"
                                                         class="inline-flex h-8 w-8 items-center justify-center rounded-xl text-red-500 transition hover:bg-red-50"
-                                                        title="Hapus">
-                                                    <i data-lucide="trash-2" class="h-4 w-4"></i>
+                                                        title="Tutup penempatan">
+                                                    <i data-lucide="x-circle" class="h-4 w-4"></i>
                                                 </button>
                                             </form>
                                         </td>
@@ -265,7 +202,6 @@
                     </div>
                 @endif
             </div>
-
 
             {{-- FORM TAMBAH PENEMPATAN --}}
             @if($isAktif)
@@ -280,7 +216,6 @@
                             <p class="text-xs text-slate-500">Assign user ini ke line produksi.</p>
                         </div>
                     </div>
-
 
                     <form method="POST"
                           action="{{ route('master.users.penempatan.store', $user) }}"
@@ -321,99 +256,10 @@
                                 @enderror
                             </div>
 
-
-                            {{-- SHIFT --}}
-                            @if($config['with_shift'])
-                                <div>
-                                    <label for="id_shift" class="{{ $lb }}">
-                                        Shift <span class="text-red-500">*</span>
-                                    </label>
-
-                                    <div class="relative">
-                                        <i data-lucide="clock" class="{{ $ico }} z-10"></i>
-
-                                        <select name="id_shift" id="id_shift" required
-                                                class="{{ $in }} appearance-none pl-11 pr-11">
-                                            <option value="">-- Pilih Shift --</option>
-
-                                            @foreach($shifts as $shift)
-                                                <option value="{{ $shift->id_shift }}"
-                                                    {{ old('id_shift') == $shift->id_shift ? 'selected' : '' }}>
-                                                    {{ $shift->nama_shift }}
-                                                </option>
-                                            @endforeach
-                                        </select>
-
-                                        <i data-lucide="chevron-down" class="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
-                                    </div>
-
-                                    @error('id_shift')
-                                        <p class="{{ $err }}">{{ $message }}</p>
-                                    @enderror
-                                </div>
-                            @endif
-
-
-                            {{-- TIPE --}}
-                            @if($config['with_tipe_prioritas'])
-                                <div>
-                                    <label for="tipe" class="{{ $lb }}">
-                                        Tipe <span class="text-red-500">*</span>
-                                    </label>
-
-                                    <div class="relative">
-                                        <i data-lucide="star" class="{{ $ico }} z-10"></i>
-
-                                        <select name="tipe" id="tipe" required
-                                                class="{{ $in }} appearance-none pl-11 pr-11">
-                                            <option value="primary" {{ old('tipe', 'primary') === 'primary' ? 'selected' : '' }}>
-                                                Primary (Utama)
-                                            </option>
-                                            <option value="backup" {{ old('tipe') === 'backup' ? 'selected' : '' }}>
-                                                Backup (Cadangan)
-                                            </option>
-                                        </select>
-
-                                        <i data-lucide="chevron-down" class="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
-                                    </div>
-
-                                    @error('tipe')
-                                        <p class="{{ $err }}">{{ $message }}</p>
-                                    @enderror
-                                </div>
-
-
-                                {{-- PRIORITAS --}}
-                                <div>
-                                    <label for="prioritas" class="{{ $lb }}">Prioritas</label>
-
-                                    <div class="relative">
-                                        <i data-lucide="hash" class="{{ $ico }}"></i>
-
-                                        <input type="number"
-                                               name="prioritas"
-                                               id="prioritas"
-                                               min="1"
-                                               max="99"
-                                               value="{{ old('prioritas', 1) }}"
-                                               class="{{ $in }} pl-11 pr-4">
-                                    </div>
-
-                                    <p class="mt-1.5 text-xs text-slate-400">
-                                        Angka kecil = prioritas lebih tinggi.
-                                    </p>
-
-                                    @error('prioritas')
-                                        <p class="{{ $err }}">{{ $message }}</p>
-                                    @enderror
-                                </div>
-                            @endif
-
-
-                            {{-- TANGGAL BERGABUNG: MENGIKUTI TANGGAL MASUK --}}
+                            {{-- TANGGAL BERGABUNG LINE --}}
                             <div>
                                 <label for="tanggal_bergabung" class="{{ $lb }}">
-                                    Tanggal Bergabung
+                                    Tanggal Bergabung Line
                                 </label>
 
                                 <div class="relative">
@@ -427,7 +273,7 @@
                                 </div>
 
                                 <p class="mt-1.5 text-xs text-slate-400">
-                                    Mengikuti tanggal masuk user.
+                                    Tanggal mulai user ditempatkan pada line ini.
                                 </p>
 
                                 @error('tanggal_bergabung')
@@ -435,8 +281,7 @@
                                 @enderror
                             </div>
 
-
-                            {{-- TANGGAL BERAKHIR: MENGIKUTI TANGGAL KELUAR --}}
+                            {{-- TANGGAL BERAKHIR --}}
                             <div>
                                 <label for="tanggal_berakhir" class="{{ $lb }}">
                                     Tanggal Berakhir
@@ -453,7 +298,7 @@
                                 </div>
 
                                 <p class="mt-1.5 text-xs text-slate-400">
-                                    Mengikuti tanggal keluar user. Kosong jika belum ada tanggal keluar.
+                                    Kosong jika user belum memiliki tanggal keluar.
                                 </p>
 
                                 @error('tanggal_berakhir')
@@ -462,7 +307,6 @@
                             </div>
 
                         </div>
-
 
                         {{-- ERROR PENEMPATAN --}}
                         @error('penempatan')
@@ -473,7 +317,6 @@
                                 </div>
                             </div>
                         @enderror
-
 
                         {{-- BUTTON --}}
                         <div class="mt-5 flex justify-end">
@@ -507,7 +350,6 @@
         </div>
     </section>
 
-
     {{-- SINKRONISASI TANGGAL ADMINISTRASI KE FORM PENEMPATAN --}}
     @if($isAktif)
         <script>
@@ -529,36 +371,26 @@
                     'tanggal_berakhir'
                 );
 
-
-                // TANGGAL MASUK -> TANGGAL BERGABUNG
                 function sinkronkanTanggalMasuk() {
                     if (tanggalMasukInput && tanggalBergabungInput) {
                         tanggalBergabungInput.value = tanggalMasukInput.value;
                     }
                 }
 
-
-                // TANGGAL KELUAR -> TANGGAL BERAKHIR
                 function sinkronkanTanggalKeluar() {
                     if (tanggalKeluarInput && tanggalBerakhirInput) {
                         tanggalBerakhirInput.value = tanggalKeluarInput.value;
                     }
                 }
 
-
-                // Sinkronisasi ketika halaman pertama kali dibuka.
                 sinkronkanTanggalMasuk();
                 sinkronkanTanggalKeluar();
 
-
-                // Sinkronisasi langsung ketika tanggal masuk berubah.
                 if (tanggalMasukInput) {
                     tanggalMasukInput.addEventListener('input', sinkronkanTanggalMasuk);
                     tanggalMasukInput.addEventListener('change', sinkronkanTanggalMasuk);
                 }
 
-
-                // Sinkronisasi langsung ketika tanggal keluar berubah.
                 if (tanggalKeluarInput) {
                     tanggalKeluarInput.addEventListener('input', sinkronkanTanggalKeluar);
                     tanggalKeluarInput.addEventListener('change', sinkronkanTanggalKeluar);

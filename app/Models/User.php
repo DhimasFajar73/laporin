@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -266,6 +267,76 @@ class User extends Authenticatable
 
     /*
     |--------------------------------------------------------------------------
+    | Scope Penempatan Aktif
+    |--------------------------------------------------------------------------
+    | Penempatan dianggap aktif jika:
+    | 1. Tanggal bergabung sudah tiba.
+    | 2. Tanggal berakhir belum diisi atau belum terlewati.
+    */
+
+    public function scopePenempatanAktif(Builder $query): Builder
+    {
+        return $query
+            ->whereDate('tanggal_bergabung', '<=', now()->toDateString())
+            ->where(function ($q) {
+                $q->whereNull('tanggal_berakhir')
+                    ->orWhereDate(
+                        'tanggal_berakhir',
+                        '>=',
+                        now()->toDateString()
+                    );
+            });
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Mengambil Riwayat Penempatan
+    |--------------------------------------------------------------------------
+    */
+
+    public function riwayatPenempatan(string $relation): HasMany
+    {
+        if (!method_exists($this, $relation)) {
+            throw new \InvalidArgumentException(
+                'Relasi penempatan tidak ditemukan.'
+            );
+        }
+
+        return $this->{$relation}();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Mengambil Penempatan Aktif
+    |--------------------------------------------------------------------------
+    */
+
+    public function penempatanAktif(string $relation): HasMany
+    {
+        if (!method_exists($this, $relation)) {
+            throw new \InvalidArgumentException(
+                'Relasi penempatan tidak ditemukan.'
+            );
+        }
+
+        return $this->{$relation}()
+            ->whereDate(
+                'tanggal_bergabung',
+                '<=',
+                now()->toDateString()
+            )
+            ->where(function ($query) {
+                $query->whereNull('tanggal_berakhir')
+                    ->orWhereDate(
+                        'tanggal_berakhir',
+                        '>=',
+                        now()->toDateString()
+                    );
+            });
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | Mengambil ID Line yang Dapat Diakses User
     |--------------------------------------------------------------------------
     */
@@ -277,8 +348,7 @@ class User extends Authenticatable
             return [];
         }
 
-        return $this
-            ->{$relation}()
+        return $this->penempatanAktif($relation)
             ->pluck('id_line_produksi')
             ->map(fn ($id) => (int) $id)
             ->unique()

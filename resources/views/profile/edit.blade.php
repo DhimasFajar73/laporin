@@ -114,25 +114,12 @@
                         <div class="space-y-3">
                             @foreach($penempatan as $p)
                                 <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                                    {{-- FIX: Gunakan $p->line --}}
                                     <p class="text-sm font-bold text-slate-900">{{ $p->line->nama_line_produksi ?? '-' }}</p>
                                     <div class="mt-2 space-y-1.5 text-xs text-slate-600">
                                         <div class="flex items-center gap-1.5">
                                             <i data-lucide="building-2" class="h-3.5 w-3.5 text-slate-400 shrink-0"></i>
                                             <span>{{ $p->line->gedung->nama_gedung ?? '-' }}</span>
                                         </div>
-                                        @if(isset($p->shift) && $p->shift)
-                                            <div class="flex items-center gap-1.5">
-                                                <i data-lucide="clock" class="h-3.5 w-3.5 text-slate-400 shrink-0"></i>
-                                                <span>Shift: {{ $p->shift->nama_shift ?? '-' }}</span>
-                                            </div>
-                                        @endif
-                                        @if(isset($p->tipe))
-                                            <div class="flex items-center gap-1.5">
-                                                <i data-lucide="briefcase" class="h-3.5 w-3.5 text-slate-400 shrink-0"></i>
-                                                <span>Tipe: {{ ucfirst($p->tipe) }}</span>
-                                            </div>
-                                        @endif
                                         <div class="flex items-center gap-1.5">
                                             <i data-lucide="calendar" class="h-3.5 w-3.5 text-slate-400 shrink-0"></i>
                                             <span>Bergabung: {{ $p->tanggal_bergabung?->format('d M Y') ?? '-' }}</span>
@@ -169,13 +156,13 @@
                         </div>
                     </div>
                 </div>
-                
+
                 <form action="{{ route('profile.update') }}" method="POST">
                     @csrf
                     @method('PUT')
                     <div class="p-4 sm:p-6 lg:p-8">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                            
+
                             {{-- NIK (READ-ONLY) --}}
                             <div class="sm:col-span-2">
                                 <label class="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-500">NIK</label>

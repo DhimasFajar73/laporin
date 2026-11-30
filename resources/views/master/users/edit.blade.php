@@ -236,7 +236,7 @@
                 <div>
                     <h3 data-split class="text-lg font-bold text-slate-900 sm:text-xl">Data Administrasi</h3>
                     <p class="mt-0.5 text-xs text-slate-500">
-                        Data Entry dapat mengubah role, tanggal masuk, tanggal keluar, status akun, dan pengaturan rotasi shift.
+                        Data Entry dapat mengubah role, tanggal masuk, tanggal keluar, dan status akun.
                     </p>
                 </div>
             </div>
@@ -369,73 +369,6 @@
                 </div>
 
             </div>
-
-            {{-- PENGATURAN ROTASI SHIFT --}}
-            <div class="mt-6 overflow-hidden rounded-3xl border border-slate-200">
-                <div class="border-b border-slate-100 bg-slate-50/60 px-4 py-4 sm:px-6">
-                    <div class="flex items-center gap-3">
-                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-violet-100">
-                            <i data-lucide="calendar-clock" class="h-5 w-5 text-violet-600"></i>
-                        </div>
-                        <div>
-                            <h3 class="font-bold text-slate-900">Pengaturan Rotasi Shift</h3>
-                            <p class="mt-0.5 text-xs text-slate-500">Pilih jadwal rotasi dan tanggal mulai untuk user ini.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 gap-4 p-4 sm:p-6 md:grid-cols-2 md:gap-5">
-                    <div>
-                        <label for="id_jadwal_rotasi" class="{{ $lb }}">Jadwal Rotasi</label>
-                        <div class="relative">
-                            <i data-lucide="calendar" class="{{ $ico }} z-10"></i>
-                            <select name="id_jadwal_rotasi" id="id_jadwal_rotasi"
-                                    class="{{ $in }} appearance-none pl-11 pr-11">
-                                <option value="">-- Tidak menggunakan rotasi --</option>
-                                @foreach(($jadwalRotasi ?? collect()) as $jadwal)
-                                    <option value="{{ $jadwal->id_jadwal_rotasi }}"
-                                        {{ (string) old('id_jadwal_rotasi', $anggotaRotasi?->id_jadwal_rotasi) === (string) $jadwal->id_jadwal_rotasi ? 'selected' : '' }}>
-                                        {{ $jadwal->nama_jadwal }} (setiap {{ $jadwal->interval_hari }} hari)
-                                    </option>
-                                @endforeach
-                            </select>
-                            <i data-lucide="chevron-down" class="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
-                        </div>
-                        @error('id_jadwal_rotasi')
-                            <p class="{{ $err }}">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <div>
-                        <label for="tanggal_mulai_rotasi" class="{{ $lb }}">Tanggal Mulai Rotasi</label>
-                        <div class="relative">
-                            <i data-lucide="calendar-days" class="{{ $ico }}"></i>
-                            <input type="date" name="tanggal_mulai_rotasi" id="tanggal_mulai_rotasi"
-                                   value="{{ old('tanggal_mulai_rotasi', optional($anggotaRotasi?->tanggal_mulai_rotasi)->format('Y-m-d')) }}"
-                                   class="{{ $in }} pl-11 pr-4">
-                        </div>
-                        @error('tanggal_mulai_rotasi')
-                            <p class="{{ $err }}">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <div class="md:col-span-2">
-                        <input type="hidden" name="rotasi_aktif" value="0">
-                        <label class="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 p-4 transition hover:bg-slate-50">
-                            <input type="checkbox" name="rotasi_aktif" value="1"
-                                   {{ old('rotasi_aktif', $anggotaRotasi ? 1 : 0) ? 'checked' : '' }}
-                                   class="mt-1 rounded border-slate-300 text-violet-600 focus:ring-violet-500">
-                            <span>
-                                <span class="block text-sm font-semibold text-slate-800">Aktifkan rotasi shift</span>
-                                <span class="mt-1 block text-xs text-slate-500">Jika tidak dicentang, keanggotaan rotasi user ini dinonaktifkan.</span>
-                            </span>
-                        </label>
-                        @error('rotasi_aktif')
-                            <p class="{{ $err }}">{{ $message }}</p>
-                        @enderror
-                    </div>
-                </div>
-            </div>
         </div>
 
         <div class="{{ $cardFoot }}">
@@ -453,7 +386,7 @@
 
 
     {{-- ============================================ --}}
-    {{-- CARD: PENEMPATAN LINE & SHIFT                 --}}
+    {{-- CARD: PENEMPATAN LINE                         --}}
     {{-- ============================================ --}}
     @if($penempatanType)
         @include('master.users.partials.penempatan')

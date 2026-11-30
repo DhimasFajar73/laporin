@@ -4,18 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Exports\UsersExport;
 use App\Imports\UsersImport;
+use App\Models\AnggotaJadwalRotasi;
+use App\Models\DataEntryLine;
 use App\Models\LeaderLine;
 use App\Models\LineProduksi;
 use App\Models\MaintenanceSupportLine;
 use App\Models\OperatorLine;
-use App\Models\DataEntryLine;
 use App\Models\Role;
-use App\Models\Shift;
 use App\Models\TeknisiLine;
 use App\Models\TemporaryUserPassword;
 use App\Models\User;
-use App\Models\AnggotaJadwalRotasi;
-use App\Models\JadwalRotasiShift;
 use App\Rules\StrongPassword;
 use App\Support\AuditLogger;
 use App\Support\NikGenerator;
@@ -25,6 +23,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
 use Throwable;
 
@@ -114,12 +113,6 @@ class UserController extends Controller
         ));
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Arsip User Data Entry
-    |--------------------------------------------------------------------------
-    */
-
     public function arsip()
     {
         $users = User::onlyTrashed()
@@ -129,12 +122,6 @@ class UserController extends Controller
 
         return view('master.users.arsip', compact('users'));
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Pindahkan User ke Arsip
-    |--------------------------------------------------------------------------
-    */
 
     public function destroy(User $user)
     {
@@ -153,12 +140,6 @@ class UserController extends Controller
             ->with('success', 'User berhasil dipindahkan ke arsip.');
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Kembalikan User dari Arsip
-    |--------------------------------------------------------------------------
-    */
-
     public function restore($id)
     {
         $user = User::onlyTrashed()
@@ -167,19 +148,13 @@ class UserController extends Controller
 
         $before = $user->toArray();
 
-        unset(
-            $before['password'],
-            $before['remember_token']
-        );
+        unset($before['password'], $before['remember_token']);
 
         $user->restore();
 
         $after = $user->fresh()->toArray();
 
-        unset(
-            $after['password'],
-            $after['remember_token']
-        );
+        unset($after['password'], $after['remember_token']);
 
         AuditLogger::write(
             'Memulihkan user dari arsip',
@@ -281,32 +256,15 @@ class UserController extends Controller
             ->orderBy('nama_line_produksi')
             ->get();
 
-        $shifts = Shift::where('status_aktif', true)
-            ->orderBy('nama_shift')
-            ->get();
-
         $penempatan = $this->getPenempatan($user);
         $penempatanType = $this->getPenempatanType($user);
-
-        $jadwalRotasi = JadwalRotasiShift::query()
-            ->where('status_aktif', true)
-            ->orderBy('nama_jadwal')
-            ->get();
-
-        $anggotaRotasi = AnggotaJadwalRotasi::query()
-            ->where('id_user', $user->id_user)
-            ->where('status_aktif', true)
-            ->first();
 
         return view('master.users.edit', compact(
             'user',
             'roles',
             'lines',
-            'shifts',
             'penempatan',
-            'penempatanType',
-            'jadwalRotasi',
-            'anggotaRotasi'
+            'penempatanType'
         ));
     }
 
@@ -317,7 +275,6 @@ class UserController extends Controller
         $currentTokens = $this->tokenizeHakAkses($role?->hak_akses);
         $currentRoleName = strtolower(trim((string) ($role?->nama_role ?? '')));
 
-        // Hanya role CEO yang dilindungi.
         $isProtected = in_array('ceo', $currentTokens, true)
             || in_array($currentRoleName, ['ceo', 'ceo/supervisor'], true)
             || str_contains($currentRoleName, 'ceo');
@@ -329,22 +286,15 @@ class UserController extends Controller
             'tanggal_berakhir_join' => [
                 'nullable',
                 'date',
-                'after_or_equal:tanggal_join'
+                'after_or_equal:tanggal_join',
             ],
             'status_aktif' => ['required', 'boolean'],
             'alasan_nonaktif' => [
                 'nullable',
                 'string',
                 'max:500',
-                'required_if:status_aktif,0'
+                'required_if:status_aktif,0',
             ],
-            'id_jadwal_rotasi' => [
-                'nullable',
-                'integer',
-                'exists:jadwal_rotasi_shift,id_jadwal_rotasi'
-            ],
-            'tanggal_mulai_rotasi' => ['nullable', 'date'],
-            'rotasi_aktif' => ['required', 'boolean'],
         ];
 
         if ($canEditRole) {
@@ -358,25 +308,13 @@ class UserController extends Controller
                 'Tanggal Berakhir Join tidak boleh sebelum Tanggal Join.',
             'alasan_nonaktif.required_if' =>
                 'Alasan nonaktif wajib diisi jika user berstatus nonaktif.',
-            'id_jadwal_rotasi.exists' =>
-                'Jadwal rotasi yang dipilih tidak ditemukan.',
-            'tanggal_mulai_rotasi.date' =>
-                'Tanggal mulai rotasi tidak valid.',
         ]);
 
-        $jadwalId = $data['id_jadwal_rotasi'] ?? null;
-        $rotasiAktif = $request->boolean('rotasi_aktif');
         $statusBaru = $request->boolean('status_aktif');
 
         $tanggalKeluarBaru = !empty($data['tanggal_berakhir_join'])
             ? \Carbon\Carbon::parse($data['tanggal_berakhir_join'])->toDateString()
             : null;
-
-        /*
-        |--------------------------------------------------------------------------
-        | Validasi Tanggal Keluar dan Status Aktif
-        |--------------------------------------------------------------------------
-        */
 
         if (
             $statusBaru &&
@@ -389,84 +327,11 @@ class UserController extends Controller
             ]);
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Validasi Rotasi Shift
-        |--------------------------------------------------------------------------
-        */
-
-        if ($rotasiAktif && $jadwalId) {
-            if (empty($data['tanggal_mulai_rotasi'])) {
-                return back()->withInput()->withErrors([
-                    'tanggal_mulai_rotasi' =>
-                        'Tanggal mulai rotasi wajib diisi.'
-                ]);
-            }
-
-            $jadwal = JadwalRotasiShift::query()
-                ->where('id_jadwal_rotasi', $jadwalId)
-                ->where('status_aktif', true)
-                ->first();
-
-            if (!$jadwal) {
-                return back()->withInput()->withErrors([
-                    'id_jadwal_rotasi' =>
-                        'Jadwal rotasi tidak aktif atau tidak ditemukan.'
-                ]);
-            }
-
-            if (
-                $jadwal->tanggal_mulai &&
-                $data['tanggal_mulai_rotasi'] <
-                    $jadwal->tanggal_mulai->format('Y-m-d')
-            ) {
-                return back()->withInput()->withErrors([
-                    'tanggal_mulai_rotasi' =>
-                        'Tanggal mulai anggota tidak boleh sebelum tanggal mulai jadwal.'
-                ]);
-            }
-
-            if (!$statusBaru) {
-                return back()->withInput()->withErrors([
-                    'rotasi_aktif' =>
-                        'Aktifkan akun user terlebih dahulu untuk mengaktifkan rotasi.'
-                ]);
-            }
-        }
-
-        if ($rotasiAktif && !$jadwalId) {
-            return back()->withInput()->withErrors([
-                'id_jadwal_rotasi' =>
-                    'Pilih jadwal rotasi sebelum mengaktifkannya.'
-            ]);
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Snapshot Sebelum Perubahan
-        |--------------------------------------------------------------------------
-        */
-
         $before = $this->auditSnapshot($user);
 
         $statusBerubah = (bool) $user->status_aktif !== $statusBaru;
-
         $tanggalKeluarLama = $user->tanggal_berakhir_join?->toDateString();
-
         $tanggalKeluarBerubah = $tanggalKeluarLama !== $tanggalKeluarBaru;
-
-        $rotasiSebelumnya = AnggotaJadwalRotasi::query()
-            ->where('id_user', $user->id_user)
-            ->where('status_aktif', true)
-            ->first();
-
-        $rotasiSebelumnyaId = $rotasiSebelumnya?->id_jadwal_rotasi;
-
-        /*
-        |--------------------------------------------------------------------------
-        | Simpan Perubahan
-        |--------------------------------------------------------------------------
-        */
 
         DB::transaction(function () use (
             $user,
@@ -474,9 +339,8 @@ class UserController extends Controller
             $canEditRole,
             $statusBaru,
             $statusBerubah,
-            $rotasiAktif,
-            $jadwalId,
-            $tanggalKeluarBaru
+            $tanggalKeluarBaru,
+            $tanggalKeluarBerubah
         ) {
             $user->tanggal_join = $data['tanggal_join'] ?? null;
             $user->tanggal_berakhir_join = $tanggalKeluarBaru;
@@ -500,67 +364,29 @@ class UserController extends Controller
 
             $user->save();
 
-            /*
-            |--------------------------------------------------------------------------
-            | Tutup Penempatan Jika User Dinonaktifkan Manual
-            |--------------------------------------------------------------------------
-            */
-
             if ($statusBerubah && !$statusBaru) {
                 $this->tutupSemuaPenempatan($user);
+
+                AnggotaJadwalRotasi::query()
+                    ->where('id_user', $user->id_user)
+                    ->where('status_aktif', true)
+                    ->update([
+                        'status_aktif' => false,
+                        'updated_at' => now(),
+                    ]);
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | Sinkronisasi Tanggal Keluar dengan Penempatan
-            |--------------------------------------------------------------------------
-            | Setiap kali administrasi disimpan dan user tetap aktif,
-            | tanggal berakhir penempatan aktif akan mengikuti tanggal keluar.
-            |
-            | Tidak dilakukan ketika status berubah menjadi aktif kembali,
-            | agar penempatan lama tidak terbuka otomatis.
-            */
-
-            if ($statusBaru && !$statusBerubah) {
+            // Sinkronkan hanya jika tanggal keluar benar-benar berubah,
+            // supaya tanggal berakhir penempatan tidak tertimpa setiap kali edit.
+            if ($statusBaru && !$statusBerubah && $tanggalKeluarBerubah) {
                 $this->sinkronkanTanggalBerakhirPenempatan(
                     $user,
                     $tanggalKeluarBaru
                 );
             }
-
-            /*
-            |--------------------------------------------------------------------------
-            | Pengaturan Rotasi Shift
-            |--------------------------------------------------------------------------
-            */
-
-            AnggotaJadwalRotasi::query()
-                ->where('id_user', $user->id_user)
-                ->where('status_aktif', true)
-                ->update([
-                    'status_aktif' => false,
-                    'updated_at' => now()
-                ]);
-
-            if ($rotasiAktif && $jadwalId && $statusBaru) {
-                $anggota = AnggotaJadwalRotasi::query()->firstOrNew([
-                    'id_jadwal_rotasi' => $jadwalId,
-                    'id_user' => $user->id_user,
-                ]);
-
-                $anggota->tanggal_mulai_rotasi = $data['tanggal_mulai_rotasi'];
-                $anggota->status_aktif = true;
-                $anggota->save();
-            }
         });
 
         $user->refresh();
-
-        /*
-        |--------------------------------------------------------------------------
-        | Audit Log
-        |--------------------------------------------------------------------------
-        */
 
         $after = $this->auditSnapshot($user);
 
@@ -579,9 +405,7 @@ class UserController extends Controller
 
         if ($statusBerubah) {
             AuditLogger::write(
-                $statusBaru
-                    ? 'Mengaktifkan user'
-                    : 'Menonaktifkan user',
+                $statusBaru ? 'Mengaktifkan user' : 'Menonaktifkan user',
                 'users',
                 $user->id_user,
                 $before,
@@ -589,24 +413,7 @@ class UserController extends Controller
             );
         }
 
-        $rotasiSekarangId = $rotasiAktif && $statusBaru
-            ? (int) $jadwalId
-            : null;
-
-        $rotasiBerubah = (string) ($rotasiSebelumnyaId ?? '')
-            !== (string) ($rotasiSekarangId ?? '');
-
-        if ($rotasiBerubah) {
-            AuditLogger::write(
-                'Mengubah pengaturan rotasi shift user',
-                'anggota_jadwal_rotasi',
-                $user->id_user,
-                ['id_jadwal_rotasi' => $rotasiSebelumnyaId],
-                ['id_jadwal_rotasi' => $rotasiSekarangId]
-            );
-        }
-
-        if (!$roleBerubah && !$statusBerubah && !$rotasiBerubah) {
+        if (!$roleBerubah && !$statusBerubah) {
             AuditLogger::write(
                 'Mengubah data administrasi user',
                 'users',
@@ -615,12 +422,6 @@ class UserController extends Controller
                 $after
             );
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Pesan Sukses
-        |--------------------------------------------------------------------------
-        */
 
         $messages = ['Data user berhasil diperbarui.'];
 
@@ -634,14 +435,8 @@ class UserController extends Controller
                 : 'User berhasil dinonaktifkan dan semua penempatan telah ditutup.';
         }
 
-        if ($statusBaru && !$statusBerubah) {
+        if ($statusBaru && !$statusBerubah && $tanggalKeluarBerubah) {
             $messages[] = 'Tanggal berakhir penempatan line berhasil disinkronkan dengan tanggal keluar.';
-        }
-
-        if ($rotasiBerubah) {
-            $messages[] = $rotasiSekarangId
-                ? 'Rotasi shift berhasil diperbarui.'
-                : 'Rotasi shift user berhasil dinonaktifkan.';
         }
 
         return redirect()
@@ -665,7 +460,7 @@ class UserController extends Controller
             )
         ) {
             return back()->withErrors([
-                'penempatan' => 'User sedang nonaktif atau masa kerjanya sudah berakhir.'
+                'penempatan' => 'User sedang nonaktif atau masa kerjanya sudah berakhir.',
             ]);
         }
 
@@ -673,59 +468,117 @@ class UserController extends Controller
 
         if ($type === null) {
             return back()->withErrors([
-                'penempatan' => 'Role user ini tidak memerlukan penempatan line.'
+                'penempatan' => 'Role user ini tidak memerlukan penempatan line.',
             ]);
         }
 
-        $rules = [
-            'id_line_produksi' => ['required', 'exists:line_produksi,id_line_produksi'],
+        $data = $request->validate([
+            'id_line_produksi' => [
+                'required',
+                'exists:line_produksi,id_line_produksi',
+            ],
             'tanggal_bergabung' => ['nullable', 'date'],
-            'tanggal_berakhir' => ['nullable', 'date', 'after_or_equal:tanggal_bergabung'],
-        ];
-
-        if (in_array($type, ['leader', 'teknisi', 'operator'], true)) {
-            $rules['id_shift'] = ['required', 'integer', 'exists:shifts,id_shift'];
-        }
-
-        if (in_array($type, ['leader', 'teknisi'], true)) {
-            $rules['tipe'] = ['required', 'in:primary,backup'];
-            $rules['prioritas'] = ['nullable', 'integer', 'min:1'];
-        }
-
-        $data = $request->validate($rules, [
+            'tanggal_berakhir' => [
+                'nullable',
+                'date',
+                'after_or_equal:tanggal_bergabung',
+            ],
+        ], [
             'id_line_produksi.required' => 'Line Produksi wajib dipilih.',
             'id_line_produksi.exists' => 'Line Produksi tidak ditemukan.',
-            'id_shift.required' => 'Shift wajib dipilih.',
-            'id_shift.exists' => 'Shift tidak ditemukan.',
-            'tipe.required' => 'Tipe penempatan wajib dipilih.',
-            'tipe.in' => 'Tipe harus Primary atau Backup.',
-            'tanggal_berakhir.after_or_equal' => 'Tanggal berakhir tidak boleh sebelum tanggal bergabung.',
+            'tanggal_berakhir.after_or_equal' =>
+                'Tanggal berakhir tidak boleh sebelum tanggal bergabung.',
         ]);
 
-        if ($this->penempatanExists($user, $type, $data)) {
-            return back()->withErrors([
-                'penempatan' => 'Penempatan untuk line dan shift tersebut sudah ada.'
+        $tanggalMulai = !empty($data['tanggal_bergabung'])
+            ? \Carbon\Carbon::parse($data['tanggal_bergabung'])->startOfDay()
+            : now()->startOfDay();
+
+        $tanggalMulaiString = $tanggalMulai->toDateString();
+
+        $tanggalBerakhir = !empty($data['tanggal_berakhir'])
+            ? \Carbon\Carbon::parse($data['tanggal_berakhir'])->toDateString()
+            : $user->tanggal_berakhir_join?->toDateString();
+
+        if (
+            $user->tanggal_berakhir_join &&
+            $tanggalMulai->gt($user->tanggal_berakhir_join)
+        ) {
+            return back()->withInput()->withErrors([
+                'tanggal_bergabung' =>
+                    'Tanggal mulai penempatan tidak boleh melewati tanggal berakhir masa kerja user.',
+            ]);
+        }
+
+        if (
+            $tanggalBerakhir &&
+            $tanggalBerakhir < $tanggalMulaiString
+        ) {
+            return back()->withInput()->withErrors([
+                'tanggal_berakhir' =>
+                    'Tanggal berakhir tidak boleh sebelum tanggal mulai penempatan.',
             ]);
         }
 
         $model = $this->getPenempatanModel($type);
 
-        $data['id_user'] = $user->id_user;
+        DB::transaction(function () use (
+            $user,
+            $type,
+            $model,
+            $data,
+            $tanggalMulaiString,
+            $tanggalBerakhir
+        ) {
+            /*
+             * Tutup penempatan aktif sebelumnya.
+             * Tanggal akhir dibuat sehari sebelum penempatan baru dimulai.
+             */
+            $tanggalAkhirLama = \Carbon\Carbon::parse($tanggalMulaiString)
+                ->subDay()
+                ->toDateString();
 
-        // Penempatan baru mengikuti tanggal keluar user.
-        $data['tanggal_berakhir'] = $user->tanggal_berakhir_join?->toDateString();
+            $this->tutupPenempatanAktifSebelumTanggal(
+                $user,
+                $tanggalMulaiString,
+                $tanggalAkhirLama
+            );
 
-        $penempatan = $model::create($data);
+            // Pastikan tidak ada penempatan lain yang masih bentrok.
+            if ($this->penempatanExists(
+                $user,
+                $type,
+                [
+                    'tanggal_bergabung' => $tanggalMulaiString,
+                    'tanggal_berakhir' => $tanggalBerakhir,
+                ]
+            )) {
+                throw ValidationException::withMessages([
+                    'penempatan' =>
+                        'Tanggal penempatan berbenturan dengan riwayat atau penempatan lain yang sudah dijadwalkan.',
+                ]);
+            }
 
-        AuditLogger::write(
-            'Menambah penempatan user',
-            $this->getPenempatanTable($type),
-            $penempatan->id,
-            null,
-            $penempatan->toArray()
+            $penempatan = $model::create([
+                'id_user' => $user->id_user,
+                'id_line_produksi' => $data['id_line_produksi'],
+                'tanggal_bergabung' => $tanggalMulaiString,
+                'tanggal_berakhir' => $tanggalBerakhir,
+            ]);
+
+            AuditLogger::write(
+                'Menambah penempatan user',
+                $this->getPenempatanTable($type),
+                $penempatan->id,
+                null,
+                $penempatan->toArray()
+            );
+        });
+
+        return back()->with(
+            'success',
+            'Penempatan baru berhasil ditambahkan. Penempatan sebelumnya otomatis ditutup dan riwayatnya tetap tersimpan.'
         );
-
-        return back()->with('success', 'Penempatan berhasil ditambahkan.');
     }
 
     /*
@@ -736,9 +589,15 @@ class UserController extends Controller
 
     public function updatePenempatan(Request $request, User $user, $penempatan)
     {
-        if (!$user->status_aktif) {
+        if (
+            !$user->status_aktif ||
+            (
+                $user->tanggal_berakhir_join &&
+                $user->tanggal_berakhir_join->toDateString() <= now()->toDateString()
+            )
+        ) {
             return back()->withErrors([
-                'penempatan' => 'User sedang nonaktif. Aktifkan user dulu untuk mengubah penempatan.'
+                'penempatan' => 'User sedang nonaktif atau masa kerjanya sudah berakhir.',
             ]);
         }
 
@@ -746,68 +605,187 @@ class UserController extends Controller
 
         if ($type === null) {
             return back()->withErrors([
-                'penempatan' => 'Role user ini tidak memerlukan penempatan line.'
+                'penempatan' => 'Role user ini tidak memerlukan penempatan line.',
             ]);
         }
 
         $model = $this->getPenempatanModel($type);
 
-        $item = $model::where('id_user', $user->id_user)
+        $item = $model::query()
+            ->where('id_user', $user->id_user)
             ->where('id', $penempatan)
             ->firstOrFail();
 
-        $rules = [
-            'id_line_produksi' => ['required', 'exists:line_produksi,id_line_produksi'],
+        $data = $request->validate([
+            'id_line_produksi' => [
+                'required',
+                'exists:line_produksi,id_line_produksi',
+            ],
             'tanggal_bergabung' => ['nullable', 'date'],
-            'tanggal_berakhir' => ['nullable', 'date', 'after_or_equal:tanggal_bergabung'],
-        ];
-
-        if (in_array($type, ['leader', 'teknisi', 'operator'], true)) {
-            $rules['id_shift'] = ['required', 'integer', 'exists:shifts,id_shift'];
-        }
-
-        if (in_array($type, ['leader', 'teknisi'], true)) {
-            $rules['tipe'] = ['required', 'in:primary,backup'];
-            $rules['prioritas'] = ['nullable', 'integer', 'min:1'];
-        }
-
-        $data = $request->validate($rules, [
+            'tanggal_berakhir' => [
+                'nullable',
+                'date',
+                'after_or_equal:tanggal_bergabung',
+            ],
+        ], [
             'id_line_produksi.required' => 'Line Produksi wajib dipilih.',
             'id_line_produksi.exists' => 'Line Produksi tidak ditemukan.',
-            'id_shift.required' => 'Shift wajib dipilih.',
-            'id_shift.exists' => 'Shift tidak ditemukan.',
-            'tipe.required' => 'Tipe penempatan wajib dipilih.',
-            'tipe.in' => 'Tipe harus Primary atau Backup.',
-            'tanggal_berakhir.after_or_equal' => 'Tanggal berakhir tidak boleh sebelum tanggal bergabung.',
+            'tanggal_berakhir.after_or_equal' =>
+                'Tanggal berakhir tidak boleh sebelum tanggal bergabung.',
         ]);
 
-        $duplicate = $model::where('id_user', $user->id_user)
-            ->where('id_line_produksi', $data['id_line_produksi'])
-            ->where('id', '!=', $item->id);
+        // Jika tanggal tidak diisi, pakai tanggal mulai penempatan yang sedang diedit.
+        $tanggalMulai = !empty($data['tanggal_bergabung'])
+            ? \Carbon\Carbon::parse($data['tanggal_bergabung'])->toDateString()
+            : $item->tanggal_bergabung->toDateString();
 
-        if (in_array($type, ['leader', 'teknisi', 'operator'], true)) {
-            $duplicate->where('id_shift', $data['id_shift']);
+        $tanggalBerakhir = !empty($data['tanggal_berakhir'])
+            ? \Carbon\Carbon::parse($data['tanggal_berakhir'])->toDateString()
+            : $user->tanggal_berakhir_join?->toDateString();
+
+        if (
+            $user->tanggal_berakhir_join &&
+            $tanggalMulai > $user->tanggal_berakhir_join->toDateString()
+        ) {
+            return back()->withInput()->withErrors([
+                'tanggal_bergabung' =>
+                    'Tanggal mulai penempatan tidak boleh melewati tanggal berakhir masa kerja user.',
+            ]);
         }
 
-        if ($duplicate->exists()) {
-            return back()->withErrors([
-                'penempatan' => 'Penempatan untuk line dan shift tersebut sudah ada.'
+        if ($tanggalBerakhir && $tanggalBerakhir < $tanggalMulai) {
+            return back()->withInput()->withErrors([
+                'tanggal_berakhir' =>
+                    'Tanggal berakhir tidak boleh sebelum tanggal mulai penempatan.',
             ]);
         }
 
         $before = $item->toArray();
 
-        $item->update($data);
+        $lineBerubah = (string) $item->id_line_produksi
+            !== (string) $data['id_line_produksi'];
 
-        AuditLogger::write(
-            'Mengubah penempatan user',
-            $this->getPenempatanTable($type),
-            $item->id,
-            $before,
-            $item->fresh()->toArray()
+        DB::transaction(function () use (
+            $user,
+            $type,
+            $model,
+            $item,
+            $data,
+            $tanggalMulai,
+            $tanggalBerakhir,
+            $lineBerubah,
+            $before
+        ) {
+            if ($lineBerubah) {
+                /*
+                 * Jangan menimpa ID line pada riwayat lama.
+                 * Tutup penempatan lama, lalu buat record baru.
+                 */
+                $tanggalMulaiLama = $item->tanggal_bergabung->toDateString();
+
+                if ($tanggalMulai <= $tanggalMulaiLama) {
+                    throw ValidationException::withMessages([
+                        'tanggal_bergabung' =>
+                            'Tanggal pindah line harus setelah tanggal mulai penempatan lama agar riwayat tidak memiliki rentang tanggal yang tidak valid.',
+                    ]);
+                }
+
+                $tanggalAkhirLama = \Carbon\Carbon::parse($tanggalMulai)
+                    ->subDay()
+                    ->toDateString();
+
+                $item->update([
+                    'tanggal_berakhir' => $tanggalAkhirLama,
+                ]);
+
+                AuditLogger::write(
+                    'Menutup penempatan lama karena pindah line',
+                    $this->getPenempatanTable($type),
+                    $item->id,
+                    $before,
+                    $item->fresh()->toArray()
+                );
+
+                /*
+                 * Tutup penempatan aktif lain jika ada.
+                 */
+                $this->tutupPenempatanAktifSebelumTanggal(
+                    $user,
+                    $tanggalMulai,
+                    $tanggalAkhirLama,
+                    (int) $item->id
+                );
+
+                if ($this->penempatanExists(
+                    $user,
+                    $type,
+                    [
+                        'tanggal_bergabung' => $tanggalMulai,
+                        'tanggal_berakhir' => $tanggalBerakhir,
+                    ]
+                )) {
+                    throw ValidationException::withMessages([
+                        'penempatan' =>
+                            'Tanggal penempatan baru berbenturan dengan riwayat atau penempatan lain yang sudah dijadwalkan.',
+                    ]);
+                }
+
+                $penempatanBaru = $model::create([
+                    'id_user' => $user->id_user,
+                    'id_line_produksi' => $data['id_line_produksi'],
+                    'tanggal_bergabung' => $tanggalMulai,
+                    'tanggal_berakhir' => $tanggalBerakhir,
+                ]);
+
+                AuditLogger::write(
+                    'Membuat penempatan baru karena pindah line',
+                    $this->getPenempatanTable($type),
+                    $penempatanBaru->id,
+                    null,
+                    $penempatanBaru->toArray()
+                );
+
+                return;
+            }
+
+            /*
+             * Jika line tidak berubah, cukup perbarui tanggalnya.
+             */
+            if ($this->penempatanExists(
+                $user,
+                $type,
+                [
+                    'tanggal_bergabung' => $tanggalMulai,
+                    'tanggal_berakhir' => $tanggalBerakhir,
+                ],
+                (int) $item->id
+            )) {
+                throw ValidationException::withMessages([
+                    'penempatan' =>
+                        'Tanggal penempatan berbenturan dengan riwayat penempatan lainnya.',
+                ]);
+            }
+
+            $item->update([
+                'tanggal_bergabung' => $tanggalMulai,
+                'tanggal_berakhir' => $tanggalBerakhir,
+            ]);
+
+            AuditLogger::write(
+                'Mengubah tanggal penempatan user',
+                $this->getPenempatanTable($type),
+                $item->id,
+                $before,
+                $item->fresh()->toArray()
+            );
+        });
+
+        return back()->with(
+            'success',
+            $lineBerubah
+                ? 'Penempatan berhasil dipindahkan. Riwayat line sebelumnya tetap tersimpan.'
+                : 'Tanggal penempatan berhasil diperbarui.'
         );
-
-        return back()->with('success', 'Penempatan berhasil diperbarui.');
     }
 
     /*
@@ -822,36 +800,36 @@ class UserController extends Controller
 
         if ($type === null) {
             return back()->withErrors([
-                'penempatan' => 'Role user ini tidak memerlukan penempatan line.'
+                'penempatan' => 'Role user ini tidak memerlukan penempatan line.',
             ]);
         }
 
         $model = $this->getPenempatanModel($type);
 
-        $item = $model::where('id_user', $user->id_user)
+        $item = $model::query()
+            ->where('id_user', $user->id_user)
             ->where('id', $penempatan)
             ->firstOrFail();
 
         $before = $item->toArray();
 
-        $item->delete();
+        DB::transaction(function () use ($item, $type, $before) {
+            $item->delete();
 
-        AuditLogger::write(
-            'Menghapus penempatan user',
-            $this->getPenempatanTable($type),
-            $before['id'],
-            $before,
-            null
+            AuditLogger::write(
+                'Menghapus penempatan user',
+                $this->getPenempatanTable($type),
+                $item->id,
+                $before,
+                null
+            );
+        });
+
+        return back()->with(
+            'success',
+            'Penempatan berhasil dihapus.'
         );
-
-        return back()->with('success', 'Penempatan berhasil dihapus.');
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Reset Password User
-    |--------------------------------------------------------------------------
-    */
 
     public function resetPassword(Request $request, User $user)
     {
@@ -888,7 +866,7 @@ class UserController extends Controller
     {
         return view('profile.password', [
             'title' => 'Ganti Password',
-            'heading' => 'Ganti Password'
+            'heading' => 'Ganti Password',
         ]);
     }
 
@@ -910,7 +888,7 @@ class UserController extends Controller
 
         if (!Hash::check($data['password_lama'], $user->password)) {
             return back()->withErrors([
-                'password_lama' => 'Password lama tidak benar.'
+                'password_lama' => 'Password lama tidak benar.',
             ]);
         }
 
@@ -949,12 +927,6 @@ class UserController extends Controller
             ->with('success', 'Daftar password sementara berhasil dihapus. Data user tetap tersimpan.');
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | Export Excel
-    |--------------------------------------------------------------------------
-    */
-
     public function exportExcel(Request $request)
     {
         $search = trim($request->input('search', ''));
@@ -966,12 +938,6 @@ class UserController extends Controller
             'users-' . now()->format('Ymd-His') . '.xlsx'
         );
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Import Excel
-    |--------------------------------------------------------------------------
-    */
 
     public function importExcel(Request $request)
     {
@@ -991,11 +957,11 @@ class UserController extends Controller
         } catch (Throwable $e) {
             Log::error('Import users gagal.', [
                 'message' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return back()->withErrors([
-                'file' => 'Import gagal: ' . $e->getMessage()
+                'file' => 'Import gagal: ' . $e->getMessage(),
             ]);
         }
 
@@ -1163,45 +1129,99 @@ class UserController extends Controller
             return [];
         }
 
-        return match ($type) {
-            'leader' => $user->leaderLines()
-                ->with(['line.gedung', 'shift'])
-                ->orderBy('prioritas')
-                ->get()
-                ->toArray(),
-
-            'teknisi' => $user->teknisiLines()
-                ->with(['line.gedung', 'shift'])
-                ->orderBy('prioritas')
-                ->get()
-                ->toArray(),
-
-            'ms' => $user->maintenanceSupportLines()
-                ->with('line.gedung')
-                ->get()
-                ->toArray(),
-
-            'operator' => $user->operatorLines()
-                ->with(['line.gedung', 'shift'])
-                ->get()
-                ->toArray(),
-
-            'data_entry' => $user->dataEntryLines()
-                ->with('line.gedung')
-                ->get()
-                ->toArray(),
-        };
-    }
-
-    protected function penempatanExists(User $user, string $type, array $data): bool
-    {
         $model = $this->getPenempatanModel($type);
 
-        $query = $model::where('id_user', $user->id_user)
-            ->where('id_line_produksi', $data['id_line_produksi']);
+        return $model::query()
+            ->where('id_user', $user->id_user)
+            ->with('line.gedung')
+            ->orderByDesc('tanggal_bergabung')
+            ->orderByDesc('id')
+            ->get()
+            ->toArray();
+    }
 
-        if (in_array($type, ['leader', 'teknisi', 'operator'], true)) {
-            $query->where('id_shift', $data['id_shift']);
+    /*
+    |--------------------------------------------------------------------------
+    | Tutup Penempatan Aktif Sebelum Pindah Line
+    |--------------------------------------------------------------------------
+    */
+
+    protected function tutupPenempatanAktifSebelumTanggal(
+        User $user,
+        string $tanggalMulaiBaru,
+        string $tanggalAkhirLama,
+        ?int $excludeId = null
+    ): void {
+        $type = $this->getPenempatanType($user);
+
+        if ($type === null) {
+            return;
+        }
+
+        $model = $this->getPenempatanModel($type);
+
+        // Hanya penempatan yang mulai SEBELUM tanggal baru, supaya tanggal
+        // berakhir (mulai - 1 hari) tidak pernah lebih awal dari tanggal mulainya.
+        $query = $model::query()
+            ->where('id_user', $user->id_user)
+            ->whereDate('tanggal_bergabung', '<', $tanggalMulaiBaru)
+            ->where(function ($q) use ($tanggalMulaiBaru) {
+                $q->whereNull('tanggal_berakhir')
+                    ->orWhereDate('tanggal_berakhir', '>=', $tanggalMulaiBaru);
+            });
+
+        if ($excludeId !== null) {
+            $query->where('id', '!=', $excludeId);
+        }
+
+        $penempatanAktif = $query->get();
+
+        foreach ($penempatanAktif as $item) {
+            $before = $item->toArray();
+
+            $item->update([
+                'tanggal_berakhir' => $tanggalAkhirLama,
+            ]);
+
+            AuditLogger::write(
+                'Menutup penempatan karena user pindah line',
+                $this->getPenempatanTable($type),
+                $item->id,
+                $before,
+                $item->fresh()->toArray()
+            );
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Cek Bentrok Periode Penempatan
+    |--------------------------------------------------------------------------
+    */
+
+    protected function penempatanExists(
+        User $user,
+        string $type,
+        array $data,
+        ?int $excludeId = null
+    ): bool {
+        $model = $this->getPenempatanModel($type);
+
+        $tanggalMulai = $data['tanggal_bergabung']
+            ?? now()->toDateString();
+
+        $tanggalBerakhir = $data['tanggal_berakhir'] ?? null;
+
+        $query = $model::query()
+            ->where('id_user', $user->id_user)
+            ->whereDate('tanggal_bergabung', '<=', $tanggalBerakhir ?? '9999-12-31')
+            ->where(function ($q) use ($tanggalMulai) {
+                $q->whereNull('tanggal_berakhir')
+                    ->orWhereDate('tanggal_berakhir', '>=', $tanggalMulai);
+            });
+
+        if ($excludeId !== null) {
+            $query->where('id', '!=', $excludeId);
         }
 
         return $query->exists();
@@ -1234,13 +1254,6 @@ class UserController extends Controller
         ];
 
         foreach ($models as $type => $model) {
-            /*
-             * Ambil penempatan yang belum berakhir atau yang tanggal
-             * berakhirnya masih hari ini/masa depan.
-             *
-             * Penempatan yang tanggal berakhirnya sudah lewat tidak diubah.
-             */
-
             $query = $model::query()
                 ->where('id_user', $user->id_user)
                 ->where(function ($q) {
@@ -1365,10 +1378,10 @@ class UserController extends Controller
             TemporaryUserPassword::updateOrCreate(
                 [
                     'id_user' => $targetUser->id_user,
-                    'created_by' => $createdBy
+                    'created_by' => $createdBy,
                 ],
                 [
-                    'password_encrypted' => Crypt::encryptString($password)
+                    'password_encrypted' => Crypt::encryptString($password),
                 ]
             );
         }

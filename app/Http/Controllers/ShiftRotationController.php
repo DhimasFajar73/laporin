@@ -220,17 +220,23 @@ class ShiftRotationController extends Controller
                 continue;
             }
 
-            AnggotaJadwalRotasi::updateOrCreate(
-                [
-                    'id_jadwal_rotasi' => $jadwal->id_jadwal_rotasi,
-                    'id_user' => $idUser,
-                ],
-                [
-                    'tanggal_mulai_rotasi' => $tanggalDitambahkan->toDateString(),
-                    'status_aktif' => true,
-                    'created_at' => $tanggalDitambahkan,
-                ]
-            );
+            // Cari anggota yang sudah terdaftar.
+            // Jika belum ada, buat instance baru.
+            $anggota = AnggotaJadwalRotasi::firstOrNew([
+                'id_jadwal_rotasi' => $jadwal->id_jadwal_rotasi,
+                'id_user' => $idUser,
+            ]);
+
+            // Atur tanggal bergabung secara langsung.
+            // Tidak menggunakan mass assignment untuk created_at.
+            $anggota->tanggal_mulai_rotasi =
+                $tanggalDitambahkan->toDateString();
+
+            $anggota->status_aktif = true;
+
+            $anggota->created_at = $tanggalDitambahkan;
+
+            $anggota->save();
 
             $berhasil++;
         }
