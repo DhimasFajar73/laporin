@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| QR Code — Route Publik (Belum Login)
+| QR Code — Route Publik
 |--------------------------------------------------------------------------
 */
 
@@ -36,15 +36,13 @@ Route::get('/qr/{token}', [QrController::class, 'handle'])
 
 /*
 |--------------------------------------------------------------------------
-| Public
+| Public — Landing Page
 |--------------------------------------------------------------------------
 */
 
 Route::get('/', function () {
-    return auth()->check()
-        ? redirect()->route('dashboard')
-        : redirect()->route('login');
-});
+    return view('landing');
+})->name('landing');
 
 
 /*
