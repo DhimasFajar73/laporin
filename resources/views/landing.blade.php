@@ -7,6 +7,10 @@
     <meta name="description" content="LaporIN adalah sistem monitoring dan pelaporan kerusakan infrastruktur industri: buat laporan, verifikasi berjenjang, antrean teknisi, dan analitik dalam satu alur.">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
+    {{-- ANALYTICS: Plausible (hitung kunjungan landing page) --}}
+    {{-- Ganti "laporin.example.com" dengan domain produksi Anda (tanpa https://) --}}
+    <script defer data-domain="laporin.ethiodeploy.app" src="https://plausible.io/js/script.js"></script>
+
     {{-- FAVICON --}}
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}">
@@ -80,12 +84,6 @@
                     <span class="hidden sm:inline">Buka Dashboard</span>
                     <span class="sm:hidden">Dashboard</span>
                 </a>
-            @else
-                <a href="{{ route('login') }}"
-                   class="inline-flex items-center gap-2 rounded-xl bg-brand-300 px-4 py-2 text-sm font-semibold text-slate-900 transition hover:brightness-110">
-                    <i data-lucide="log-in" class="h-4 w-4"></i>
-                    <span>Masuk</span>
-                </a>
             @endauth
 
             <button type="button" @click="open = !open"
@@ -143,12 +141,6 @@
                     <a href="{{ route('dashboard') }}"
                        class="group inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-300 px-6 py-3.5 text-sm font-bold text-slate-900 shadow-lg shadow-brand-300/20 transition hover:-translate-y-0.5 hover:brightness-110">
                         Buka Dashboard
-                        <i data-lucide="arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5"></i>
-                    </a>
-                @else
-                    <a href="{{ route('login') }}"
-                       class="group inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-300 px-6 py-3.5 text-sm font-bold text-slate-900 shadow-lg shadow-brand-300/20 transition hover:-translate-y-0.5 hover:brightness-110">
-                        Masuk ke LaporIN
                         <i data-lucide="arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5"></i>
                     </a>
                 @endauth
@@ -537,8 +529,9 @@
 
 
 {{-- ============================================ --}}
-{{-- CTA                                           --}}
+{{-- CTA (hanya tampil untuk user yang sudah login) --}}
 {{-- ============================================ --}}
+@auth
 <section class="bg-white px-4 pb-20 sm:px-6 sm:pb-28">
     <div class="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-slate-900 px-6 py-14 text-center text-white sm:px-12 sm:py-20">
         <div class="lp-grid pointer-events-none absolute inset-0"></div>
@@ -549,24 +542,18 @@
                 Siap melaporkan kerusakan dengan lebih rapi?
             </h2>
             <p data-reveal class="mt-4 text-base text-slate-300 sm:text-lg">
-                Masuk dengan akun Anda dan mulai pantau kondisi mesin hari ini.
+                Buka dashboard Anda dan mulai pantau kondisi mesin hari ini.
             </p>
             <div data-reveal class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                @auth
-                    <a href="{{ route('dashboard') }}"
-                       class="group inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-300 px-7 py-4 text-sm font-bold text-slate-900 shadow-lg shadow-brand-300/20 transition hover:-translate-y-0.5 hover:brightness-110">
-                        Buka Dashboard <i data-lucide="arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5"></i>
-                    </a>
-                @else
-                    <a href="{{ route('login') }}"
-                       class="group inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-300 px-7 py-4 text-sm font-bold text-slate-900 shadow-lg shadow-brand-300/20 transition hover:-translate-y-0.5 hover:brightness-110">
-                        Masuk ke LaporIN <i data-lucide="arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5"></i>
-                    </a>
-                @endauth
+                <a href="{{ route('dashboard') }}"
+                   class="group inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-300 px-7 py-4 text-sm font-bold text-slate-900 shadow-lg shadow-brand-300/20 transition hover:-translate-y-0.5 hover:brightness-110">
+                    Buka Dashboard <i data-lucide="arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5"></i>
+                </a>
             </div>
         </div>
     </div>
 </section>
+@endauth
 
 </main>
 
@@ -586,9 +573,6 @@
             <a href="#alur"   class="transition hover:text-white">Alur Kerja</a>
             <a href="#peran"  class="transition hover:text-white">Peran</a>
             <a href="#faq"    class="transition hover:text-white">FAQ</a>
-            @guest
-                <a href="{{ route('login') }}" class="font-semibold text-brand-300 transition hover:brightness-110">Masuk</a>
-            @endguest
         </nav>
     </div>
 
