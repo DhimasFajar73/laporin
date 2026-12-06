@@ -117,7 +117,7 @@
                 class="flex items-center justify-center lg:justify-start px-2 mb-5 shrink-0 h-10"
             >
                 <img
-                    src="{{ asset('images/long.svg') }}"
+                    src="{{ asset('images/Long.svg') }}"
                     alt="LaporIN"
                     class="sb-full-logo h-9 w-auto max-w-full object-contain"
                 >

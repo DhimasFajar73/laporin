@@ -33,7 +33,7 @@
             {{-- Brand sederhana, bukan navigasi Dashboard --}}
             <div class="flex justify-center mb-6">
                 <img
-                    src="{{ asset('images/long.svg') }}"
+                    src="{{ asset('images/Long.svg') }}"
                     alt="LaporIN"
                     class="h-8 sm:h-9 w-auto max-w-full object-contain"
                 >
