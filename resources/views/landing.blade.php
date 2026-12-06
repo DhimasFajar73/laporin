@@ -7,14 +7,6 @@
     <meta name="description" content="LaporIN adalah sistem monitoring dan pelaporan kerusakan infrastruktur industri: buat laporan, verifikasi berjenjang, antrean teknisi, dan analitik dalam satu alur.">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    {{-- ANALYTICS: Plausible (hitung kunjungan landing page) --}}
-    <!-- Privacy-friendly analytics by Plausible -->
-    <script async src="https://plausible.io/js/pa-nPN-zllm0ipyIbvxlhN9j.js"></script>
-    <script>
-      window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};
-      plausible.init()
-    </script>
-
     {{-- FAVICON --}}
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}">
@@ -88,6 +80,12 @@
                     <span class="hidden sm:inline">Buka Dashboard</span>
                     <span class="sm:hidden">Dashboard</span>
                 </a>
+            @else
+                <a href="{{ route('login') }}"
+                   class="inline-flex items-center gap-2 rounded-xl bg-brand-300 px-4 py-2 text-sm font-semibold text-slate-900 transition hover:brightness-110">
+                    <i data-lucide="log-in" class="h-4 w-4"></i>
+                    <span>Masuk</span>
+                </a>
             @endauth
 
             <button type="button" @click="open = !open"
@@ -145,6 +143,12 @@
                     <a href="{{ route('dashboard') }}"
                        class="group inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-300 px-6 py-3.5 text-sm font-bold text-slate-900 shadow-lg shadow-brand-300/20 transition hover:-translate-y-0.5 hover:brightness-110">
                         Buka Dashboard
+                        <i data-lucide="arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5"></i>
+                    </a>
+                @else
+                    <a href="{{ route('login') }}"
+                       class="group inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-300 px-6 py-3.5 text-sm font-bold text-slate-900 shadow-lg shadow-brand-300/20 transition hover:-translate-y-0.5 hover:brightness-110">
+                        Masuk ke LaporIN
                         <i data-lucide="arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5"></i>
                     </a>
                 @endauth
@@ -533,9 +537,8 @@
 
 
 {{-- ============================================ --}}
-{{-- CTA (hanya tampil untuk user yang sudah login) --}}
+{{-- CTA                                           --}}
 {{-- ============================================ --}}
-@auth
 <section class="bg-white px-4 pb-20 sm:px-6 sm:pb-28">
     <div class="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-slate-900 px-6 py-14 text-center text-white sm:px-12 sm:py-20">
         <div class="lp-grid pointer-events-none absolute inset-0"></div>
@@ -546,18 +549,24 @@
                 Siap melaporkan kerusakan dengan lebih rapi?
             </h2>
             <p data-reveal class="mt-4 text-base text-slate-300 sm:text-lg">
-                Buka dashboard Anda dan mulai pantau kondisi mesin hari ini.
+                Masuk dengan akun Anda dan mulai pantau kondisi mesin hari ini.
             </p>
             <div data-reveal class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <a href="{{ route('dashboard') }}"
-                   class="group inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-300 px-7 py-4 text-sm font-bold text-slate-900 shadow-lg shadow-brand-300/20 transition hover:-translate-y-0.5 hover:brightness-110">
-                    Buka Dashboard <i data-lucide="arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5"></i>
-                </a>
+                @auth
+                    <a href="{{ route('dashboard') }}"
+                       class="group inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-300 px-7 py-4 text-sm font-bold text-slate-900 shadow-lg shadow-brand-300/20 transition hover:-translate-y-0.5 hover:brightness-110">
+                        Buka Dashboard <i data-lucide="arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5"></i>
+                    </a>
+                @else
+                    <a href="{{ route('login') }}"
+                       class="group inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-300 px-7 py-4 text-sm font-bold text-slate-900 shadow-lg shadow-brand-300/20 transition hover:-translate-y-0.5 hover:brightness-110">
+                        Masuk ke LaporIN <i data-lucide="arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5"></i>
+                    </a>
+                @endauth
             </div>
         </div>
     </div>
 </section>
-@endauth
 
 </main>
 
@@ -566,36 +575,23 @@
 {{-- FOOTER                                        --}}
 {{-- ============================================ --}}
 <footer class="bg-slate-900 text-slate-400">
-    <div class="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6 md:flex-row md:items-start md:justify-between">
-        
-        {{-- Sisi Kiri: Logo, Deskripsi, & Kontak --}}
+    <div class="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6 md:flex-row md:items-center md:justify-between">
         <div class="max-w-sm">
             <img src="{{ asset('images/Long.svg') }}" alt="LaporIN" class="h-8 w-auto">
             <p class="mt-4 text-sm leading-relaxed">Sistem Monitoring dan Pelaporan Kerusakan Infrastruktur Industri.</p>
-            
-            {{-- Kontak (Sosmed & Email) --}}
-            <div class="mt-6 space-y-3 text-sm">
-                <a href="https://instagram.com/laporin_" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2.5 transition hover:text-white">
-                    <i data-lucide="instagram" class="h-4 w-4"></i>
-                    <span>@laporin_</span>
-                </a>
-                <a href="mailto:laporin.project@gmail.com" class="flex items-center gap-2.5 transition hover:text-white">
-                    <i data-lucide="mail" class="h-4 w-4"></i>
-                    <span>laporin.project@gmail.com</span>
-                </a>
-            </div>
         </div>
 
-        {{-- Sisi Kanan: Menu Navigasi --}}
-        <nav class="flex flex-wrap gap-x-6 gap-y-2 text-sm md:mt-2" aria-label="Footer">
+        <nav class="flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="Footer">
             <a href="#fitur"  class="transition hover:text-white">Fitur</a>
             <a href="#alur"   class="transition hover:text-white">Alur Kerja</a>
             <a href="#peran"  class="transition hover:text-white">Peran</a>
             <a href="#faq"    class="transition hover:text-white">FAQ</a>
+            @guest
+                <a href="{{ route('login') }}" class="font-semibold text-brand-300 transition hover:brightness-110">Masuk</a>
+            @endguest
         </nav>
     </div>
 
-    {{-- Copyright --}}
     <div class="border-t border-white/10">
         <p class="mx-auto max-w-6xl px-4 py-6 text-xs sm:px-6">© {{ date('Y') }} LaporIN. Seluruh hak cipta dilindungi.</p>
     </div>
