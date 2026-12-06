@@ -8,8 +8,12 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     {{-- ANALYTICS: Plausible (hitung kunjungan landing page) --}}
-    {{-- Ganti "laporin.example.com" dengan domain produksi Anda (tanpa https://) --}}
-    <script defer data-domain="laporin.ethiodeploy.app" src="https://plausible.io/js/script.js"></script>
+    <!-- Privacy-friendly analytics by Plausible -->
+    <script async src="https://plausible.io/js/pa-nPN-zllm0ipyIbvxlhN9j.js"></script>
+    <script>
+      window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};
+      plausible.init()
+    </script>
 
     {{-- FAVICON --}}
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
@@ -562,13 +566,28 @@
 {{-- FOOTER                                        --}}
 {{-- ============================================ --}}
 <footer class="bg-slate-900 text-slate-400">
-    <div class="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6 md:flex-row md:items-center md:justify-between">
+    <div class="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6 md:flex-row md:items-start md:justify-between">
+        
+        {{-- Sisi Kiri: Logo, Deskripsi, & Kontak --}}
         <div class="max-w-sm">
             <img src="{{ asset('images/Long.svg') }}" alt="LaporIN" class="h-8 w-auto">
             <p class="mt-4 text-sm leading-relaxed">Sistem Monitoring dan Pelaporan Kerusakan Infrastruktur Industri.</p>
+            
+            {{-- Kontak (Sosmed & Email) --}}
+            <div class="mt-6 space-y-3 text-sm">
+                <a href="https://instagram.com/laporin_" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2.5 transition hover:text-white">
+                    <i data-lucide="instagram" class="h-4 w-4"></i>
+                    <span>@laporin_</span>
+                </a>
+                <a href="mailto:laporin.project@gmail.com" class="flex items-center gap-2.5 transition hover:text-white">
+                    <i data-lucide="mail" class="h-4 w-4"></i>
+                    <span>laporin.project@gmail.com</span>
+                </a>
+            </div>
         </div>
 
-        <nav class="flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="Footer">
+        {{-- Sisi Kanan: Menu Navigasi --}}
+        <nav class="flex flex-wrap gap-x-6 gap-y-2 text-sm md:mt-2" aria-label="Footer">
             <a href="#fitur"  class="transition hover:text-white">Fitur</a>
             <a href="#alur"   class="transition hover:text-white">Alur Kerja</a>
             <a href="#peran"  class="transition hover:text-white">Peran</a>
@@ -576,6 +595,7 @@
         </nav>
     </div>
 
+    {{-- Copyright --}}
     <div class="border-t border-white/10">
         <p class="mx-auto max-w-6xl px-4 py-6 text-xs sm:px-6">© {{ date('Y') }} LaporIN. Seluruh hak cipta dilindungi.</p>
     </div>
