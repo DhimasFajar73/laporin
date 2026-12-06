@@ -11,7 +11,7 @@
 
         <div class="relative z-10">
             <a href="/" class="inline-flex items-center">
-                <img src="{{ asset('images/long.svg') }}" alt="LaporIN" class="h-9 xl:h-10 w-auto max-w-full object-contain">
+                <img src="{{ asset('images/Long.svg') }}" alt="LaporIN" class="h-9 xl:h-10 w-auto max-w-full object-contain">
             </a>
         </div>
 
@@ -33,7 +33,7 @@
         <div class="w-full max-w-md">
 
             <div class="lg:hidden flex items-center mb-8">
-                <img src="{{ asset('images/long.svg') }}" alt="LaporIN" class="h-8 sm:h-9 w-auto max-w-full object-contain">
+                <img src="{{ asset('images/Long.svg') }}" alt="LaporIN" class="h-8 sm:h-9 w-auto max-w-full object-contain">
             </div>
 
             <div class="mb-6 sm:mb-8">
