@@ -137,7 +137,7 @@
                     </div>
                 @else
                     <div class="overflow-x-auto rounded-2xl border border-slate-200">
-                        <table class="w-full min-w-[600px] text-sm">
+                        <table class="table-standard w-full min-w-[600px] text-sm">
                             <thead class="border-b border-slate-200 bg-slate-50">
                                 <tr>
                                     <th class="{{ $th }}">Line Produksi</th>

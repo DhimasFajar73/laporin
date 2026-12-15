@@ -371,3 +371,83 @@
         scroll-behavior: auto !important;
     }
 }
+
+
+/* ============================================================ */
+/* STANDAR TABEL DATA — acuan: Master Users                     */
+/* Ditulis di luar @layer agar menang dari utility Tailwind.     */
+/* ============================================================ */
+.table-standard {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+}
+
+.table-standard thead th {
+    padding: 0.75rem 1rem !important;
+    border: 0 !important;
+    background-color: rgb(248 250 252 / 0.8) !important;
+    color: #64748b !important;
+    font-size: 10px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.05em;
+    line-height: 1.4;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.table-standard thead th.text-center {
+    text-align: center !important;
+}
+
+.table-standard thead th.text-right {
+    text-align: right !important;
+}
+
+.table-standard tbody td:not([colspan]) {
+    padding: 0.875rem 1rem !important;
+    border-top: 0 !important;
+    border-bottom: 0 !important;
+    vertical-align: middle;
+}
+
+.table-standard tbody tr + tr td {
+    border-top: 1px solid #f1f5f9 !important;
+}
+
+.table-standard thead th:first-child,
+.table-standard tbody td:first-child {
+    padding-left: 1.5rem !important;
+}
+
+.table-standard thead th:last-child,
+.table-standard tbody td:last-child {
+    padding-right: 1.5rem !important;
+}
+
+.table-standard tbody tr {
+    transition: background-color 150ms ease;
+}
+
+.table-standard tbody tr:hover {
+    background-color: rgb(248 250 252 / 0.7) !important;
+}
+
+/* Toolbar pencarian & filter seragam dengan Master Users */
+input[name="search"] {
+    height: 2.75rem;
+    border-radius: 1rem;
+}
+
+form:has(input[name="search"]) select,
+form:has(input[name="search"]) input[type="date"],
+form:has(input[name="search"]) input[type="month"] {
+    height: 2.75rem !important;
+    border-radius: 1rem !important;
+}
+
+form:has(input[name="search"]) button[type="submit"] {
+    height: 2.75rem;
+    border-radius: 1rem;
+}

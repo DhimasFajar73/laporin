@@ -17,11 +17,31 @@ class MesinController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    public function index()
+    public function index(Request $request)
     {
+        $search = trim((string) $request->input('search', ''));
+        $kondisi = $request->input('kondisi');
+
         $mesin = Mesin::with('line.gedung')
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('kode_mesin', 'like', "%{$search}%")
+                        ->orWhere('nama_mesin', 'like', "%{$search}%")
+                        ->orWhereHas('line', function ($lineQuery) use ($search) {
+                            $lineQuery->where(
+                                'nama_line_produksi',
+                                'like',
+                                "%{$search}%"
+                            );
+                        });
+                });
+            })
+            ->when($kondisi !== null && $kondisi !== '', function ($query) use ($kondisi) {
+                $query->where('kondisi_mesin', $kondisi);
+            })
             ->orderBy('nama_mesin')
-            ->paginate(12);
+            ->paginate(12)
+            ->withQueryString();
 
         return view('mesin.index', compact('mesin'));
     }
@@ -147,6 +167,8 @@ class MesinController extends Controller
 
     public function edit(Mesin $mesin)
     {
+        $mesin->loadMissing(['line.gedung']);
+
         $lines = LineProduksi::with('gedung')
             ->orderBy('nama_line_produksi')
             ->get();
@@ -359,6 +381,31 @@ class MesinController extends Controller
                 'success',
                 'QR Code berhasil diperbarui. Cetak QR yang baru dan ganti QR lama pada mesin.'
             );
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Cetak QR Code
+    |--------------------------------------------------------------------------
+    |
+    | Route:
+    | GET /mesin/{mesin}/qr/print
+    |
+    | Middleware:
+    | auth + access:mesin.read
+    |
+    */
+
+    public function printQr(Mesin $mesin)
+    {
+        abort_unless(
+            filled($mesin->qr_token),
+            404,
+            'Token QR belum tersedia untuk mesin ini.'
+        );
+
+        return view('mesin.qr-print', compact('mesin'));
     }
 
 

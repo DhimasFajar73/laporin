@@ -85,6 +85,15 @@ class Mesin extends Model
         );
     }
 
+    public function dataMesinPerJam(): HasMany
+    {
+        return $this->hasMany(
+            DataMesinPerJam::class,
+            'id_mesin',
+            'id_mesin'
+        );
+    }
+
     /*
     |--------------------------------------------------------------------------
     | Helper: URL QR

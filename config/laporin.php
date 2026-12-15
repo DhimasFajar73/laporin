@@ -58,6 +58,7 @@ return [
         'shift_rotation.create' => 'Membuat jadwal rotasi shift',
         'shift_rotation.update' => 'Mengubah jadwal rotasi shift',
         'shift_rotation.assign' => 'Menetapkan anggota rotasi shift',
+        'shift_rotation.delete' => 'Menghapus jadwal rotasi shift',
 
         // Mesin
         'mesin.read' => 'Melihat mesin',
@@ -77,6 +78,10 @@ return [
         'laporan.final_verify' => 'Verifikasi akhir hasil perbaikan',
         'laporan.queue' => 'Melihat antrean laporan teknisi',
         'laporan.repair' => 'Mengelola proses perbaikan',
+
+        // Operator: Check In / Check Out dan data mesin per jam
+        'operator.checkin' => 'Melakukan check in dan check out shift operator',
+        'operator.machine_data' => 'Mengisi data mesin per jam selama sesi shift aktif',
 
         // Audit
         'audit.read' => 'Melihat audit log',
@@ -171,6 +176,7 @@ return [
                 'shift_rotation.create',
                 'shift_rotation.update',
                 'shift_rotation.assign',
+                'shift_rotation.delete',
             ],
         ],
 
@@ -205,6 +211,15 @@ return [
                 'laporan.final_verify',
                 'laporan.queue',
                 'laporan.repair',
+            ],
+        ],
+
+        'operator' => [
+            'label' => 'Operator Produksi',
+            'description' => 'Check in/out shift dan pengisian data mesin per jam.',
+            'permissions' => [
+                'operator.checkin',
+                'operator.machine_data',
             ],
         ],
 
@@ -254,6 +269,7 @@ return [
                 'shift_rotation.create',
                 'shift_rotation.update',
                 'shift_rotation.assign',
+                'shift_rotation.delete',
                 'audit.read',
             ],
         ],
@@ -266,6 +282,8 @@ return [
                 'dashboard.recent_reports',
                 'laporan.create',
                 'laporan.history',
+                'operator.checkin',
+                'operator.machine_data',
             ],
         ],
 
@@ -358,5 +376,29 @@ return [
         'menunggu_sparepart' => 'Menunggu Sparepart',
         'sedang_diperbaiki' => 'Sedang Diperbaiki',
         'selesai' => 'Selesai',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Operator Check In / Check Out
+    |--------------------------------------------------------------------------
+    |
+    | checkin_open_before_minutes:
+    |   Operator boleh check in mulai sekian menit sebelum shift dimulai.
+    |
+    | checkin_close_after_minutes:
+    |   Batas check in setelah shift dimulai. Mencegah operator check in
+    |   ke shift yang sudah lama berjalan saat shift berikutnya dibuka.
+    |
+    | checkout_grace_minutes:
+    |   Toleransi setelah shift selesai. Jika operator belum check out sampai
+    |   batas ini, sistem melakukan check out otomatis melalui scheduler.
+    |
+    */
+
+    'operator_shift' => [
+        'checkin_open_before_minutes' => 60,
+        'checkin_close_after_minutes' => 60,
+        'checkout_grace_minutes' => 30,
     ],
 ];

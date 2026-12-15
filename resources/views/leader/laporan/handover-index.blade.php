@@ -154,7 +154,7 @@
             {{-- TABEL DESKTOP --}}
             <div class="-mx-4 overflow-x-auto border-t border-slate-100 sm:mx-0">
 
-                <table class="w-full min-w-[950px] text-sm">
+                <table class="table-standard w-full min-w-[950px] text-sm">
 
                     <thead class="bg-slate-50">
 

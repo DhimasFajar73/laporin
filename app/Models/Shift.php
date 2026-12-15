@@ -56,4 +56,13 @@ class Shift extends Model
             'id_shift'
         );
     }
+
+    public function sesiOperator(): HasMany
+    {
+        return $this->hasMany(
+            SesiShiftOperator::class,
+            'id_shift',
+            'id_shift'
+        );
+    }
 }

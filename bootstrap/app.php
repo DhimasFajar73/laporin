@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AccessMiddleware;
+use App\Http\Middleware\EnsureOperatorSessionActive;
 use App\Http\Middleware\RequirePassword;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'access'           => AccessMiddleware::class,
             'password.confirm' => RequirePassword::class,
+            'operator.session' => EnsureOperatorSessionActive::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {})

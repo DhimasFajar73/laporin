@@ -123,7 +123,7 @@
             {{-- Tabel password sementara --}}
             <div class="px-4 pb-4 sm:px-6 sm:pb-6">
                 <div class="overflow-x-auto rounded-2xl border border-amber-200 bg-white">
-                    <table class="w-full min-w-[520px] text-sm">
+                    <table class="table-standard w-full min-w-[520px] text-sm">
                         <thead class="bg-amber-50/70">
                             <tr>
                                 <th class="whitespace-nowrap px-4 py-3 text-left text-[10px] font-semibold uppercase tracking-wider text-amber-700">NIK</th>
@@ -400,7 +400,7 @@
         {{-- Kolom digabung supaya tidak perlu scroll    --}}
         {{-- ========================================== --}}
         <div class="hidden overflow-x-auto lg:block">
-            <table class="w-full text-sm">
+            <table class="table-standard w-full text-sm">
                 <thead class="bg-slate-50/80">
                     <tr>
                         <th class="{{ $th }} pl-6">Pengguna</th>

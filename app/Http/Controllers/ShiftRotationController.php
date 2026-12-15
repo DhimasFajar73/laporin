@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\JadwalRotasiShift;
 use App\Models\Shift;
 use App\Models\AnggotaJadwalRotasi;
+use App\Models\SesiShiftOperator;
 use App\Models\User;
 use App\Services\ShiftRotationService;
+use App\Support\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -64,6 +66,42 @@ class ShiftRotationController extends Controller
         return redirect()
             ->route('master.shift-rotation.index')
             ->with('success', 'Jadwal rotasi shift berhasil diperbarui.');
+    }
+
+    /**
+     * Menghapus jadwal rotasi beserta anggotanya.
+     */
+    public function destroy(JadwalRotasiShift $jadwal)
+    {
+        $sesiAktif = SesiShiftOperator::query()
+            ->where('id_jadwal_rotasi', $jadwal->id_jadwal_rotasi)
+            ->where('status', SesiShiftOperator::STATUS_AKTIF)
+            ->exists();
+
+        if ($sesiAktif) {
+            return back()->withErrors([
+                'jadwal' => 'Jadwal rotasi tidak dapat dihapus karena masih digunakan pada sesi operator yang aktif.',
+            ]);
+        }
+
+        $jadwal->load('anggota');
+
+        $sebelum = $jadwal->toArray();
+        $idJadwal = $jadwal->id_jadwal_rotasi;
+
+        $jadwal->delete();
+
+        AuditLogger::write(
+            'Menghapus jadwal rotasi shift',
+            'jadwal_rotasi_shift',
+            $idJadwal,
+            $sebelum,
+            null
+        );
+
+        return redirect()
+            ->route('master.shift-rotation.index')
+            ->with('success', 'Jadwal rotasi shift berhasil dihapus.');
     }
 
     /**

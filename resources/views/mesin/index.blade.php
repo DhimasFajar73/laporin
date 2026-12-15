@@ -10,8 +10,7 @@
     $user = auth()->user();
 
     $hasFilter = request()->filled('search')
-        || request()->filled('kondisi')
-        || request()->filled('line');
+        || request()->filled('kondisi');
 
     $card = 'rounded-3xl border border-slate-200/70 bg-white shadow-sm';
     $in   = 'w-full rounded-xl border border-slate-200 bg-white py-2.5 text-sm text-slate-900 transition focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900';
@@ -103,7 +102,7 @@
 
             {{-- TABEL MESIN --}}
             <div class="-mx-4 overflow-x-auto border-t border-slate-100 sm:mx-0">
-                <table class="w-full min-w-[1000px] text-sm sm:min-w-0">
+                <table class="table-standard w-full min-w-[1000px] text-sm sm:min-w-0">
                     <thead class="bg-slate-50">
                         <tr>
                             <th class="{{ $th }}">Kode</th>

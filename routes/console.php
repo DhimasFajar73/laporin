@@ -2,7 +2,21 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+/*
+|--------------------------------------------------------------------------
+| Check Out Otomatis Operator
+|--------------------------------------------------------------------------
+| Berjalan tiap menit. Jika operator belum check out sampai toleransi
+| 30 menit setelah shift selesai, sesi ditutup dan akses data mesin
+| otomatis dicabut.
+*/
+
+Schedule::command('operator:auto-checkout')
+    ->everyMinute()
+    ->withoutOverlapping();

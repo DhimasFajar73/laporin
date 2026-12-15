@@ -56,7 +56,7 @@
                 {{-- QR IMAGE --}}
                 <div class="flex flex-col items-center">
                     <div class="w-full max-w-[280px] min-h-[280px] p-3 rounded-2xl border border-slate-200 bg-white flex items-center justify-center">
-                        <div id="qr-code-container" class="flex items-center justify-center" aria-label="QR Code mesin">
+                        <div id="qr-code-container" class="flex items-center justify-center [&_canvas]:!h-auto [&_canvas]:!w-full [&_img]:!h-auto [&_img]:!w-full" aria-label="QR Code mesin">
                             <div class="text-center text-slate-400 p-4">
                                 <i data-lucide="loader-circle" class="w-8 h-8 mx-auto mb-2"></i>
                                 <p class="text-xs">Menyiapkan QR Code...</p>
@@ -77,6 +77,29 @@
                         <p class="text-sm text-slate-500 mt-1">{{ $mesin->nama_mesin }}</p>
                     </div>
 
+                    <div class="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                        <div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Line</p>
+                            <p class="mt-0.5 truncate text-xs font-semibold text-slate-800" title="{{ $mesin->line?->nama_line_produksi ?? '-' }}">
+                                {{ $mesin->line?->nama_line_produksi ?? '-' }}
+                            </p>
+                        </div>
+
+                        <div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gedung</p>
+                            <p class="mt-0.5 truncate text-xs font-semibold text-slate-800" title="{{ $mesin->line?->gedung?->nama_gedung ?? '-' }}">
+                                {{ $mesin->line?->gedung?->nama_gedung ?? '-' }}
+                            </p>
+                        </div>
+
+                        <div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Kondisi</p>
+                            <p class="mt-0.5 truncate text-xs font-semibold text-slate-800" title="{{ ucfirst(str_replace('_', ' ', $mesin->kondisi_mesin)) }}">
+                                {{ ucfirst(str_replace('_', ' ', $mesin->kondisi_mesin)) }}
+                            </p>
+                        </div>
+                    </div>
+
                     <div class="mb-5">
                         <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Alamat QR</p>
                         @if ($qrUrl)
@@ -93,14 +116,14 @@
                             <button type="button" id="download-qr" disabled
                                     class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition disabled:opacity-50 disabled:cursor-not-allowed">
                                 <i data-lucide="download" class="w-4 h-4"></i>
-                                <span>Unduh PNG</span>
+                                <span>Unduh QR PNG</span>
                             </button>
 
-                            <button type="button" id="print-qr" disabled
-                                    class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 transition disabled:opacity-50 disabled:cursor-not-allowed">
+                            <a href="{{ route('mesin.qr.print', $mesin) }}" target="_blank" rel="noopener"
+                               class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 transition">
                                 <i data-lucide="printer" class="w-4 h-4"></i>
                                 <span>Cetak QR</span>
-                            </button>
+                            </a>
                         </div>
                     @endif
 
@@ -169,12 +192,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const qrUrl = @json($qrUrl);
     const machineCode = @json($mesin->kode_mesin);
-    const machineName = @json($mesin->nama_mesin);
 
     const container = document.getElementById('qr-code-container');
     const status = document.getElementById('qr-status');
     const downloadButton = document.getElementById('download-qr');
-    const printButton = document.getElementById('print-qr');
 
     if (!container || !status) return;
 
@@ -185,7 +206,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function setButtonsEnabled(enabled) {
         if (downloadButton) downloadButton.disabled = !enabled;
-        if (printButton) printButton.disabled = !enabled;
     }
 
     if (!qrUrl) {
@@ -213,7 +233,7 @@ document.addEventListener('DOMContentLoaded', function () {
         try {
             container.innerHTML = '';
             new QRCode(container, {
-                text: qrUrl, width: 256, height: 256,
+                text: qrUrl, width: 1024, height: 1024,
                 colorDark: '#0f172a', colorLight: '#ffffff',
                 correctLevel: QRCode.CorrectLevel.H
             });
@@ -253,66 +273,10 @@ document.addEventListener('DOMContentLoaded', function () {
             const safeCode = String(machineCode).replace(/[^a-zA-Z0-9_-]/g, '_');
             const link = document.createElement('a');
             link.href = dataUrl;
-            link.download = 'QR-Mesin-' + safeCode + '.png';
+            link.download = 'QR-' + safeCode + '.png';
             document.body.appendChild(link);
             link.click();
             link.remove();
-        });
-    }
-
-    if (printButton) {
-        printButton.addEventListener('click', function () {
-            const dataUrl = getQrDataUrl();
-            if (!dataUrl) { setStatus('Gambar QR belum siap dicetak.', true); return; }
-
-            const printWindow = window.open('', '_blank', 'width=700,height=700');
-            if (!printWindow) { setStatus('Jendela cetak diblokir browser. Izinkan pop-up lalu coba kembali.', true); return; }
-
-            function escapeHtml(value) {
-                return String(value).replace(/[&<>"']/g, function (char) {
-                    const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
-                    return entities[char];
-                });
-            }
-
-            const codeHtml = escapeHtml(machineCode);
-            const nameHtml = escapeHtml(machineName);
-            const urlHtml = escapeHtml(qrUrl);
-
-            printWindow.document.open();
-            printWindow.document.write(`
-                <!doctype html>
-                <html lang="id">
-                <head>
-                    <meta charset="utf-8">
-                    <title>QR Mesin ${codeHtml}</title>
-                    <style>
-                        * { box-sizing: border-box; }
-                        body { margin: 0; padding: 32px; font-family: Arial, sans-serif; color: #0f172a; text-align: center; }
-                        .label { max-width: 420px; margin: 0 auto; border: 2px solid #0f172a; border-radius: 16px; padding: 24px; }
-                        h1 { font-size: 24px; margin: 0 0 8px; }
-                        h2 { font-size: 18px; margin: 0 0 18px; }
-                        img { width: 256px; height: 256px; max-width: 100%; }
-                        .url { margin-top: 16px; font-size: 10px; overflow-wrap: anywhere; }
-                        .brand { margin-top: 18px; font-weight: bold; letter-spacing: 1px; }
-                        @media print { body { padding: 0; } .label { border: 1px solid #333; } }
-                    </style>
-                </head>
-                <body>
-                    <div class="label">
-                        <h1>LaporIN</h1>
-                        <h2>${codeHtml} — ${nameHtml}</h2>
-                        <img src="${dataUrl}" alt="QR Code mesin">
-                        <div class="url">${urlHtml}</div>
-                        <div class="brand">SCAN UNTUK INFORMASI MESIN</div>
-                    </div>
-                    <script>
-                        window.onload = function () { window.focus(); window.print(); };
-                    <\/script>
-                </body>
-                </html>
-            `);
-            printWindow.document.close();
         });
     }
 });

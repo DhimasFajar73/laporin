@@ -177,7 +177,7 @@
 
             {{-- TABEL --}}
             <div class="-mx-4 overflow-x-auto border-t border-slate-100 sm:mx-0">
-                <table class="w-full min-w-[1000px] text-sm sm:min-w-0">
+                <table class="table-standard w-full min-w-[1000px] text-sm sm:min-w-0">
                     <thead class="bg-slate-50">
                         <tr>
                             <th class="{{ $th }}">Tiket</th>
@@ -293,38 +293,58 @@
             window.location.href = url.toString();
         }
 
-        document.addEventListener('DOMContentLoaded', function () {
-            if (typeof refreshIcons === 'function') refreshIcons();
-
-            // Filter Dinamis (Gedung -> Line)
+        // Filter Dinamis (Gedung -> Line).
+        // Dipanggil ulang setelah live search mengganti isi tabel.
+        function initDynamicLineFilter() {
             const gedungSelect = document.getElementById('id_gedung');
             const lineSelect = document.getElementById('id_line_produksi');
 
-            if (gedungSelect && lineSelect) {
-                const allLineOptions = Array.from(lineSelect.options);
-                function filterLines() {
-                    const selectedGedung = gedungSelect.value;
-                    const currentLine = lineSelect.value;
-                    lineSelect.innerHTML = '';
-                    const defaultOption = document.createElement('option');
-                    defaultOption.value = '';
-                    defaultOption.textContent = 'Semua Line';
-                    lineSelect.appendChild(defaultOption);
-                    let hasMatch = false;
-                    allLineOptions.forEach(option => {
-                        if (!option.value) return;
-                        const lineGedungId = option.getAttribute('data-gedung-id');
-                        if (!selectedGedung || lineGedungId === selectedGedung) {
-                            const clonedOption = option.cloneNode(true);
-                            if (clonedOption.value === currentLine) { clonedOption.selected = true; hasMatch = true; }
-                            lineSelect.appendChild(clonedOption);
+            if (!gedungSelect || !lineSelect) return;
+
+            const allLineOptions = Array.from(lineSelect.options);
+
+            function filterLines() {
+                const selectedGedung = gedungSelect.value;
+                const currentLine = lineSelect.value;
+
+                lineSelect.innerHTML = '';
+
+                const defaultOption = document.createElement('option');
+                defaultOption.value = '';
+                defaultOption.textContent = 'Semua Line';
+                lineSelect.appendChild(defaultOption);
+
+                let hasMatch = false;
+                allLineOptions.forEach(option => {
+                    if (!option.value) return;
+                    const lineGedungId = option.getAttribute('data-gedung-id');
+                    if (!selectedGedung || lineGedungId === selectedGedung) {
+                        const clonedOption = option.cloneNode(true);
+                        if (clonedOption.value === currentLine) {
+                            clonedOption.selected = true;
+                            hasMatch = true;
                         }
-                    });
-                    if (selectedGedung && !hasMatch && currentLine !== '') lineSelect.value = '';
+                        lineSelect.appendChild(clonedOption);
+                    }
+                });
+
+                if (selectedGedung && !hasMatch && currentLine !== '') {
+                    lineSelect.value = '';
                 }
-                gedungSelect.addEventListener('change', filterLines);
-                if (gedungSelect.value) filterLines();
             }
+
+            gedungSelect.addEventListener('change', filterLines);
+
+            if (gedungSelect.value) filterLines();
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof refreshIcons === 'function') refreshIcons();
+            initDynamicLineFilter();
+        });
+
+        document.addEventListener('live-search:updated', function () {
+            initDynamicLineFilter();
         });
     </script>
 @endpush

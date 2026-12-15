@@ -242,7 +242,7 @@
         <div class="p-4 sm:p-6">
 
             <div class="-mx-4 overflow-x-auto sm:mx-0">
-                <table class="w-full min-w-[960px] text-sm sm:min-w-0">
+                <table class="table-standard w-full min-w-[960px] text-sm sm:min-w-0">
                     <thead class="bg-slate-50">
                         <tr>
                             <th class="px-4 py-3 text-left text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">Jadwal</th>
@@ -336,15 +336,33 @@
 
                                 {{-- AKSI --}}
                                 <td class="px-4 py-4 align-middle text-right">
-                                    @if(auth()->user()->hasPermission('shift_rotation.assign'))
-                                        <a href="{{ route('master.shift-rotation.anggota', $item) }}"
-                                           class="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap transition hover:bg-slate-800">
-                                            <i data-lucide="users" class="h-3 w-3"></i>
-                                            <span>Kelola Anggota</span>
-                                        </a>
-                                    @else
-                                        <span class="text-sm text-slate-400">-</span>
-                                    @endif
+                                    <div class="inline-flex items-center gap-2">
+                                        @if(auth()->user()->hasPermission('shift_rotation.assign'))
+                                            <a href="{{ route('master.shift-rotation.anggota', $item) }}"
+                                               class="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap transition hover:bg-slate-800">
+                                                <i data-lucide="users" class="h-3 w-3"></i>
+                                                <span>Kelola Anggota</span>
+                                            </a>
+                                        @endif
+
+                                        @if(auth()->user()->hasPermission('shift_rotation.delete'))
+                                            <form method="POST" action="{{ route('master.shift-rotation.destroy', $item) }}"
+                                                  onsubmit="return confirm('Hapus jadwal rotasi ini? Seluruh anggota pada grup rotasi ini juga akan dihapus.');"
+                                                  class="inline">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit"
+                                                        class="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 whitespace-nowrap transition hover:bg-red-100">
+                                                    <i data-lucide="trash-2" class="h-3 w-3"></i>
+                                                    <span>Hapus</span>
+                                                </button>
+                                            </form>
+                                        @endif
+
+                                        @if(!auth()->user()->hasPermission('shift_rotation.assign') && !auth()->user()->hasPermission('shift_rotation.delete'))
+                                            <span class="text-sm text-slate-400">-</span>
+                                        @endif
+                                    </div>
                                 </td>
                             </tr>
                         @empty

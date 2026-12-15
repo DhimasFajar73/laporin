@@ -9,6 +9,8 @@ use App\Http\Controllers\LaporanKerusakanController;
 use App\Http\Controllers\LineProduksiController;
 use App\Http\Controllers\MesinController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OperatorCheckInController;
+use App\Http\Controllers\OperatorMachineDataController;
 use App\Http\Controllers\PasswordConfirmController;
 use App\Http\Controllers\PengaturanNikController;
 use App\Http\Controllers\ProfileController;
@@ -30,7 +32,7 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get('/qr/{token}', [QrController::class, 'handle'])
-    ->where('token', '[a-zA-Z0-9-]+')
+    ->where('token', '[A-Za-z0-9-]{1,64}')
     ->name('qr.handle');
 
 
@@ -202,6 +204,45 @@ Route::middleware(['auth', 'access'])->group(function () {
 
     Route::get('/jadwal-saya', [ShiftRotationController::class, 'jadwalSaya'])
         ->name('shift-rotation.saya');
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Operator: Check In / Check Out & Data Mesin per Jam
+    |--------------------------------------------------------------------------
+    */
+
+    Route::middleware('access:operator.checkin')->group(function () {
+        Route::get('/operator/check-in', [OperatorCheckInController::class, 'index'])
+            ->name('operator.checkin.index');
+
+        Route::post('/operator/check-in', [OperatorCheckInController::class, 'checkIn'])
+            ->name('operator.checkin.store');
+
+        Route::get('/operator/check-in/lookup/{token}', [OperatorCheckInController::class, 'lookupQr'])
+            ->where('token', '[A-Za-z0-9-]{1,64}')
+            ->name('operator.checkin.lookup');
+
+        Route::post('/operator/check-out', [OperatorCheckInController::class, 'checkOut'])
+            ->name('operator.checkin.checkout');
+    });
+
+    Route::middleware([
+        'access:operator.machine_data',
+        'operator.session',
+    ])->group(function () {
+        Route::get('/operator/data-mesin', [OperatorMachineDataController::class, 'index'])
+            ->name('operator.machine-data.index');
+
+        Route::post('/operator/data-mesin', [OperatorMachineDataController::class, 'store'])
+            ->name('operator.machine-data.store');
+
+        Route::get('/operator/data-mesin/{dataMesin}/edit', [OperatorMachineDataController::class, 'edit'])
+            ->name('operator.machine-data.edit');
+
+        Route::put('/operator/data-mesin/{dataMesin}', [OperatorMachineDataController::class, 'update'])
+            ->name('operator.machine-data.update');
+    });
 
 
     /*
@@ -587,6 +628,10 @@ Route::middleware(['auth', 'access'])->group(function () {
                 ->name('shift-rotation.update')
                 ->middleware('access:shift_rotation.update');
 
+            Route::delete('/shift-rotation/{jadwal}', [ShiftRotationController::class, 'destroy'])
+                ->name('shift-rotation.destroy')
+                ->middleware('access:shift_rotation.delete');
+
             Route::get('/shift-rotation/{jadwal}/anggota', [
                 ShiftRotationController::class,
                 'anggota',
@@ -649,6 +694,10 @@ Route::middleware(['auth', 'access'])->group(function () {
     ])
         ->name('mesin.qr.regenerate')
         ->middleware('access:mesin.update');
+
+    Route::get('/mesin/{mesin}/qr/print', [MesinController::class, 'printQr'])
+        ->name('mesin.qr.print')
+        ->middleware('access:mesin.read');
 
     Route::get('/mesin/{mesin}/edit', [MesinController::class, 'edit'])
         ->name('mesin.edit')

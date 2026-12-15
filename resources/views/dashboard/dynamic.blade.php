@@ -22,12 +22,14 @@
     $canFinalVerifyReport = $user->hasPermission('laporan.final_verify');
     $canOpenTechnicianQueue = $user->hasPermission('laporan.queue');
     $canOpenCeoReports = $user->hasPermission('dashboard.analytics');
+    $canCheckInOperator = $user->hasPermission('operator.checkin');
+    $canInputMachineData = $user->hasPermission('operator.machine_data');
 
     $hasQuickActions = $canCreateUser || $canCreateRole || $canCreateGedung
         || $canCreateLine || $canCreateShift || $canCreateMachine
         || $canCreateReport || $canReadReportHistory || $canVerifyReport
         || $canFinalVerifyReport || $canOpenTechnicianQueue || $canReadMachine
-        || $canOpenCeoReports;
+        || $canOpenCeoReports || $canCheckInOperator || $canInputMachineData;
 
     $reportDetailRoute = null;
     if ($canVerifyReport || $canFinalVerifyReport) {
@@ -55,6 +57,8 @@
         [$canCreateShift,         'master.shifts.create',   'Tambah Shift',       'clock',                 'bg-amber-100',   'text-amber-600'],
         [$canCreateMachine,       'mesin.create',           'Tambah Mesin',       'cpu',                   'bg-rose-100',    'text-rose-600'],
         [$canCreateReport,        'laporan.create',         'Buat Laporan Baru',  'file-plus-2',           'bg-emerald-100', 'text-emerald-600'],
+        [$canCheckInOperator,     'operator.checkin.index', 'Check In Shift',     'fingerprint',           'bg-teal-100',    'text-teal-600'],
+        [$canInputMachineData,    'operator.machine-data.index', 'Data Mesin per Jam', 'clipboard-list',    'bg-cyan-100',    'text-cyan-600'],
         [$canReadReportHistory,   'laporan.index',          'Riwayat Laporan',    'history',               'bg-blue-100',    'text-blue-600'],
         [$canVerifyReport,        'leader.laporan.index',   'Verifikasi Laporan', 'shield-check',          'bg-amber-100',   'text-amber-600'],
         [$canOpenTechnicianQueue, 'teknisi.laporan.index',  'Antrean Teknisi',    'list-checks',           'bg-violet-100',  'text-violet-600'],
@@ -558,7 +562,7 @@
                 @endif
             </div>
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[640px] text-sm">
+                <table class="table-standard w-full min-w-[640px] text-sm">
                     <thead class="bg-slate-50">
                         <tr>
                             <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 sm:px-6">Kode Mesin</th>
@@ -603,7 +607,7 @@
                 @endif
             </div>
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[720px] text-sm">
+                <table class="table-standard w-full min-w-[720px] text-sm">
                     <thead class="bg-slate-50">
                         <tr>
                             <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 sm:px-6">Tiket</th>

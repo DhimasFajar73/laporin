@@ -163,6 +163,24 @@
                         <span class="nav-label truncate">Jadwal Saya</span>
                     </a>
 
+                    {{-- OPERATOR: CHECK IN / CHECK OUT --}}
+                    @access('operator.checkin')
+                        <a href="{{ route('operator.checkin.index') }}" title="Check In Operator"
+                           class="{{ $item }} {{ request()->routeIs('operator.checkin.*') ? $on : $off }}">
+                            <i data-lucide="fingerprint" class="{{ $ico }}"></i>
+                            <span class="nav-label truncate">Check In</span>
+                        </a>
+                    @endaccess
+
+                    {{-- OPERATOR: DATA MESIN PER JAM --}}
+                    @access('operator.machine_data')
+                        <a href="{{ route('operator.machine-data.index') }}" title="Data Mesin per Jam"
+                           class="{{ $item }} {{ request()->routeIs('operator.machine-data.*') ? $on : $off }}">
+                            <i data-lucide="clipboard-list" class="{{ $ico }}"></i>
+                            <span class="nav-label truncate">Data Mesin</span>
+                        </a>
+                    @endaccess
+
                     {{-- MENU CEO --}}
                     @if(auth()->user()->role?->hak_akses === 'ceo')
 
@@ -915,6 +933,9 @@
     </script>
 
     @stack('scripts')
+
+    {{-- Pencarian langsung pada tabel (tanpa reload halaman). --}}
+    @include('partials.live-search')
 
     {{-- ============================================ --}}
     {{-- Usability: Double Submit Prevention          --}}

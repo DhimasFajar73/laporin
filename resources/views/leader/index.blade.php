@@ -117,7 +117,7 @@
 
             {{-- TABEL (DESKTOP) --}}
             <div class="-mx-4 overflow-x-auto border-t border-slate-100 sm:mx-0">
-                <table class="w-full min-w-[1000px] text-sm sm:min-w-0">
+                <table class="table-standard w-full min-w-[1000px] text-sm sm:min-w-0">
                     <thead class="bg-slate-50">
                         <tr>
                             <th class="{{ $th }}">Tiket</th>

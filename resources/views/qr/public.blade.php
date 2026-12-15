@@ -150,6 +150,8 @@
                             <p class="text-sm text-slate-600">
                                 Login ke LaporIN untuk membuat laporan kerusakan
                                 atau mengakses fitur sesuai hak akses akun Anda.
+                                Setelah login, Anda akan diarahkan kembali ke
+                                informasi mesin ini.
                             </p>
                         </div>
                     </div>
@@ -163,7 +165,7 @@
                                hover:bg-slate-800 transition"
                     >
                         <i data-lucide="log-in" class="w-4 h-4"></i>
-                        <span>Login ke LaporIN</span>
+                        <span>Login untuk Melaporkan Kerusakan</span>
                     </a>
                 @endguest
 

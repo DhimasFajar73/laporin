@@ -237,6 +237,36 @@ class User extends Authenticatable
 
     /*
     |--------------------------------------------------------------------------
+    | Sesi Check In / Check Out Operator
+    |--------------------------------------------------------------------------
+    */
+
+    public function sesiShiftOperator(): HasMany
+    {
+        return $this->hasMany(
+            SesiShiftOperator::class,
+            'id_user',
+            'id_user'
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Data Mesin per Jam
+    |--------------------------------------------------------------------------
+    */
+
+    public function dataMesinPerJam(): HasMany
+    {
+        return $this->hasMany(
+            DataMesinPerJam::class,
+            'id_user',
+            'id_user'
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | Assignment Operator
     |--------------------------------------------------------------------------
     */
