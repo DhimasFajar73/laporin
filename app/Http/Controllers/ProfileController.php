@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -57,7 +58,38 @@ class ProfileController extends Controller
             'kota_lahir.max'        => 'Nama kota maksimal 50 karakter.',
         ]);
 
+        $fields = ['email', 'nomor_telepon', 'tanggal_lahir', 'kota_lahir'];
+        $before = [];
+
+        foreach ($fields as $field) {
+            $value = $user->getAttribute($field);
+
+            $before[$field] = $value instanceof \DateTimeInterface
+                ? $value->format('Y-m-d')
+                : $value;
+        }
+
         $user->update($validated);
+
+        $after = [];
+
+        foreach ($fields as $field) {
+            $value = $user->fresh()->getAttribute($field);
+
+            $after[$field] = $value instanceof \DateTimeInterface
+                ? $value->format('Y-m-d')
+                : $value;
+        }
+
+        AuditLogger::record(
+            action: 'PROFILE_UPDATE',
+            module: 'USER',
+            description: 'Pengguna memperbarui data profil.',
+            subjectType: 'users',
+            subjectId: $user->id_user,
+            old: $before,
+            new: $after,
+        );
 
         return back()->with('success_profile', 'Data profil berhasil diperbarui!');
     }
@@ -73,13 +105,24 @@ class ProfileController extends Controller
         ]);
 
         $user = Auth::user();
+        $fotoLama = $user->foto_profil;
 
-        if ($user->foto_profil && Storage::disk('public')->exists($user->foto_profil)) {
-            Storage::disk('public')->delete($user->foto_profil);
+        if ($fotoLama && Storage::disk('public')->exists($fotoLama)) {
+            Storage::disk('public')->delete($fotoLama);
         }
 
         $path = $request->file('foto_profil')->store('foto_profil', 'public');
         $user->update(['foto_profil' => $path]);
+
+        AuditLogger::record(
+            action: 'PHOTO_UPDATE',
+            module: 'USER',
+            description: 'Pengguna memperbarui foto profil.',
+            subjectType: 'users',
+            subjectId: $user->id_user,
+            old: ['foto_profil' => $fotoLama],
+            new: ['foto_profil' => $path],
+        );
 
         return back()->with('success', 'Foto profil berhasil diperbarui!');
     }
@@ -87,12 +130,23 @@ class ProfileController extends Controller
     public function hapusFoto()
     {
         $user = Auth::user();
+        $fotoLama = $user->foto_profil;
 
-        if ($user->foto_profil && Storage::disk('public')->exists($user->foto_profil)) {
-            Storage::disk('public')->delete($user->foto_profil);
+        if ($fotoLama && Storage::disk('public')->exists($fotoLama)) {
+            Storage::disk('public')->delete($fotoLama);
         }
 
         $user->update(['foto_profil' => null]);
+
+        AuditLogger::record(
+            action: 'PHOTO_DELETE',
+            module: 'USER',
+            description: 'Pengguna menghapus foto profil.',
+            subjectType: 'users',
+            subjectId: $user->id_user,
+            old: ['foto_profil' => $fotoLama],
+            new: ['foto_profil' => null],
+        );
 
         return back()->with('success', 'Foto profil dihapus.');
     }

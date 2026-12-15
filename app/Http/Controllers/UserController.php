@@ -849,12 +849,14 @@ class UserController extends Controller
 
         TemporaryUserPassword::where('id_user', $user->id_user)->delete();
 
-        AuditLogger::write(
-            'Reset password user',
-            'users',
-            $user->id_user,
-            $before,
-            $this->auditSnapshot($user)
+        AuditLogger::record(
+            action: 'PASSWORD_RESET',
+            module: 'USER',
+            description: 'Reset password pengguna ' . $user->nama_user . '.',
+            subjectType: 'users',
+            subjectId: $user->id_user,
+            old: $before,
+            new: $this->auditSnapshot($user),
         );
 
         return redirect()
@@ -900,12 +902,14 @@ class UserController extends Controller
 
         TemporaryUserPassword::where('id_user', $user->id_user)->delete();
 
-        AuditLogger::write(
-            'Mengubah password sendiri',
-            'users',
-            $user->id_user,
-            $before,
-            $this->auditSnapshot($user)
+        AuditLogger::record(
+            action: 'PASSWORD_CHANGE',
+            module: 'USER',
+            description: 'Pengguna mengubah password sendiri.',
+            subjectType: 'users',
+            subjectId: $user->id_user,
+            old: $before,
+            new: $this->auditSnapshot($user),
         );
 
         $request->session()->regenerate();
@@ -932,6 +936,22 @@ class UserController extends Controller
         $search = trim($request->input('search', ''));
         $roleId = $request->input('role_id');
         $status = $request->input('status');
+
+        AuditLogger::record(
+            action: 'EXPORT',
+            module: 'USER',
+            description: 'Mengekspor data pengguna ke Excel.',
+            subjectType: 'users',
+            subjectId: null,
+            metadata: [
+                'format' => 'xlsx',
+                'filter' => [
+                    'search' => $search !== '' ? $search : null,
+                    'role_id' => $roleId,
+                    'status' => $status,
+                ],
+            ],
+        );
 
         return Excel::download(
             new UsersExport($search, $roleId, $status),

@@ -739,10 +739,12 @@ Route::middleware(['auth', 'access'])->group(function () {
                 ->name('index');
 
             Route::get('/export/csv', [AuditLogController::class, 'export'])
-                ->name('export');
+                ->name('export')
+                ->middleware('access:audit.export');
 
             Route::get('/{log}', [AuditLogController::class, 'show'])
-                ->name('show');
+                ->name('show')
+                ->middleware('access:audit.detail');
         });
 
 });

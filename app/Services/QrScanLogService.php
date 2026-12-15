@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Mesin;
 use App\Models\QrScanLog;
+use App\Support\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -66,7 +67,7 @@ class QrScanLogService
                 return;
             }
 
-            QrScanLog::create([
+            $scanLog = QrScanLog::create([
                 'id_mesin' => $mesin?->id_mesin,
                 'qr_token' => $token
                     ? mb_substr($token, 0, 64)
@@ -78,6 +79,50 @@ class QrScanLogService
                 'user_agent' => $request->userAgent(),
                 'scanned_at' => now(),
             ]);
+
+            $berhasil = $hasil === QrScanLog::HASIL_BERHASIL;
+            $auditAction = $action === QrScanLog::ACTION_MANUAL_LOOKUP
+                ? 'LOOKUP'
+                : 'SCAN_QR';
+
+            $deskripsi = match ($action) {
+                QrScanLog::ACTION_MANUAL_LOOKUP => $berhasil
+                    ? 'Pencarian mesin melalui kode manual berhasil.'
+                    : 'Pencarian mesin melalui kode manual gagal.',
+                QrScanLog::ACTION_CHECKIN_SCAN => $berhasil
+                    ? 'Pemindaian QR Code untuk Check In berhasil.'
+                    : 'Pemindaian QR Code untuk Check In gagal.',
+                default => $berhasil
+                    ? 'Pemindaian QR Code mesin berhasil.'
+                    : 'Pemindaian QR Code mesin gagal.',
+            };
+
+            AuditLogger::record(
+                action: $auditAction,
+                module: 'QR',
+                description: $deskripsi,
+                subjectType: $mesin ? 'mesin' : null,
+                subjectId: $mesin?->id_mesin,
+                old: null,
+                new: null,
+                metadata: [
+                    'scan_action' => $action,
+                    'hasil' => $hasil,
+                    'context' => $action === QrScanLog::ACTION_CHECKIN_SCAN
+                        ? 'checkin'
+                        : null,
+                    'subject_label' => $mesin
+                        ? trim(($mesin->kode_mesin ?? '-') . ' — ' . ($mesin->nama_mesin ?? ''))
+                        : (
+                            $action === QrScanLog::ACTION_MANUAL_LOOKUP
+                                ? 'Kode mesin tidak ditemukan'
+                                : 'QR tidak dikenal'
+                        ),
+                ],
+                status: $berhasil ? 'success' : 'failed',
+                actorId: $userId,
+                request: $request,
+            );
         } catch (Throwable $e) {
             Log::warning('Gagal mencatat QR scan log.', [
                 'action' => $action,

@@ -516,13 +516,20 @@ class OperatorShiftService
                 'status' => SesiShiftOperator::STATUS_AKTIF,
             ]);
 
-            AuditLogger::write(
-                'check_in_operator',
-                'sesi_shift_operator',
-                $sesi->id_sesi,
-                null,
-                $this->sessionAuditPayload($sesi),
-                $user->id_user
+            AuditLogger::record(
+                action: 'CHECK_IN',
+                module: 'CHECK_IN',
+                description: 'Operator melakukan Check In shift.',
+                subjectType: 'sesi_shift_operator',
+                subjectId: $sesi->id_sesi,
+                old: null,
+                new: $this->sessionAuditPayload($sesi),
+                metadata: [
+                    'sumber' => 'manual',
+                ],
+                status: 'success',
+                actorType: 'user',
+                actorId: $user->id_user,
             );
 
             return $sesi->fresh(['shift', 'jadwalRotasi', 'mesin']);
@@ -560,13 +567,20 @@ class OperatorShiftService
                 'check_out_jenis' => SesiShiftOperator::CHECKOUT_MANUAL,
             ]);
 
-            AuditLogger::write(
-                'check_out_manual',
-                'sesi_shift_operator',
-                $sesi->id_sesi,
-                $sebelum,
-                $this->sessionAuditPayload($sesi->fresh()),
-                $user->id_user
+            AuditLogger::record(
+                action: 'CHECK_OUT',
+                module: 'CHECK_IN',
+                description: 'Operator melakukan Check Out shift.',
+                subjectType: 'sesi_shift_operator',
+                subjectId: $sesi->id_sesi,
+                old: $sebelum,
+                new: $this->sessionAuditPayload($sesi->fresh()),
+                metadata: [
+                    'sumber' => 'manual',
+                ],
+                status: 'success',
+                actorType: 'user',
+                actorId: $user->id_user,
             );
 
             return $sesi->fresh(['shift', 'jadwalRotasi', 'mesin']);
@@ -620,13 +634,20 @@ class OperatorShiftService
                     'check_out_jenis' => SesiShiftOperator::CHECKOUT_OTOMATIS,
                 ]);
 
-                AuditLogger::write(
-                    'check_out_otomatis',
-                    'sesi_shift_operator',
-                    $sesi->id_sesi,
-                    $sebelum,
-                    $this->sessionAuditPayload($sesi->fresh()),
-                    $sesi->id_user
+                AuditLogger::record(
+                    action: 'CHECK_OUT',
+                    module: 'CHECK_IN',
+                    description: 'Sistem melakukan Check Out otomatis karena melewati batas toleransi.',
+                    subjectType: 'sesi_shift_operator',
+                    subjectId: $sesi->id_sesi,
+                    old: $sebelum,
+                    new: $this->sessionAuditPayload($sesi->fresh()),
+                    metadata: [
+                        'process' => 'auto_checkout',
+                        'id_user_operator' => $sesi->id_user,
+                    ],
+                    status: 'success',
+                    actorType: 'system',
                 );
 
                 return true;

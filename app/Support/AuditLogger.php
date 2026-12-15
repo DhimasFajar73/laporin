@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\AuditLog;
 use App\Services\AuditLogService;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 
 class AuditLogger
 {
@@ -24,7 +25,8 @@ class AuditLogger
         ?string $actorType = null,
         ?int $actorId = null,
         ?string $actorName = null,
-        ?string $actorRole = null
+        ?string $actorRole = null,
+        ?Request $request = null
     ): AuditLog {
         return app(AuditLogService::class)->record(
             action: $action,
@@ -40,6 +42,7 @@ class AuditLogger
             actorId: $actorId,
             actorName: $actorName,
             actorRole: $actorRole,
+            request: $request,
         );
     }
 

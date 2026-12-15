@@ -34,7 +34,8 @@ class AuditLogService
 
         if ($actorType === 'user') {
             $actor = $this->resolveActor($actorId);
-            $actorId = $actor?->id_user ?? $actorId;
+            // Hindari FK gagal jika id aktor tidak valid.
+            $actorId = $actor?->id_user;
         } else {
             $actorId = null;
         }
@@ -156,11 +157,6 @@ class AuditLogService
         foreach ($value as $key => $item) {
             $normalizedKey = mb_strtolower((string) $key);
 
-            if ($this->isSensitiveKey($normalizedKey)) {
-                $clean[$key] = '[REDACTED]';
-                continue;
-            }
-
             if (in_array($normalizedKey, [
                 'ip',
                 'ua',
@@ -168,6 +164,11 @@ class AuditLogService
                 'ip_address',
                 '_token',
             ], true)) {
+                continue;
+            }
+
+            if ($this->isSensitiveKey($normalizedKey)) {
+                $clean[$key] = '[REDACTED]';
                 continue;
             }
 
@@ -372,11 +373,12 @@ class AuditLogService
 
     private function isSensitiveKey(string $key): bool
     {
-        if (in_array($key, ['token', 'session_id', 'secret'], true)) {
+        if (in_array($key, ['token', 'secret'], true)) {
             return true;
         }
 
         return str_contains($key, 'password')
+            || str_contains($key, 'session')
             || str_ends_with($key, '_token')
             || str_contains($key, 'remember_token')
             || str_contains($key, 'api_token');

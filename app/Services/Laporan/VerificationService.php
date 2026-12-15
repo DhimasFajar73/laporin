@@ -53,12 +53,26 @@ class VerificationService
 
         $laporan = $laporan->fresh(['user']);
 
-        AuditLogger::write(
-            'Verifikasi awal laporan',
-            'laporan_kerusakan',
-            $laporan->id_laporan_kerusakan,
-            $before,
-            $laporan->toArray()
+        $disetujui = $newStatus === 'disetujui_leader';
+
+        AuditLogger::record(
+            action: $disetujui ? 'APPROVE' : 'REJECT',
+            module: 'VERIFIKASI',
+            description: $disetujui
+                ? 'Leader menyetujui laporan ' . $laporan->nomor_tiket . '.'
+                : 'Leader menolak laporan ' . $laporan->nomor_tiket . '.',
+            subjectType: 'laporan_kerusakan',
+            subjectId: $laporan->id_laporan_kerusakan,
+            old: $before,
+            new: $laporan->toArray(),
+            metadata: [
+                'jenis_verifikasi' => 'verifikasi_awal',
+                'hasil_verifikasi' => $data['hasil_verifikasi'],
+                'catatan_verifikasi' => $data['catatan_verifikasi'] ?? null,
+            ],
+            status: 'success',
+            actorType: 'user',
+            actorId: $leader->id_user,
         );
 
         $laporan->user?->notify(
@@ -112,12 +126,26 @@ class VerificationService
 
         $laporan = $laporan->fresh(['user']);
 
-        AuditLogger::write(
-            'Verifikasi akhir laporan',
-            'laporan_kerusakan',
-            $laporan->id_laporan_kerusakan,
-            $before,
-            $laporan->toArray()
+        $disetujui = $newStatus === 'selesai';
+
+        AuditLogger::record(
+            action: $disetujui ? 'APPROVE' : 'REJECT',
+            module: 'VERIFIKASI',
+            description: $disetujui
+                ? 'Leader menyetujui hasil perbaikan laporan ' . $laporan->nomor_tiket . '.'
+                : 'Leader meminta perbaikan ulang laporan ' . $laporan->nomor_tiket . '.',
+            subjectType: 'laporan_kerusakan',
+            subjectId: $laporan->id_laporan_kerusakan,
+            old: $before,
+            new: $laporan->toArray(),
+            metadata: [
+                'jenis_verifikasi' => 'verifikasi_akhir',
+                'hasil_verifikasi' => $data['hasil_verifikasi'],
+                'catatan_verifikasi' => $data['catatan_verifikasi'] ?? null,
+            ],
+            status: 'success',
+            actorType: 'user',
+            actorId: $leader->id_user,
         );
 
         $laporan->user?->notify(

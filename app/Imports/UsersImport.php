@@ -2,10 +2,10 @@
 
 namespace App\Imports;
 
-use App\Models\AuditLog;
 use App\Models\PengaturanNik;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\AuditLogger;
 use App\Support\NikGenerator;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -636,16 +636,19 @@ class UsersImport implements ToCollection, WithHeadingRow
         array $nilaiSesudah
     ): void {
         try {
-            AuditLog::create([
-                'id_user' => auth()->id(),
-                'aksi' => $action,
-                'tabel' => 'users',
-                'record_id' => $user->id_user,
-                'nilai_sebelum' => $nilaiSebelum,
-                'nilai_sesudah' => $nilaiSesudah,
-                'ip_address' => request()->ip(),
-                'user_agent' => request()->userAgent(),
-            ]);
+            AuditLogger::record(
+                action: 'IMPORT',
+                module: 'USER',
+                description: $action . ': ' . ($user->nama_user ?? 'Pengguna') . '.',
+                subjectType: 'users',
+                subjectId: $user->id_user,
+                old: $nilaiSebelum,
+                new: $nilaiSesudah,
+                metadata: [
+                    'sumber' => 'import_excel',
+                    'jenis' => $nilaiSebelum === null ? 'user_baru' : 'update_user',
+                ],
+            );
         } catch (\Throwable $e) {
             // Kegagalan audit tidak boleh menggagalkan import user.
             Log::error('Gagal membuat audit log import user', [

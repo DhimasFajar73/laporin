@@ -69,6 +69,7 @@ class AuditLogPresenter
             'LINE' => 'Line Produksi',
             'SHIFT' => 'Shift',
             'ROTASI_SHIFT' => 'Rotasi Shift',
+            'AUDIT' => 'Audit Log',
             'SYSTEM' => 'Sistem',
         ][$module] ?? ($module !== '' ? $module : '-');
     }
@@ -85,6 +86,14 @@ class AuditLogPresenter
 
     public static function subjectLabel(AuditLog $log): string
     {
+        if (
+            is_array($log->metadata)
+            && !empty($log->metadata['subject_label'])
+            && is_scalar($log->metadata['subject_label'])
+        ) {
+            return (string) $log->metadata['subject_label'];
+        }
+
         foreach ([$log->new_values, $log->old_values] as $values) {
             if (!is_array($values)) {
                 continue;

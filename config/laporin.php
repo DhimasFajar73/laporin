@@ -85,6 +85,8 @@ return [
 
         // Audit
         'audit.read' => 'Melihat audit log',
+        'audit.detail' => 'Melihat detail audit log',
+        'audit.export' => 'Mengekspor audit log CSV',
     ],
 
     /* Kelompok untuk tampilan form role. */
@@ -228,6 +230,8 @@ return [
             'description' => 'Akses terhadap catatan aktivitas sistem.',
             'permissions' => [
                 'audit.read',
+                'audit.detail',
+                'audit.export',
             ],
         ],
     ],
@@ -271,6 +275,8 @@ return [
                 'shift_rotation.assign',
                 'shift_rotation.delete',
                 'audit.read',
+                'audit.detail',
+                'audit.export',
             ],
         ],
 
@@ -338,6 +344,8 @@ return [
                 'dashboard.top_lines',
                 'dashboard.recent_reports',
                 'audit.read',
+                'audit.detail',
+                'audit.export',
             ],
         ],
     ],
