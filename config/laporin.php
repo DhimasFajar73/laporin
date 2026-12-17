@@ -1,4 +1,3 @@
-
 <?php
 
 return [
@@ -380,6 +379,18 @@ return [
 
     'repair_statuses' => [
         'pending' => 'Pending',
+        'dalam_pengecekan' => 'Dalam Pengecekan',
+        'menunggu_sparepart' => 'Menunggu Sparepart',
+        'sedang_diperbaiki' => 'Sedang Diperbaiki',
+        'selesai' => 'Selesai',
+    ],
+
+    /*
+    | Status yang boleh dipilih teknisi saat memperbarui pekerjaan.
+    | "pending" hanya status sistem untuk riwayat pengambilan/pengalihan
+    | dan tidak boleh dikirim lewat form update.
+    */
+    'repair_update_statuses' => [
         'dalam_pengecekan' => 'Dalam Pengecekan',
         'menunggu_sparepart' => 'Menunggu Sparepart',
         'sedang_diperbaiki' => 'Sedang Diperbaiki',

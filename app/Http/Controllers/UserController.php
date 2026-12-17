@@ -13,6 +13,7 @@ use App\Models\OperatorLine;
 use App\Models\Role;
 use App\Models\TeknisiLine;
 use App\Models\TemporaryUserPassword;
+use App\Rules\PhoneNumber;
 use App\Models\User;
 use App\Rules\StrongPassword;
 use App\Support\AuditLogger;
@@ -184,7 +185,7 @@ class UserController extends Controller
                 'id_role' => ['required', 'exists:roles,id_role'],
                 'nama_user' => ['required', 'string', 'max:120'],
                 'email' => ['nullable', 'email', 'max:150', 'unique:users,email'],
-                'nomor_telepon' => ['nullable', 'string', 'max:30'],
+                'nomor_telepon' => ['nullable', 'string', 'max:30', new PhoneNumber()],
                 'password' => ['required', 'confirmed', new StrongPassword()],
                 'tanggal_lahir' => ['nullable', 'date'],
                 'kota_lahir' => ['nullable', 'string', 'max:50'],
@@ -199,6 +200,8 @@ class UserController extends Controller
                 'id_role.required' => 'Role wajib dipilih.',
                 'id_role.exists' => 'Role tidak ditemukan.',
                 'email.unique' => 'Email tersebut sudah digunakan.',
+                'email.email' => 'Format email tidak valid.',
+                'nomor_telepon.max' => 'Nomor telepon maksimal 30 karakter.',
                 'password.required' => 'Password wajib diisi.',
                 'password.confirmed' => 'Konfirmasi password tidak cocok.',
                 'tanggal_berakhir_join.after_or_equal' => 'Tanggal Berakhir Join tidak boleh sebelum Tanggal Join.',

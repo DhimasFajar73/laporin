@@ -12,6 +12,8 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class LaporanExport implements FromCollection, WithHeadings, WithMapping, WithStyles, ShouldAutoSize
 {
+    protected int $rowNumber = 0;
+
     public function __construct(protected $laporan) {}
 
     public function collection()
@@ -30,6 +32,7 @@ class LaporanExport implements FromCollection, WithHeadings, WithMapping, WithSt
             'Kode Mesin',
             'Line Produksi',
             'Gedung',
+            'Produk',
             'Urgensi',
             'Status',
             'Deskripsi Kerusakan',
@@ -38,8 +41,7 @@ class LaporanExport implements FromCollection, WithHeadings, WithMapping, WithSt
 
     public function map($item): array
     {
-        static $no = 0;
-        $no++;
+        $no = ++$this->rowNumber;
 
         return [
             $no,
@@ -50,6 +52,7 @@ class LaporanExport implements FromCollection, WithHeadings, WithMapping, WithSt
             $item->mesin?->kode_mesin ?? '-',
             $item->line?->nama_line_produksi ?? '-',
             $item->line?->gedung?->nama_gedung ?? '-',
+            $item->produk ?: '-',
             $item->urgencyLabel(),
             $item->statusLabel(),
             $item->deskripsi_kerusakan ?? '-',

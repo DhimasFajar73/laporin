@@ -9,6 +9,7 @@ use App\Models\LineProduksi;
 use App\Services\DashboardCacheService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
 
 class CeoLaporanController extends Controller
@@ -22,8 +23,17 @@ class CeoLaporanController extends Controller
         $filters = $this->extractFilters($request);
         $query   = $this->buildQuery($filters);
 
-        // Statistik dari cache (fast!)
-        $stats = $this->cache->reportStats();
+        // Statistik mengikuti filter aktif agar sama dengan daftar yang tampil.
+        $statsQuery = $this->buildQuery($filters);
+
+        $stats = [
+            'total'   => (clone $statsQuery)->count(),
+            'selesai' => (clone $statsQuery)->where('status_laporan', 'selesai')->count(),
+            'proses'  => (clone $statsQuery)
+                ->whereNotIn('status_laporan', ['selesai', 'ditolak_leader'])
+                ->count(),
+            'ditolak' => (clone $statsQuery)->where('status_laporan', 'ditolak_leader')->count(),
+        ];
 
         $laporan = $query->latest('tanggal_lapor')
             ->paginate(15)
@@ -66,7 +76,12 @@ class CeoLaporanController extends Controller
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->where('nomor_tiket', 'like', "%{$search}%")
-                  ->orWhere('deskripsi_kerusakan', 'like', "%{$search}%");
+                  ->orWhere('deskripsi_kerusakan', 'like', "%{$search}%")
+                  ->orWhere('produk', 'like', "%{$search}%")
+                  ->orWhereHas('mesin', function ($m) use ($search) {
+                      $m->where('nama_mesin', 'like', "%{$search}%")
+                        ->orWhere('kode_mesin', 'like', "%{$search}%");
+                  });
             });
         }
 
@@ -91,7 +106,11 @@ class CeoLaporanController extends Controller
         $gedungs = Gedung::orderBy('nama_gedung')->get();
         $lines   = LineProduksi::with('gedung')->orderBy('nama_line_produksi')->get();
 
-        $listTahun = LaporanKerusakan::selectRaw('YEAR(tanggal_lapor) as tahun')
+        $listTahun = LaporanKerusakan::selectRaw(
+            DB::connection()->getDriverName() === 'sqlite'
+                ? "CAST(strftime('%Y', tanggal_lapor) AS INTEGER) as tahun"
+                : 'YEAR(tanggal_lapor) as tahun'
+        )
             ->distinct()
             ->orderByDesc('tahun')
             ->pluck('tahun')
@@ -209,7 +228,12 @@ class CeoLaporanController extends Controller
             $search = $filters['search'];
             $query->where(function ($q) use ($search) {
                 $q->where('nomor_tiket', 'like', "%{$search}%")
-                  ->orWhere('deskripsi_kerusakan', 'like', "%{$search}%");
+                  ->orWhere('deskripsi_kerusakan', 'like', "%{$search}%")
+                  ->orWhere('produk', 'like', "%{$search}%")
+                  ->orWhereHas('mesin', function ($m) use ($search) {
+                      $m->where('nama_mesin', 'like', "%{$search}%")
+                        ->orWhere('kode_mesin', 'like', "%{$search}%");
+                  });
             });
         }
 

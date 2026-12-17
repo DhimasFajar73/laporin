@@ -9,7 +9,7 @@ use App\Models\PengalihanTeknisi;
 use App\Models\RiwayatPerbaikan;
 use App\Models\TeknisiLine;
 use App\Models\User;
-use App\Notifications\LaporanStatusNotification;
+use App\Services\Notifications\LaporanNotifier;
 use App\Support\AuditLogger;
 use Exception;
 use Illuminate\Support\Carbon;
@@ -18,6 +18,10 @@ use Illuminate\Support\Facades\Hash;
 
 class RepairService
 {
+    public function __construct(
+        protected LaporanNotifier $notifier
+    ) {}
+
     /**
      * Teknisi mengambil tiket untuk pertama kali.
      */
@@ -49,6 +53,28 @@ class RepairService
             if ($laporanTerkunci->id_teknisi_aktif !== null) {
                 return false;
             }
+
+            $tanggalHariIni = now()->toDateString();
+
+            // Teknisi hanya boleh mengambil tiket pada line penempatan aktifnya.
+            $punyaPenempatan = TeknisiLine::query()
+                ->where('id_user', $userId)
+                ->where('id_line_produksi', $laporanTerkunci->id_line_produksi)
+                ->where(function ($query) use ($tanggalHariIni) {
+                    $query->whereNull('tanggal_bergabung')
+                        ->orWhereDate('tanggal_bergabung', '<=', $tanggalHariIni);
+                })
+                ->where(function ($query) use ($tanggalHariIni) {
+                    $query->whereNull('tanggal_berakhir')
+                        ->orWhereDate('tanggal_berakhir', '>=', $tanggalHariIni);
+                })
+                ->exists();
+
+            abort_unless(
+                $punyaPenempatan,
+                403,
+                'Anda tidak memiliki penempatan aktif pada line laporan ini.'
+            );
 
             $laporanTerkunci->update([
                 'status_laporan' => 'diambil_teknisi',
@@ -93,15 +119,25 @@ class RepairService
     ): LaporanKerusakan {
         $before = $laporan->toArray();
 
-        $newReportStatus = $data['status_pekerjaan'] === 'selesai'
-            ? 'menunggu_verifikasi_selesai'
-            : $data['status_pekerjaan'];
+        $statusPekerjaan = $data['status_pekerjaan'] ?? null;
 
-        DB::transaction(function () use (
+        if (!is_string($statusPekerjaan) || !array_key_exists(
+            $statusPekerjaan,
+            config('laporin.repair_update_statuses', [])
+        )) {
+            throw new Exception('Status pekerjaan tidak valid.');
+        }
+
+        $newReportStatus = $statusPekerjaan === 'selesai'
+            ? 'menunggu_verifikasi_selesai'
+            : $statusPekerjaan;
+
+        $riwayat = DB::transaction(function () use (
             $laporan,
             $data,
             $userId,
-            $newReportStatus
+            $newReportStatus,
+            $statusPekerjaan
         ) {
             $laporanTerkunci = LaporanKerusakan::whereKey(
                 $laporan->getKey()
@@ -127,9 +163,16 @@ class RepairService
                 'Status laporan tidak dapat diperbarui oleh teknisi.'
             );
 
+            // Data lama dapat memiliki id_teknisi_aktif NULL; gunakan
+            // riwayat perbaikan terakhir sebagai penanggung jawab.
+            $penanggungJawabId = $laporanTerkunci->id_teknisi_aktif
+                ?? $laporanTerkunci->riwayatPerbaikan()
+                    ->latest('id_riwayat')
+                    ->value('id_user');
+
             abort_unless(
-                (string) $laporanTerkunci->id_teknisi_aktif ===
-                    (string) $userId,
+                $penanggungJawabId !== null
+                    && (string) $penanggungJawabId === (string) $userId,
                 403,
                 'Anda bukan teknisi yang bertanggung jawab atas laporan ini.'
             );
@@ -141,7 +184,7 @@ class RepairService
             $waktuSelesai = !empty($data['waktu_selesai'])
                 ? Carbon::parse($data['waktu_selesai'])
                 : (
-                    $data['status_pekerjaan'] === 'selesai'
+                    $statusPekerjaan === 'selesai'
                         ? now()
                         : null
                 );
@@ -155,15 +198,23 @@ class RepairService
                 );
             }
 
-            $laporanTerkunci->update([
+            $perubahan = [
                 'status_laporan' => $newReportStatus,
-            ]);
+            ];
 
-            RiwayatPerbaikan::create([
+            // Lengkapi relasi teknisi aktif untuk data lama yang belum
+            // menyimpan id_teknisi_aktif, tanpa membuat tiket baru.
+            if ($laporanTerkunci->id_teknisi_aktif === null) {
+                $perubahan['id_teknisi_aktif'] = $userId;
+            }
+
+            $laporanTerkunci->update($perubahan);
+
+            return RiwayatPerbaikan::create([
                 'id_laporan_kerusakan' =>
                     $laporanTerkunci->id_laporan_kerusakan,
                 'id_user' => $userId,
-                'status_pekerjaan' => $data['status_pekerjaan'],
+                'status_pekerjaan' => $statusPekerjaan,
                 'tindakan' => $data['tindakan'] ?? null,
                 'sparepart_diganti' => $data['sparepart_diganti'] ?? null,
                 'waktu_mulai' => $waktuMulai,
@@ -182,6 +233,14 @@ class RepairService
             $laporan->toArray()
         );
 
+        if ($newReportStatus === 'menunggu_verifikasi_selesai') {
+            $this->notifier->notifyLineLeaders(
+                $laporan,
+                "Perbaikan laporan {$laporan->nomor_tiket} telah selesai dan menunggu verifikasi akhir.",
+                'repair_selesai:' . $riwayat->id_riwayat
+            );
+        }
+
         event(new LaporanUpdated($laporan, 'repair_update'));
 
         return $laporan;
@@ -199,13 +258,15 @@ class RepairService
 
         $before = $laporan->toArray();
         $teknisiLamaId = null;
+        $pengalihanId = null;
 
         DB::transaction(function () use (
             $laporan,
             $teknisiBaruId,
             $leaderId,
             $alasan,
-            &$teknisiLamaId
+            &$teknisiLamaId,
+            &$pengalihanId
         ) {
             // Kunci laporan agar tidak terjadi pengalihan bersamaan.
             $laporanTerkunci = LaporanKerusakan::whereKey(
@@ -342,7 +403,7 @@ class RepairService
             );
 
             // Catat riwayat pengalihan.
-            PengalihanTeknisi::create([
+            $pengalihan = PengalihanTeknisi::create([
                 'id_laporan_kerusakan' =>
                     $laporanTerkunci->id_laporan_kerusakan,
                 'id_teknisi_lama' => $teknisiLamaId,
@@ -350,6 +411,7 @@ class RepairService
                 'id_leader' => $leaderId,
                 'alasan' => $alasan,
             ]);
+            $pengalihanId = $pengalihan->id_pengalihan;
 
             // Ganti penanggung jawab aktif.
             $laporanTerkunci->update([
@@ -393,11 +455,11 @@ class RepairService
         // NOTIFIKASI TEKNISI BARU
         // ==========================================
         if ($teknisiBaru) {
-            $teknisiBaru->notify(
-                new LaporanStatusNotification(
-                    $laporan,
-                    "Laporan {$nomorTiket} telah dialihkan kepada Anda oleh {$namaLeader}. Silakan lanjutkan penanganan kerusakan. Alasan: {$alasan}"
-                )
+            $this->notifier->notify(
+                $teknisiBaru,
+                $laporan,
+                "Laporan {$nomorTiket} telah dialihkan kepada Anda oleh {$namaLeader}. Silakan lanjutkan penanganan kerusakan. Alasan: {$alasan}",
+                'handover:' . $pengalihanId
             );
         }
 
@@ -405,11 +467,11 @@ class RepairService
         // NOTIFIKASI TEKNISI LAMA
         // ==========================================
         if ($teknisiLama) {
-            $teknisiLama->notify(
-                new LaporanStatusNotification(
-                    $laporan,
-                    "Tanggung jawab laporan {$nomorTiket} telah dialihkan dari Anda kepada {$namaTeknisiBaru} oleh {$namaLeader}. Alasan: {$alasan}"
-                )
+            $this->notifier->notify(
+                $teknisiLama,
+                $laporan,
+                "Tanggung jawab laporan {$nomorTiket} telah dialihkan dari Anda kepada {$namaTeknisiBaru} oleh {$namaLeader}. Alasan: {$alasan}",
+                'handover:' . $pengalihanId
             );
         }
 
@@ -417,11 +479,11 @@ class RepairService
         // NOTIFIKASI PELAPOR
         // ==========================================
         if ($pelapor) {
-            $pelapor->notify(
-                new LaporanStatusNotification(
-                    $laporan,
-                    "Teknisi yang menangani laporan {$nomorTiket} telah berubah. {$namaTeknisiLama} digantikan oleh {$namaTeknisiBaru}."
-                )
+            $this->notifier->notify(
+                $pelapor,
+                $laporan,
+                "Teknisi yang menangani laporan {$nomorTiket} telah berubah. {$namaTeknisiLama} digantikan oleh {$namaTeknisiBaru}.",
+                'handover:' . $pengalihanId
             );
         }
 

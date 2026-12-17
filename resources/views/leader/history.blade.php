@@ -180,6 +180,24 @@
                                         <span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
                                         {{ $item->statusLabel() }}
                                     </span>
+                                    @if($item->verifikasiAwal || $item->verifikasiAkhir)
+                                        <div class="mt-1.5 space-y-0.5 text-[10px] text-slate-500">
+                                            @if($item->verifikasiAwal)
+                                                <p>
+                                                    Verifikasi Awal:
+                                                    <span class="font-semibold text-slate-700">{{ $item->verifikasiAwal->leader?->nama_user ?? '-' }}</span>
+                                                    ({{ ucfirst($item->verifikasiAwal->hasil_verifikasi) }})
+                                                </p>
+                                            @endif
+                                            @if($item->verifikasiAkhir)
+                                                <p>
+                                                    Verifikasi Akhir:
+                                                    <span class="font-semibold text-slate-700">{{ $item->verifikasiAkhir->leader?->nama_user ?? '-' }}</span>
+                                                    ({{ ucfirst($item->verifikasiAkhir->hasil_verifikasi) }})
+                                                </p>
+                                            @endif
+                                        </div>
+                                    @endif
                                 </td>
 
                                 {{-- AKSI --}}
@@ -245,6 +263,25 @@
                                 <span class="font-medium text-slate-800 truncate block">{{ $item->user?->nama_user ?? '-' }}</span>
                             </div>
                         </div>
+
+                        @if($item->verifikasiAwal || $item->verifikasiAkhir)
+                            <div class="mb-3 space-y-0.5 text-[10px] text-slate-500">
+                                @if($item->verifikasiAwal)
+                                    <p>
+                                        Verifikasi Awal:
+                                        <span class="font-semibold text-slate-700">{{ $item->verifikasiAwal->leader?->nama_user ?? '-' }}</span>
+                                        ({{ ucfirst($item->verifikasiAwal->hasil_verifikasi) }})
+                                    </p>
+                                @endif
+                                @if($item->verifikasiAkhir)
+                                    <p>
+                                        Verifikasi Akhir:
+                                        <span class="font-semibold text-slate-700">{{ $item->verifikasiAkhir->leader?->nama_user ?? '-' }}</span>
+                                        ({{ ucfirst($item->verifikasiAkhir->hasil_verifikasi) }})
+                                    </p>
+                                @endif
+                            </div>
+                        @endif
 
                         <a href="{{ route('leader.laporan.show', $item) }}"
                            class="flex w-full items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">

@@ -275,6 +275,10 @@ Route::middleware(['auth', 'access'])->group(function () {
         ->name('laporan.show')
         ->middleware('access:laporan.history,laporan.verify,laporan.queue,dashboard.analytics');
 
+    Route::get('/laporan/{laporan}/lampiran/{lampiran}', [LaporanKerusakanController::class, 'lampiran'])
+        ->name('laporan.lampiran')
+        ->middleware('access:laporan.history,laporan.verify,laporan.queue,dashboard.analytics');
+
 
     /*
     |--------------------------------------------------------------------------

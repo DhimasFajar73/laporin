@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{{ $title ?? 'LaporIN' }}</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="user-id" content="{{ auth()->id() }}">
 
     {{-- Preconnect: paralelkan DNS/TLS handshake untuk resource eksternal --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">

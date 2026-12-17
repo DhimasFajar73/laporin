@@ -1,4 +1,13 @@
 <?php
+
 use Illuminate\Support\Facades\Broadcast;
 use App\Models\User;
-Broadcast::channel('laporin', function (User $user) { return $user->status_aktif === true; });
+
+/*
+| Realtime hanya diterima pemilik akun yang bersangkutan. Penerima event
+| ditentukan di App\Events\LaporanUpdated::broadcastOn() berdasarkan
+| kepemilikan/penempatan aktif laporan dan permission pengguna.
+*/
+Broadcast::channel('laporin.user.{id}', function (User $user, $id) {
+    return $user->status_aktif === true && (int) $user->id_user === (int) $id;
+});

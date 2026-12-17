@@ -48,7 +48,9 @@
     $statusAktifTeknisi = ['diambil_teknisi', 'dalam_pengecekan', 'menunggu_sparepart', 'sedang_diperbaiki', 'perbaikan_ulang'];
     
     $lastRiwayat = $laporan->riwayatPerbaikan()->latest('id_riwayat')->first();
-    $isCurrentTeknisi = $lastRiwayat && (int) $lastRiwayat->id_user === (int) $user->id_user;
+    $isCurrentTeknisi = $laporan->id_teknisi_aktif !== null
+        ? (int) $laporan->id_teknisi_aktif === (int) $user->id_user
+        : ($lastRiwayat && (int) $lastRiwayat->id_user === (int) $user->id_user);
 
     $canTake = $isTeknisi && $laporan->status_laporan === 'disetujui_leader';
     
@@ -56,7 +58,9 @@
     $canUpdatePerbaikan = $isTeknisi && in_array($laporan->status_laporan, $statusAktifTeknisi, true) && $isCurrentTeknisi;
     
     $canVerifyAwal = $bisaVerifikasiAwal && $laporan->status_laporan === 'menunggu_verifikasi_leader';
-    $canVerifyAkhir = $bisaVerifikasiAkhir && $laporan->status_laporan === 'menunggu_verifikasi_selesai';
+    $canVerifyAkhir = $bisaVerifikasiAkhir
+        && $laporan->status_laporan === 'menunggu_verifikasi_selesai'
+        && $laporan->isFinalVerificationOwner((int) $user->id_user);
 
     // ==== Timeline ====
     $timeline = collect();
@@ -125,6 +129,10 @@
                     <div class="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-4">
                         <dt class="text-xs font-semibold text-slate-500 uppercase tracking-wider sm:w-32 sm:shrink-0">Pelapor</dt>
                         <dd class="text-slate-900 font-medium">{{ $laporan->user?->nama_user ?? '-' }}</dd>
+                    </div>
+                    <div class="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-4">
+                        <dt class="text-xs font-semibold text-slate-500 uppercase tracking-wider sm:w-32 sm:shrink-0">Produk</dt>
+                        <dd class="flex items-center gap-1.5 text-slate-700"><i data-lucide="package" class="h-3.5 w-3.5 text-slate-400 shrink-0"></i><span>{{ $laporan->produk ?: '-' }}</span></dd>
                     </div>
                     <div class="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-4">
                         <dt class="text-xs font-semibold text-slate-500 uppercase tracking-wider sm:w-32 sm:shrink-0">Mesin</dt>
@@ -205,6 +213,45 @@
             </div>
         </section>
     </div>
+
+    {{-- LAMPIRAN --}}
+    <section class="rounded-3xl border border-slate-200/70 bg-white shadow-sm overflow-hidden">
+        <div class="border-b border-slate-100 bg-slate-50/50 px-4 py-4 sm:px-6">
+            <div class="flex items-center gap-3">
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100">
+                    <i data-lucide="paperclip" class="h-5 w-5 text-emerald-600"></i>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold text-slate-900">Lampiran Pendukung</h3>
+                    <p class="text-sm text-slate-500">Foto atau dokumen yang diunggah pelapor.</p>
+                </div>
+            </div>
+        </div>
+        <div class="p-4 sm:p-6">
+            @if ($laporan->lampiran->isNotEmpty())
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    @foreach ($laporan->lampiran as $lampiran)
+                        <a href="{{ route('laporan.lampiran', [$laporan, $lampiran]) }}" target="_blank"
+                           class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 transition hover:border-slate-300 hover:bg-white">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white border border-slate-200">
+                                <i data-lucide="{{ str_contains((string) $lampiran->file_type, 'image') ? 'image' : 'file-text' }}" class="h-4 w-4 text-slate-500"></i>
+                            </span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block truncate font-semibold text-slate-900">{{ basename($lampiran->file_path) }}</span>
+                                <span class="block text-[11px] text-slate-400">{{ $lampiran->file_type ?: 'Berkas' }}</span>
+                            </span>
+                            <i data-lucide="eye" class="h-4 w-4 shrink-0 text-slate-400"></i>
+                        </a>
+                    @endforeach
+                </div>
+            @else
+                <div class="py-6 text-center text-slate-400">
+                    <i data-lucide="paperclip" class="mx-auto mb-2 h-8 w-8"></i>
+                    <p class="text-sm">Tidak ada lampiran pada laporan ini.</p>
+                </div>
+            @endif
+        </div>
+    </section>
 
     {{-- ACTION FORMS (Teknisi & Leader) --}}
 
@@ -330,7 +377,9 @@
                             <select name="status_pekerjaan" id="status_pekerjaan" required class="w-full appearance-none rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-10 text-sm font-semibold text-slate-900 transition focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900">
                                 <option value="">-- Pilih Status --</option>
                                 @foreach(config('laporin.repair_statuses') as $key => $label)
-                                    <option value="{{ $key }}" @selected(old('status_pekerjaan') === $key)>{{ $label }}</option>
+                                    @if($key !== 'pending')
+                                        <option value="{{ $key }}" @selected(old('status_pekerjaan') === $key)>{{ $label }}</option>
+                                    @endif
                                 @endforeach
                             </select>
                             <i data-lucide="chevron-down" class="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>

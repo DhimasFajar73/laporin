@@ -88,10 +88,11 @@
                     <label for="password" class="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-500">Password Baru <span class="text-red-500">*</span></label>
                     <div class="relative">
                         <i data-lucide="lock" class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
-                        <input type="password" id="password" name="password" minlength="8" autocomplete="new-password" required
+                        <input type="password" id="password" name="password" minlength="8" maxlength="72" autocomplete="new-password" required
                                class="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm font-semibold text-slate-900 transition focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900">
                     </div>
-                    <p class="mt-2 text-xs text-slate-400">Password minimal 8 karakter.</p>
+                    <p class="mt-2 text-xs text-slate-400">Gunakan minimal 8 karakter dengan kombinasi huruf besar, huruf kecil, dan angka.</p>
+                    @include('partials.password-requirements', ['field' => 'password'])
                     @error('password')
                         <p class="mt-1.5 text-xs font-medium text-red-600">{{ $message }}</p>
                     @enderror
@@ -102,9 +103,12 @@
                     <label for="password_confirmation" class="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-500">Konfirmasi Password Baru <span class="text-red-500">*</span></label>
                     <div class="relative">
                         <i data-lucide="check-circle-2" class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
-                        <input type="password" id="password_confirmation" name="password_confirmation" minlength="8" autocomplete="new-password" required
+                        <input type="password" id="password_confirmation" name="password_confirmation" minlength="8" maxlength="72" autocomplete="new-password" required
                                class="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm font-semibold text-slate-900 transition focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900">
                     </div>
+                    @error('password_confirmation')
+                        <p class="mt-1.5 text-xs font-medium text-red-600">{{ $message }}</p>
+                    @enderror
                 </div>
 
             </div>

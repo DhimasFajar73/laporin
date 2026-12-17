@@ -19,6 +19,25 @@ return new class extends Migration
         }
 
         // 2. Cari tau nama Foreign Key yang nge-block index 'operator_unique'
+        // SQLite tidak mengenali information_schema/SHOW INDEX maupun
+        // ALTER TABLE ... DROP FOREIGN KEY; cukup lengkapi unique index baru.
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            $indexes = collect(Schema::getIndexes('operator_lines'))
+                ->pluck('name')
+                ->all();
+
+            Schema::table('operator_lines', function (Blueprint $table) use ($indexes) {
+                if (!in_array('operator_line_shift_unique', $indexes, true)) {
+                    $table->unique(
+                        ['id_user', 'id_line_produksi', 'id_shift'],
+                        'operator_line_shift_unique'
+                    );
+                }
+            });
+
+            return;
+        }
+
         $foreignKeys = DB::select("
             SELECT CONSTRAINT_NAME 
             FROM information_schema.KEY_COLUMN_USAGE 

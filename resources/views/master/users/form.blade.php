@@ -175,6 +175,7 @@
                     type="text"
                     name="nomor_telepon"
                     id="nomor_telepon"
+                    data-validate-phone
                     value="{{ old('nomor_telepon', $user->nomor_telepon ?? '') }}"
                     maxlength="30"
                     autocomplete="tel"
@@ -186,6 +187,7 @@
             @error('nomor_telepon')
                 <p class="{{ $err }}">{{ $message }}</p>
             @enderror
+            <p class="{{ $hint }}">8-15 digit angka. Boleh menggunakan spasi, tanda hubung, titik, kurung, atau awalan +.</p>
         </div>
 
 
@@ -383,6 +385,7 @@
                     id="password"
                     {{ $editing ? '' : 'required' }}
                     minlength="8"
+                    maxlength="72"
                     autocomplete="new-password"
                     placeholder="Masukkan password"
                     class="{{ $in }} pl-11 pr-12"
@@ -399,8 +402,9 @@
             @if($editing)
                 <p class="{{ $hint }}">Kosongkan apabila tidak ingin mengubah password.</p>
             @else
-                <p class="{{ $hint }}">Password minimal 8 karakter.</p>
+                <p class="{{ $hint }}">Gunakan minimal 8 karakter dengan kombinasi huruf besar, huruf kecil, dan angka.</p>
             @endif
+            @include('partials.password-requirements', ['field' => 'password'])
 
             @error('password')
                 <p class="{{ $err }}">{{ $message }}</p>
@@ -425,6 +429,7 @@
                     id="password_confirmation"
                     {{ $editing ? '' : 'required' }}
                     minlength="8"
+                    maxlength="72"
                     autocomplete="new-password"
                     placeholder="Masukkan ulang password"
                     class="{{ $in }} pl-11 pr-12"

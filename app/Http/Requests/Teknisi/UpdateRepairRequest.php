@@ -18,7 +18,7 @@ class UpdateRepairRequest extends FormRequest
         return [
             'status_pekerjaan' => [
                 'required',
-                Rule::in(array_keys(config('laporin.repair_statuses', []))),
+                Rule::in(array_keys(config('laporin.repair_update_statuses', []))),
             ],
 
             'tindakan' => [

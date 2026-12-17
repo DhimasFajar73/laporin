@@ -240,10 +240,10 @@
                                             <i data-lucide="eye" class="h-3 w-3"></i>
                                             <span>Detail</span>
                                         </a>
-                                        @if (!$isTeknisi && $item->status_laporan === 'ditolak_leader')
+                                        @if ($item->id_user === auth()->id() && $item->status_laporan === 'ditolak_leader')
                                             <a href="{{ route('laporan.edit', $item) }}" class="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700 transition hover:bg-amber-100">
                                                 <i data-lucide="pencil" class="h-3 w-3"></i>
-                                                <span>Perbaiki</span>
+                                                <span>Perbaiki &amp; Kirim Ulang</span>
                                             </a>
                                         @endif
                                     </div>

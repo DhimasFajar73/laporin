@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Rules\PhoneNumber;
 use App\Support\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class ProfileController extends Controller
 {
@@ -47,12 +49,15 @@ class ProfileController extends Controller
                 'max:150',
                 'unique:users,email,' . $user->id_user . ',id_user',
             ],
-            'nomor_telepon' => ['nullable', 'string', 'max:30'],
+            'nomor_telepon' => ['nullable', 'string', 'max:30', new PhoneNumber()],
             'tanggal_lahir' => ['nullable', 'date', 'before:today'],
             'kota_lahir' => ['nullable', 'string', 'max:50'],
         ], [
             'email.email'           => 'Format email tidak valid.',
+            'email.max'             => 'Email maksimal 150 karakter.',
             'email.unique'          => 'Email sudah digunakan user lain.',
+            'nomor_telepon.string'  => 'Nomor telepon tidak valid.',
+            'nomor_telepon.max'     => 'Nomor telepon maksimal 30 karakter.',
             'tanggal_lahir.date'    => 'Format tanggal lahir tidak valid.',
             'tanggal_lahir.before'  => 'Tanggal lahir harus sebelum hari ini.',
             'kota_lahir.max'        => 'Nama kota maksimal 50 karakter.',
@@ -107,12 +112,25 @@ class ProfileController extends Controller
         $user = Auth::user();
         $fotoLama = $user->foto_profil;
 
-        if ($fotoLama && Storage::disk('public')->exists($fotoLama)) {
-            Storage::disk('public')->delete($fotoLama);
+        $path = $request->file('foto_profil')->store('foto_profil', 'public');
+
+        if (!$path) {
+            return back()->withErrors([
+                'foto_profil' => 'Foto profil gagal disimpan. Silakan coba lagi.',
+            ]);
         }
 
-        $path = $request->file('foto_profil')->store('foto_profil', 'public');
-        $user->update(['foto_profil' => $path]);
+        try {
+            $user->update(['foto_profil' => $path]);
+        } catch (Throwable $e) {
+            Storage::disk('public')->delete($path);
+            throw $e;
+        }
+
+        // Hapus foto lama hanya setelah foto baru berhasil disimpan.
+        if ($fotoLama && $fotoLama !== $path && Storage::disk('public')->exists($fotoLama)) {
+            Storage::disk('public')->delete($fotoLama);
+        }
 
         AuditLogger::record(
             action: 'PHOTO_UPDATE',
@@ -132,11 +150,11 @@ class ProfileController extends Controller
         $user = Auth::user();
         $fotoLama = $user->foto_profil;
 
+        $user->update(['foto_profil' => null]);
+
         if ($fotoLama && Storage::disk('public')->exists($fotoLama)) {
             Storage::disk('public')->delete($fotoLama);
         }
-
-        $user->update(['foto_profil' => null]);
 
         AuditLogger::record(
             action: 'PHOTO_DELETE',

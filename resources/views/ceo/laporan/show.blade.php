@@ -69,6 +69,10 @@
                         <dd class="text-slate-900 font-medium">{{ $laporan->user?->nama_user ?? '-' }}</dd>
                     </div>
                     <div class="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-4">
+                        <dt class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider sm:w-32 sm:shrink-0">Produk</dt>
+                        <dd class="text-slate-700">{{ $laporan->produk ?: '-' }}</dd>
+                    </div>
+                    <div class="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-4">
                         <dt class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider sm:w-32 sm:shrink-0">Mesin</dt>
                         <dd class="flex items-center gap-1.5 text-slate-700"><i data-lucide="cpu" class="h-3.5 w-3.5 text-slate-400 shrink-0"></i> <span>{{ $laporan->mesin?->nama_mesin ?? '-' }}</span></dd>
                     </div>
@@ -142,6 +146,8 @@
                             <p class="text-xs text-slate-600">oleh <strong class="text-slate-800">{{ $r->teknisi?->nama_user ?? '-' }}</strong></p>
                             <div class="mt-2 space-y-1.5 bg-slate-50 p-3 rounded-xl border border-slate-100">
                                 @if ($r->tindakan) <div class="flex gap-2 text-xs"><span class="font-semibold text-slate-500 shrink-0 w-20">Tindakan:</span> <span class="text-slate-700">{{ $r->tindakan }}</span></div> @endif
+                                @if ($r->penyebab) <div class="flex gap-2 text-xs"><span class="font-semibold text-slate-500 shrink-0 w-20">Penyebab:</span> <span class="text-slate-700">{{ $r->penyebab }}</span></div> @endif
+                                @if ($r->downtime_menit !== null) <div class="flex gap-2 text-xs"><span class="font-semibold text-slate-500 shrink-0 w-20">Downtime:</span> <span class="text-slate-700">{{ $r->downtime_menit }} menit</span></div> @endif
                                 @if ($r->sparepart_diganti) <div class="flex gap-2 text-xs"><span class="font-semibold text-slate-500 shrink-0 w-20">Sparepart:</span> <span class="text-slate-700">{{ $r->sparepart_diganti }}</span></div> @endif
                                 @if ($r->catatan) <div class="flex gap-2 text-xs"><span class="font-semibold text-slate-500 shrink-0 w-20">Catatan:</span> <span class="text-slate-700 italic">"{{ $r->catatan }}"</span></div> @endif
                             </div>

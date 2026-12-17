@@ -69,10 +69,12 @@ function refreshStatsDebounced() {
 /* ============================================================ */
 /* SUBSCRIBE KE CHANNEL PRIVAT (guard dobel)                    */
 /* ============================================================ */
-if (!window.__laporinSubscribed) {
+const currentUserId = document.querySelector('meta[name="user-id"]')?.content;
+
+if (currentUserId && !window.__laporinSubscribed) {
     window.__laporinSubscribed = true;
 
-    window.Echo.private('laporin').listen('.laporan.updated', (event) => {
+    window.Echo.private(`laporin.user.${currentUserId}`).listen('.laporan.updated', (event) => {
         const title  = event?.laporan?.nomor_tiket ?? 'Laporan';
         const status = event?.laporan?.status_label ?? event?.laporan?.status ?? '';
 

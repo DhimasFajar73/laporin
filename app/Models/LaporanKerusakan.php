@@ -23,6 +23,7 @@ class LaporanKerusakan extends Model
         'id_user',
         'id_mesin',
         'id_line_produksi',
+        'produk',
         'deskripsi_kerusakan',
         'tingkat_urgensi',
         'status_laporan',
@@ -103,6 +104,27 @@ class LaporanKerusakan extends Model
         )
             ->where('jenis_verifikasi', 'verifikasi_akhir')
             ->orderByDesc('id_verifikasi');
+    }
+
+    /**
+     * Leader yang menyetujui verifikasi awal terbaru menjadi pemilik tetap
+     * verifikasi akhir laporan ini. Identitas diambil dari riwayat
+     * verifikasi_laporan, bukan dari penempatan line saat ini.
+     */
+    public function approvedInitialVerifierId(): ?int
+    {
+        $idLeader = $this->verifikasi()
+            ->where('jenis_verifikasi', 'verifikasi_awal')
+            ->where('hasil_verifikasi', 'disetujui')
+            ->orderByDesc('id_verifikasi')
+            ->value('id_leader');
+
+        return $idLeader !== null ? (int) $idLeader : null;
+    }
+
+    public function isFinalVerificationOwner(int $userId): bool
+    {
+        return $this->approvedInitialVerifierId() === $userId;
     }
 
     public function riwayatPerbaikan(): HasMany

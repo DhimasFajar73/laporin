@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Services\Notifications;
+
+use App\Jobs\SendWhatsAppNotificationJob;
+use App\Models\LaporanKerusakan;
+use App\Models\User;
+use App\Models\WhatsAppNotification;
+use App\Notifications\LaporanStatusNotification;
+use App\Services\WhatsApp\WhatsAppService;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+class LaporanNotifier
+{
+    /**
+     * Kirim notifikasi database (kanal utama) dan antrekan WhatsApp jika
+     * pengguna memiliki nomor telepon yang valid.
+     */
+    public function notify(
+        User $user,
+        LaporanKerusakan $laporan,
+        string $message,
+        ?string $eventKey = null
+    ): void {
+        // Kanal utama: database notification (queued, tidak bergantung WhatsApp).
+        $user->notify(new LaporanStatusNotification($laporan, $message));
+
+        // Kegagalan integrasi WhatsApp (konfigurasi, database, antrean) tidak
+        // boleh menggagalkan alur laporan utama.
+        try {
+            $this->queueWhatsApp($user, $laporan, $message, $eventKey);
+        } catch (Throwable $e) {
+            Log::warning('Gagal menyiapkan notifikasi WhatsApp.', [
+                'id_laporan_kerusakan' => $laporan->id_laporan_kerusakan,
+                'id_user' => $user->id_user,
+                'message' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    public function notifyLineLeaders(
+        LaporanKerusakan $laporan,
+        string $message,
+        string $eventKey
+    ): void {
+        $today = now()->toDateString();
+
+        // Token hak_akses role dapat berupa nama profil (mis. leader_area)
+        // atau daftar permission langsung. Karena itu permission diverifikasi
+        // melalui User::hasPermission() setelah role di-eager-load.
+        $leaderUsers = User::with('role')
+            ->where('status_aktif', true)
+            ->whereHas('leaderLines', function ($q) use ($laporan, $today) {
+                $q->where('id_line_produksi', $laporan->id_line_produksi)
+                    ->where(function ($q2) use ($today) {
+                        $q2->whereNull('tanggal_bergabung')
+                            ->orWhereDate('tanggal_bergabung', '<=', $today);
+                    })
+                    ->where(function ($q2) use ($today) {
+                        $q2->whereNull('tanggal_berakhir')
+                            ->orWhereDate('tanggal_berakhir', '>=', $today);
+                    });
+            })
+            ->get()
+            ->filter(fn (User $leader) => $leader->hasPermission('laporan.verify'))
+            ->values();
+
+        if ($leaderUsers->isEmpty()) {
+            $leaderUsers = User::with('role')
+                ->where('status_aktif', true)
+                ->get()
+                ->filter(fn (User $leader) => $leader->hasPermission('laporan.verify'))
+                ->values();
+        }
+
+        foreach ($leaderUsers as $leader) {
+            $this->notify($leader, $laporan, $message, $eventKey);
+        }
+    }
+
+    public function queueWhatsApp(
+        User $user,
+        LaporanKerusakan $laporan,
+        string $message,
+        ?string $eventKey = null
+    ): ?WhatsAppNotification {
+        // Jika gateway belum dikonfigurasi, jangan buat antrean/log agar
+        // tabel tidak dipenuhi status "skipped" dan tidak ada klaim terkirim.
+        if (!app(WhatsAppService::class)->isConfigured()) {
+            return null;
+        }
+
+        $target = WhatsAppService::normalizePhone($user->nomor_telepon ?? null);
+
+        if ($target === null) {
+            return null;
+        }
+
+        $suffix = $eventKey !== null && trim($eventKey) !== ''
+            ? trim($eventKey)
+            : 'msg:' . sha1($message);
+
+        $key = 'laporan:' . $laporan->id_laporan_kerusakan
+            . ':user:' . $user->id_user
+            . ':' . $suffix;
+
+        // event_key unik menjadi idempotency guard: pemanggilan ganda
+        // (termasuk balapan) untuk event yang sama tidak membuat job baru.
+        $log = WhatsAppNotification::query()->createOrFirst(
+            ['event_key' => $key],
+            [
+                'id_laporan_kerusakan' => $laporan->id_laporan_kerusakan,
+                'id_user' => $user->id_user,
+                'target' => $target,
+                'message' => $message,
+                'status' => 'pending',
+            ]
+        );
+
+        if ($log->wasRecentlyCreated) {
+            try {
+                SendWhatsAppNotificationJob::dispatch($log->id_whatsapp_notification);
+            } catch (Throwable $e) {
+                // Kegagalan WhatsApp tidak boleh menggagalkan alur laporan.
+                Log::warning('Gagal mengantrekan notifikasi WhatsApp.', [
+                    'whatsapp_notification_id' => $log->id_whatsapp_notification,
+                    'message' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return $log->fresh();
+    }
+}

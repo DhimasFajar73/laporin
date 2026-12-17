@@ -1,0 +1,694 @@
+==================================================
+LAPORIN — QUALITY AUDIT & IMPROVEMENT LOG
+==================================================
+
+Project:
+LaporIN
+
+Framework:
+Laravel 12 / PHP ^8.2 / MySQL (produksi) / SQLite (test) / Vite + Tailwind + Chart.js + Laravel Reverb
+
+Last Updated:
+2026-12-16 (Waktu lokal server pengembangan)
+
+Audit Status:
+Partially Completed — implementasi inti dan pengujian otomatis selesai; verifikasi manual browser/device, migration MySQL produksi, gateway WhatsApp nyata, WebSocket Reverb produksi, dan otomatisasi backup server belum dapat dijalankan pada lingkungan ini (ditandai NOT VERIFIED / BLOCKED).
+
+==================================================
+A. RINGKASAN AUDIT
+--------------------------------------------------
+
+- Total masalah ditemukan: 18
+- Total masalah berhasil diperbaiki: 15
+- Total masalah belum diperbaiki / terblokir lingkungan eksternal: 3 (BUG-016 verifikasi gateway WhatsApp nyata, BUG-017 otomatisasi backup server, BUG-018 verifikasi manual browser/device/WebSocket produksi)
+- Total fitur sudah sesuai: 10 modul inti (lihat bagian D)
+- Total fitur perlu dikembangkan: 4 area lanjutan (lihat bagian F)
+- Total pengujian otomatis berhasil: 63 test (602 assertion) — termasuk test rework legacy `id_teknisi_aktif` NULL, prioritas `id_teknisi_aktif` atas riwayat, dan recipient realtime
+- Total pengujian otomatis gagal: 0
+- Pemeriksaan tambahan: php -l seluruh file PHP berubah lolos, php artisan route:list (116 route) berhasil, npm run build berhasil, git diff --check bersih.
+- Audit lanjutan BUG-001 (form update teknisi pada `perbaikan_ulang`) dan restorasi tampilan Update Status Perbaikan (2026-12-17): DIPERBAIKI dan diverifikasi dengan test HTML halaman detail + backend.
+
+Catatan kejujuran:
+- Seluruh pengujian fungsional/integrasi di bawah ini adalah automated test Laravel/PHPUnit dengan database SQLite in-memory dan Http::fake.
+- Tidak ada pengujian browser manual, pengujian perangkat mobile fisik, pengujian gateway WhatsApp nyata, pengujian WebSocket Reverb nyata, atau eksekusi migration pada database MySQL produksi pada sesi ini.
+
+==================================================
+B. BUG DAN ERROR YANG DITEMUKAN
+--------------------------------------------------
+
+1. ID bug: BUG-001
+2. Nama fitur atau modul: Verifikasi Akhir Leader — Perbaikan Ulang Teknisi
+3. Lokasi file:
+   - app/Services/Laporan/RepairService.php
+   - app/Services/Laporan/VerificationService.php
+   - app/Http/Controllers/TeknisiLaporanController.php
+   - app/Http/Requests/Teknisi/UpdateRepairRequest.php
+   - resources/views/laporan/show.blade.php
+   - config/laporin.php
+4. Deskripsi masalah: Setelah Leader meminta perbaikan ulang, alur update teknisi rawan macet: status pekerjaan `pending` dapat dikirim melalui form update sehingga laporan masuk status `pending` yang tidak ada di daftar status laporan dan form update hilang; controller juga menelan HttpException (403/422) menjadi redirect biasa; tampilan/validasi status update belum konsisten memakai `repair_update_statuses`.
+5. Penyebab masalah: Daftar status update tidak dipisahkan dari status sistem `pending`; validasi request/controller/frontend belum selaras; error HTTP ditangkap `catch (\Throwable)`.
+6. Dampak terhadap pengguna: Teknisi tidak dapat memperbarui status/mengirim ulang hasil perbaikan setelah dikembalikan Leader; tiket dapat macet dan tidak masuk verifikasi akhir.
+7. Tingkat prioritas: Critical (P0)
+8. Status: Fixed
+9. Perbaikan yang dilakukan:
+   - `pending` tetap status sistem (riwayat pengambilan/pengalihan) dan ditolak dari form update teknisi melalui `repair_update_statuses`.
+   - Status `perbaikan_ulang` termasuk status laporan yang sah untuk update teknisi; status pekerjaan `selesai` dipetakan ke `menunggu_verifikasi_selesai`.
+   - Form update pada detail laporan tampil untuk status aktif termasuk `perbaikan_ulang` dan hanya untuk teknisi penanggung jawab.
+   - Validasi waktu selesai >= waktu mulai; tindakan, sparepart, waktu, dan catatan tersimpan sesuai form asli. Field tambahan `penyebab`/`downtime_menit` yang sempat ditambahkan sudah dikembalikan/dihapus dari form dan proses update (lihat poin 12).
+   - Controller teknisi meneruskan HttpException (403/422) agar tidak disamarkan sebagai redirect; error non-HTTP tetap ditangani.
+   - Riwayat perbaikan selalu append (tidak menimpa); transaksi + lockForUpdate pada perubahan status.
+   - Notifikasi dikirim ke Leader saat menunggu verifikasi akhir, ke teknisi saat perbaikan ulang, dan ke pelapor.
+10. Hasil pengujian: Lulus automated test `test_final_verification_reject_then_repair_then_approve`, `test_final_approval_closes_ticket_and_preserves_history`, `test_rework_cycle_updates_status_resubmits_and_reverifies_same_ticket`, `test_leader_final_verification_rejects_report_outside_final_stage`, `test_technician_cannot_update_while_waiting_final_verification`, `test_non_assigned_technician_cannot_update_report`.
+11. Temuan lanjutan BUG-001 (2026-12-16, laporan nyata `LPN-20261025034747-671`, status `perbaikan_ulang`):
+    - Masalah yang terjadi: Data laporan lama memiliki `id_teknisi_aktif = NULL` meski riwayat perbaikan terakhir milik teknisi (`id_user = 10`, `kamael`). Pada status `perbaikan_ulang`, teknisi berhak ditolak 403 saat menyimpan update (`RepairService::update()` mensyaratkan `id_teknisi_aktif === user`), tiket tidak muncul di antrean/filter `TeknisiLaporanController` (hanya memfilter `id_teknisi_aktif = user`), dan visibilitas form di Blade hanya membaca riwayat terakhir sehingga tidak konsisten dengan kolom kanonik saat pengalihan teknisi.
+    - Review minimal (2026-12-16): perbandingan dengan versi asli (HEAD) menunjukkan form Update Status Perbaikan sudah ada dan struktur halaman tidak perlu diubah. Implementasi awal yang menambah helper model dan backfill di VerificationService dipangkas; perbaikan akhir dibatasi pada titik bug:
+      * `resources/views/laporan/show.blade.php`: logika visibilitas form memakai `id_teknisi_aktif` bila terisi dan fallback ke riwayat perbaikan terakhir bila NULL, tetap di blok yang sama tanpa form/komponen baru.
+      * `app/Services/Laporan/RepairService.php`: otorisasi update memakai `id_teknisi_aktif` atau riwayat perbaikan terakhir bila NULL; saat update menyimpan, `id_teknisi_aktif` NULL dilengkapi dari teknisi berhak tanpa membuat tiket baru.
+      * `app/Http/Controllers/TeknisiLaporanController.php`: helper privat `constrainToResponsibleTechnician()` dengan fallback riwayat perbaikan terakhir dipakai pada query antrean dan filter status `dikerjakan`/`perbaikan_ulang`.
+      * `app/Http/Requests/Teknisi/UpdateRepairRequest.php`: validasi status memakai `repair_update_statuses` (perbaikan BUG-001 utama).
+    - Bagian yang sengaja tidak diubah: `app/Models/LaporanKerusakan.php` (tanpa helper/metode baru; hanya fillable `produk` dari pekerjaan sebelumnya), `app/Services/Laporan/VerificationService.php` (tanpa backfill tambahan), struktur form/layout halaman detail, skema database, nomor tiket, relasi, status, permission, dan riwayat. Tidak ada menu, halaman, tabel, status, atau form baru.
+    - Test regresi ditambahkan/diperkuat: `test_rework_form_and_update_work_with_legacy_null_active_technician` (HTML form tampil pada `perbaikan_ulang` dengan `id_teknisi_aktif` NULL, antrean melihat tiket, update tersimpan, riwayat lama tetap ada + riwayat baru bertambah, status `menunggu_verifikasi_selesai`, `id_teknisi_aktif` terisi, Leader verifikasi ulang, tolak lagi memunculkan form kembali dengan alasan baru, siklus kedua disetujui menjadi `selesai`, form hilang, update ditolak 422); `test_rework_form_is_hidden_and_update_forbidden_for_other_technician_when_reference_is_missing`; penguatan assertion HTML form tersembunyi pada status `menunggu_verifikasi_selesai`/`selesai` dan teknisi lain tidak dapat melihat form (403 saat update).
+    - Hasil pengujian: `php artisan test --filter=RepairAndVerificationWorkflowTest` lulus 16 test (172 assertion); suite penuh lulus 62 test (569 assertion), 0 gagal. Verifikasi read-only data laporan nyata: laporan 6 `id_teknisi_aktif = NULL`, riwayat terakhir `id_user = 10`, penanggung jawab terurai = 10 (`kamael`), user 11 bukan penanggung jawab.
+    - Status akhir BUG-001: Fixed (frontend + backend + regression test HTML/endpoint lulus), dengan perubahan minimal tanpa menambah komponen yang tidak perlu.
+12. Review restorasi tampilan Update Status Perbaikan (2026-12-17):
+    - Masalah yang ditemukan: dibandingkan kode asli `show.blade.php` yang diberikan pengguna, form Update Status Perbaikan saat ini memiliki tambahan field `Penyebab Kerusakan` dan `Downtime (Menit)`, opsi dropdown memakai `repair_update_statuses` alih-alih `repair_statuses`, serta ada baris tambahan Penyebab/Downtime/Waktu pada timeline. Backend juga masih memvalidasi/menyimpan `penyebab`/`downtime_menit` dan menghitung downtime otomatis, padahal fitur tersebut tidak ada pada implementasi awal. `git diff --cached` kosong; seluruh perubahan sebelumnya belum di-stage.
+    - File yang benar-benar diubah pada ronde ini: `resources/views/laporan/show.blade.php`, `app/Http/Requests/Teknisi/UpdateRepairRequest.php`, `app/Services/Laporan/RepairService.php`, `tests/Feature/RepairAndVerificationWorkflowTest.php`, `QUALITY_AUDIT_LOG.txt`. `app/Http/Controllers/TeknisiLaporanController.php` tidak diubah pada ronde ini (fallback riwayat dari ronde sebelumnya dipertahankan).
+    - Penyesuaian tampilan: form Update Status Perbaikan dikembalikan ke struktur kode asli (judul, keterangan, dropdown `Status Pekerjaan` dari `config('laporin.repair_statuses')` tanpa opsi sistem `pending`, `Tindakan yang Dilakukan`, `Sparepart yang Diganti`, `Waktu Mulai`, `Waktu Selesai`, `Catatan Tambahan`, kotak informasi verifikasi akhir, tombol `Kembali` dan `Simpan Update`, label/placeholder/class/grid asli). Input `penyebab` dan `downtime_menit` serta baris timeline tambahan dihapus. Logika `$isCurrentTeknisi` tetap memakai `id_teknisi_aktif` sebagai prioritas dan fallback riwayat perbaikan terakhir hanya bila `id_teknisi_aktif = NULL`. Hero, Informasi Laporan, struktur Timeline, form pengambilan, form verifikasi awal/akhir tidak diubah. Field Produk (Informasi Laporan) dan section Lampiran dari pekerjaan sebelumnya di luar fitur ini tidak dihapus.
+    - Penyesuaian backend: `UpdateRepairRequest` menghapus aturan/pesan `penyebab`/`downtime_menit`, tetap memakai `repair_update_statuses` untuk menolak `pending`; `RepairService::update()` menghapus penyimpanan `penyebab`/`downtime_menit` dan perhitungan downtime otomatis, tetap mempertahankan validasi status, otorisasi `id_teknisi_aktif` dengan fallback riwayat terakhir saat NULL, pengisian `id_teknisi_aktif` NULL saat update, riwayat append, dan notifikasi yang sudah ada.
+    - Penambahan sebelumnya yang dikembalikan: field form/timeline `penyebab`/`downtime_menit`, aturan validasi dan pesannya, persistensi/perhitungan downtime otomatis, serta sumber dropdown `repair_update_statuses` di Blade. Kolom database/migration/model fillable `penyebab`/`downtime_menit` tidak dihapus karena data lama/CEO view memakainya dan di luar restorasi form. Helper model dan backfill VerificationService sudah dihapus pada ronde sebelumnya (tidak ada tambahan baru).
+    - Test diperbarui/ditambah: `test_technician_repair_update_rejects_pending_and_persists_repair_fields` (memastikan field tambahan tidak tersimpan), assertion test rework disesuaikan dengan field asli dan memastikan field/opsi terlarang tidak muncul di HTML serta `pending` tidak tersedia di dropdown, `test_active_technician_reference_takes_priority_over_latest_history` (memastikan `id_teknisi_aktif` terisi tidak digantikan riwayat terakhir; hanya teknisi ditunjuk yang bisa melihat/mengubah), dan `test_rework_form_and_update_work_with_legacy_null_active_technician` tetap lulus.
+    - Hasil pengujian ronde ini: `php artisan test --filter=RepairAndVerificationWorkflowTest` lulus 17 test (205 assertion); suite penuh lulus 63 test (602 assertion), 0 gagal; `php -l` file PHP terkait lolos; `php artisan route:list --except-vendor` 116 route; `npm run build` sukses; `git diff --check` bersih.
+    - Status restorasi: Selesai — tampilan form mengikuti kode asli, penambahan yang tidak diperlukan dihilangkan, perbaikan backend bug tetap dipertahankan.
+
+1. ID bug: BUG-002
+2. Nama fitur atau modul: Field "Produk yang Sedang Diproduksi"
+3. Lokasi file:
+   - app/Http/Requests/Laporan/StoreLaporanRequest.php
+   - app/Http/Controllers/LaporanKerusakanController.php
+   - resources/views/laporan/form.blade.php
+   - tests/Feature/LaporanKerusakanWorkflowTest.php
+4. Deskripsi masalah: Kolom `produk` nullable di database, tetapi validasi request create/update dan atribut `required` pada form mewajibkan produk.
+5. Penyebab masalah: Aturan validasi `required` dan atribut HTML `required` belum diperbarui sesuai kebutuhan field opsional.
+6. Dampak terhadap pengguna: Operator tidak dapat mengirim laporan tanpa mengisi produk; melanggar acceptance criteria field opsional.
+7. Tingkat prioritas: High (P1)
+8. Status: Fixed
+9. Perbaikan yang dilakukan:
+   - Validasi `produk` diubah menjadi `nullable|string|max:150` pada create (StoreLaporanRequest) dan update/resubmission (LaporanKerusakanController).
+   - Input form menjadi opsional: hapus `required` dan tanda wajib, tambah keterangan "(Opsional) — Tidak wajib diisi, maksimal 150 karakter."
+   - Nilai kosong/null disimpan sebagai NULL; nilai terisi tetap tersimpan.
+   - Tampilan detail/edit memakai fallback `-` bila null.
+10. Hasil pengujian: Lulus `test_product_field_is_optional_on_create_detail_and_resubmission`, `test_report_validation_rejects_invalid_uploads_and_accepts_optional_product`, dan test create dengan produk terisi.
+
+1. ID bug: BUG-003
+2. Nama fitur atau modul: Export PDF dan Excel
+3. Lokasi file:
+   - app/Exports/LaporanExport.php
+   - resources/views/ceo/laporan/pdf.blade.php
+4. Deskripsi masalah: Produk tidak disertakan pada kolom export Excel maupun PDF.
+5. Penyebab masalah: Kolom `produk` belum ditambahkan ke headings/mapping dan tabel PDF.
+6. Dampak terhadap pengguna: Informasi produk yang sedang diproduksi hilang pada laporan export CEO.
+7. Tingkat prioritas: Medium (P2)
+8. Status: Fixed
+9. Perbaikan yang dilakukan: Menambah kolom "Produk" pada Excel (`headings`/`map`, fallback `-`) dan pada PDF (kolom dan colspan empty state diperbarui). Export memakai relasi eager-loaded yang sudah ada.
+10. Hasil pengujian: Lulus `test_ceo_exports_include_optional_product` (heading, mapping produk terisi, fallback `-`, render view PDF, route PDF application/pdf, route Excel sukses).
+
+1. ID bug: BUG-004
+2. Nama fitur atau modul: Export Excel — nomor urut
+3. Lokasi file: app/Exports/LaporanExport.php
+4. Deskripsi masalah: `map()` memakai variabel `static $no = 0`, sehingga nomor urut dapat berlanjut antar export dalam proses PHP yang sama (queue/Octane/test).
+5. Penyebab masalah: State static fungsi dipakai sebagai counter.
+6. Dampak terhadap pengguna: Nomor urut export berikutnya dapat dimulai dari angka sebelumnya.
+7. Tingkat prioritas: Low (P3)
+8. Status: Fixed
+9. Perbaikan yang dilakukan: Mengganti counter static dengan properti instance `$rowNumber`.
+10. Hasil pengujian: Lulus `test_ceo_exports_include_optional_product` (baris 1 dan 2 berurutan).
+
+1. ID bug: BUG-005
+2. Nama fitur atau modul: Antrean dan pengambilan tiket Teknisi
+3. Lokasi file:
+   - app/Http/Controllers/TeknisiLaporanController.php
+   - app/Services/Laporan/RepairService.php
+4. Deskripsi masalah: Antrean `disetujui_leader` menampilkan tiket semua line dan `take()` tidak memverifikasi penempatan aktif teknisi pada line laporan.
+5. Penyebab masalah: Query antrean tidak memfilter `id_line_produksi`; service pengambilan tidak memeriksa `teknisi_lines`.
+6. Dampak terhadap pengguna: Teknisi dapat mengambil/melihat antrean tiket di luar line penempatannya (pelanggaran scope data PRD).
+7. Tingkat prioritas: High (P1)
+8. Status: Fixed
+9. Perbaikan yang dilakukan: Antrean `disetujui_leader` dibatasi pada line penempatan aktif (null-safe untuk tanggal bergabung/berakhir); tiket yang menjadi tanggung jawab teknisi tetap tampil; `take()` memeriksa penempatan aktif dalam transaksi dan mengembalikan 403 bila tidak berwenang.
+10. Hasil pengujian: Lulus `test_technician_without_active_placement_cannot_take_ticket` dan `test_technician_dashboard_and_queue_are_scoped`.
+
+1. ID bug: BUG-006
+2. Nama fitur atau modul: Penanganan error HTTP pada aksi Teknisi
+3. Lokasi file: app/Http/Controllers/TeknisiLaporanController.php
+4. Deskripsi masalah: `catch (\Throwable)` menangkap abort 403/422 dari service sehingga dikembalikan sebagai redirect dengan session error, bukan status HTTP yang benar.
+5. Penyebab masalah: Blok try/catch terlalu luas tanpa mengecualikan HttpExceptionInterface.
+6. Dampak terhadap pengguna: Klien/QA tidak menerima status 403/422 sesuai PRD; pesan dapat disalahartikan sebagai error umum.
+7. Tingkat prioritas: High (P1)
+8. Status: Fixed
+9. Perbaikan yang dilakukan: Rethrow `HttpExceptionInterface` pada `take()` dan `update()`; exception non-HTTP tetap ditangani dengan redirect pesan.
+10. Hasil pengujian: Lulus `test_non_assigned_technician_cannot_update_report` (403), `test_technician_cannot_update_while_waiting_final_verification` (422), `test_technician_without_active_placement_cannot_take_ticket` (403).
+
+1. ID bug: BUG-007
+2. Nama fitur atau modul: Realtime broadcast LaporanUpdated
+3. Lokasi file:
+   - app/Events/LaporanUpdated.php
+   - routes/channels.php
+   - resources/js/app.js
+   - resources/views/layouts/app.blade.php
+4. Deskripsi masalah: Event disiarkan ke satu private channel `laporin` yang mengizinkan semua user aktif, sehingga data laporan (tiket, mesin, line, pelapor, status) dapat diterima pengguna tanpa hak atas laporan tersebut.
+5. Penyebab masalah: Otorisasi channel terlalu longgar dan tidak ada pemetaan penerima per pengguna.
+6. Dampak terhadap pengguna: Kebocoran informasi laporan ke role yang tidak berkepentingan dan potensi toast lintas scope.
+7. Tingkat prioritas: High (P1)
+8. Status: Fixed
+9. Perbaikan yang dilakukan: `broadcastOn()` menghitung penerima berwenang: pelapor, teknisi aktif, Leader/Teknisi dengan penempatan aktif pada line laporan dan permission terkait, serta pemegang `dashboard.analytics`. Channel diubah menjadi `private-laporin.user.{id_user}` dengan otorisasi bahwa id harus sama dengan user login aktif. Frontend berlangganan channel user sendiri memakai meta `user-id`; payload di-escape.
+10. Hasil pengujian: Lulus `test_realtime_event_only_targets_authorized_recipients` (7 assertion); `php -l` dan `npm run build` sukses. Pengiriman WebSocket nyata melalui Reverb belum diuji (NOT VERIFIED).
+
+1. ID bug: BUG-008
+2. Nama fitur atau modul: Scope akses detail laporan dan lampiran
+3. Lokasi file: app/Http/Controllers/LaporanKerusakanController.php
+4. Deskripsi masalah: Semua pemegang permission `laporan.verify`, `laporan.queue`, atau `laporan.repair` dapat membuka detail/unduh lampiran laporan di line mana pun. Leader juga dapat melihat laporan di luar line penempatan aktifnya.
+5. Penyebab masalah: `authorizeReportView()` hanya memeriksa keberadaan permission, bukan kepemilikan/penempatan aktif.
+6. Dampak terhadap pengguna: Pelanggaran least privilege dan scope data role Leader/Teknisi.
+7. Tingkat prioritas: High (P1)
+8. Status: Fixed
+9. Perbaikan yang dilakukan: `authorizeReportView()` membatasi: pelapor selalu boleh; CEO/analytics boleh; Leader harus punya penempatan aktif pada line laporan; Teknisi harus punya penempatan aktif, menjadi teknisi aktif, atau punya riwayat perbaikan pada laporan; selain itu 403. Aturan yang sama melindungi endpoint unduh lampiran.
+10. Hasil pengujian: Lulus `test_leader_and_technician_cannot_view_reports_outside_their_line_scope`, `test_show_and_attachment_are_scoped_to_authorized_roles`.
+
+1. ID bug: BUG-009
+2. Nama fitur atau modul: Edit & pengiriman ulang laporan yang ditolak
+3. Lokasi file: app/Http/Controllers/LaporanKerusakanController.php, resources/views/laporan/form.blade.php, resources/views/laporan/show.blade.php
+4. Deskripsi masalah: Resubmission berisiko mereset nomor tiket/tanggal lapor dan kehilangan riwayat; batas 10 lampiran dan penghapusan lampiran lama belum aman.
+5. Penyebab masalah: Update generik tanpa penguncian status/transaksi dan tanpa mempertahankan field tiket/tanggal.
+6. Dampak terhadap pengguna: Histori laporan rusak dan nomor tiket berubah.
+7. Tingkat prioritas: High (P1)
+8. Status: Fixed
+9. Perbaikan yang dilakukan: Status hanya `ditolak_leader` dan hanya pemilik; tiket dan tanggal lapor tidak diubah; status kembali `menunggu_verifikasi_leader`; total lampiran setelah hapus+unggah maksimal 10; file lama dihapus setelah transaksi sukses; notifikasi revisi ke Leader; semua riwayat verifikasi/perbaikan tetap tersimpan.
+10. Hasil pengujian: Lulus `test_rejected_report_can_be_resubmitted_preserving_ticket_and_history`, `test_resubmission_limits_total_attachments_to_ten`, `test_only_owner_can_edit_rejected_report`, `test_product_field_is_optional_on_create_detail_and_resubmission`.
+
+1. ID bug: BUG-010
+2. Nama fitur atau modul: Laporan kerusakan — validasi mesin/line/duplikasi aktif
+3. Lokasi file: app/Http/Controllers/LaporanKerusakanController.php, resources/views/laporan/form.blade.php
+4. Deskripsi masalah: Mesin dengan laporan aktif belum ditandai/ditolak konsisten; race condition dua laporan pada mesin sama; validasi akses line belum dikunci dalam transaksi.
+5. Penyebab masalah: Pemeriksaan laporan aktif dan scope line dilakukan di luar transaksi/lock.
+6. Dampak terhadap pengguna: Data laporan ganda pada mesin yang sama dan potensi akses mesin lintas line.
+7. Tingkat prioritas: High (P1)
+8. Status: Fixed
+9. Perbaikan yang dilakukan: Penandaan mesin berlaporan aktif pada form; validasi backend dan lock baris mesin (`lockForUpdate`) dalam transaksi; validasi ulang line dalam transaksi; mesin yang sedang diedit dikecualikan dari pemeriksaan bentrok.
+10. Hasil pengujian: Lulus `test_machine_with_active_report_cannot_have_a_new_report`, `test_update_rejects_machine_with_other_active_report`, `test_form_scopes_machines_and_marks_active_machines`, `test_operator_cannot_report_machine_outside_accessible_line`.
+
+1. ID bug: BUG-011
+2. Nama fitur atau modul: Upload lampiran & foto profil
+3. Lokasi file: app/Http/Controllers/LaporanKerusakanController.php, app/Http/Controllers/ProfileController.php, app/Http/Controllers/LaporanKerusakanController.php (lampiran), resources/views/laporan/form.blade.php
+4. Deskripsi masalah: Validasi ukuran/jumlah/tipe lampiran belum konsisten di backend; file yatim berisiko tertinggal bila transaksi gagal; akses lampiran belum dibatasi scope laporan.
+5. Penyebab masalah: Validasi upload belum lengkap dan penyimpanan/penghapusan file belum terkoordinasi dengan transaksi.
+6. Dampak terhadap pengguna: Unggahan berbahaya/besar diterima, penyimpanan penuh file yatim, potensi akses lampiran lintas laporan.
+7. Tingkat prioritas: High (P1)
+8. Status: Fixed
+9. Perbaikan yang dilakukan: Maksimal 10 lampiran, 5 MB per file, format JPG/JPEG/PNG/WEBP/PDF; nama unik di disk public; file baru dihapus jika transaksi gagal; file lama dihapus setelah transaksi sukses; endpoint lampiran memverifikasi kepemilikan laporan dan otorisasi tampilan laporan; penggantian foto profil mempertahankan foto lama hingga sukses.
+10. Hasil pengujian: Lulus `test_operator_can_create_report_with_product_and_uploads`, `test_report_validation_rejects_invalid_uploads_and_accepts_optional_product`, `test_resubmission_limits_total_attachments_to_ten`, `test_show_and_attachment_are_scoped_to_authorized_roles`, `test_profile_photo_replacement_preserves_old_file_on_invalid_upload_and_deletes_after_success`.
+
+1. ID bug: BUG-012
+2. Nama fitur atau modul: Dashboard & laporan CEO
+3. Lokasi file:
+   - app/Http/Controllers/DashboardController.php
+   - app/Http/Controllers/CeoLaporanController.php
+   - resources/views/dashboard/dynamic.blade.php
+   - resources/views/ceo/laporan/index.blade.php
+   - resources/views/ceo/laporan/history.blade.php
+   - resources/views/ceo/laporan/show.blade.php
+4. Deskripsi masalah: Scope dashboard/laporan per role belum konsisten; statistik CEO tidak mengikuti filter aktif; chart tanpa empty state; pencarian dan detail belum menampilkan produk, penyebab, downtime.
+5. Penyebab masalah: Query scope, filter tanggal, dan eager loading belum lengkap.
+6. Dampak terhadap pengguna: Data antar role tercampur, angka dashboard tidak sesuai filter, informasi perbaikan tidak terlihat.
+7. Tingkat prioritas: Medium (P2)
+8. Status: Fixed
+9. Perbaikan yang dilakukan: Scope berbasis penempatan aktif (operator: milik sendiri; leader/teknisi: line penempatan aktif; CEO: global); filter tanggal diterapkan pada statistik, tren, status, top mesin/line, laporan terbaru; statistik CEO mengikuti filter aktif; pencarian mencakup tiket/deskripsi/produk/nama/kode mesin; detail menampilkan produk, penyebab, downtime; chart fallback "Belum ada data"; role tanpa permission laporan tidak menerima komponen laporan.
+10. Hasil pengujian: Lulus seluruh `DashboardAndCeoScopeTest` (termasuk empty chart, expired placement, role scope, export product).
+
+1. ID bug: BUG-013
+2. Nama fitur atau modul: Validasi user/profil/password
+3. Lokasi file:
+   - app/Rules/PhoneNumber.php
+   - app/Rules/StrongPassword.php (yang sudah ada)
+   - app/Http/Controllers/UserController.php
+   - app/Http/Controllers/ProfileController.php
+   - resources/views/partials/password-requirements.blade.php
+   - resources/views/partials/client-validation.blade.php
+   - resources/views/profile/edit.blade.php
+   - resources/views/profile/password.blade.php
+   - resources/views/master/users/form.blade.php
+   - resources/views/master/users/edit.blade.php
+4. Deskripsi masalah: Aturan email/telepon/password/ tanggal lahir belum seragam antara frontend dan backend; nomor telepon belum tervalidasi format; password belum dibatasi 72 karakter dan checklist belum tersedia.
+5. Penyebab masalah: Validasi tersebar dan tidak konsisten.
+6. Dampak terhadap pengguna: Data kontak tidak valid diterima, UX validasi membingungkan, error baru muncul dari backend.
+7. Tingkat prioritas: Medium (P2)
+8. Status: Fixed
+9. Perbaikan yang dilakukan: Rule `PhoneNumber` (8–15 digit, opsional `+`, spasi/tanda hubung/titik/kurung, maks 30), email valid+unik maks 150, password 8–72 dengan huruf besar/kecil/angka, checklist persyaratan password di halaman terkait, validasi klien selaras dengan backend, tanggal lahir sebelum hari ini.
+10. Hasil pengujian: Lulus seluruh `ValidationProfileAndAccessTest`.
+
+1. ID bug: BUG-014
+2. Nama fitur atau modul: Kompatibilitas query/migration SQL
+3. Lokasi file:
+   - database/migrations/2026_09_30_082348_change_hak_akses_to_text_in_roles_table.php
+   - database/migrations/2026_10_24_093333_add_shift_to_operator_lines_table.php
+   - app/Http/Controllers/TeknisiLaporanController.php
+   - app/Http/Controllers/CeoLaporanController.php
+4. Deskripsi masalah: Query/migration memakai sintaks khusus MySQL (`FIELD`, `YEAR`, dsb.) sehingga gagal pada SQLite yang dipakai automated test.
+5. Penyebab masalah: Tidak ada percabangan driver database.
+6. Dampak terhadap pengguna: Test tidak dapat berjalan dan portabilitas database rendah.
+7. Tingkat prioritas: Low (P3)
+8. Status: Fixed
+9. Perbaikan yang dilakukan: Pengurutan urgensi diganti `CASE WHEN` portabel; ekstraksi tahun CEO memakai `strftime` pada SQLite dan `YEAR()` pada MySQL; migration lama tetap memakai langkah MySQL asli saat driver MySQL dan menyesuaikan aman untuk SQLite.
+10. Hasil pengujian: Seluruh test SQLite in-memory lulus; route dan sintaks PHP diperiksa. Eksekusi pada MySQL produksi belum dilakukan (NOT VERIFIED).
+
+1. ID bug: BUG-015
+2. Nama fitur atau modul: Pengalihan teknisi (handover)
+3. Lokasi file: app/Services/Laporan/RepairService.php, app/Http/Controllers/LeaderLaporanController.php
+4. Deskripsi masalah: Pengalihan teknisi perlu memastikan status diizinkan, teknisi baru aktif + permission + penempatan aktif pada line laporan, tidak boleh teknisi yang sama, riwayat lama tetap ada, dan notifikasi ke pihak terkait.
+5. Penyebab masalah: Validasi dan pencatatan belum mencakup seluruh aturan dalam transaksi.
+6. Dampak terhadap pengguna: Potensi pengalihan tidak valid/hilang riwayat.
+7. Tingkat prioritas: High (P1)
+8. Status: Fixed
+9. Perbaikan yang dilakukan: Validasi dalam transaksi + lockForUpdate; cek status, penempatan aktif Leader/Teknisi, status aktif, permission `laporan.repair`, teknisi berbeda; catat `pengalihan_teknisi`; tambah riwayat `pending` untuk teknisi baru; notifikasi teknisi baru, teknisi lama, dan pelapor; audit log dan event.
+10. Hasil pengujian: Lulus `test_leader_handover_updates_active_technician_and_preserves_history`, `test_handover_rejects_technician_without_active_placement`.
+
+1. ID bug: BUG-016
+2. Nama fitur atau modul: Notifikasi WhatsApp
+3. Lokasi file:
+   - app/Services/WhatsApp/WhatsAppService.php
+   - app/Services/Notifications/LaporanNotifier.php
+   - app/Jobs/SendWhatsAppNotificationJob.php
+   - app/Models/WhatsAppNotification.php
+   - config/services.php
+   - .env.example
+4. Deskripsi masalah: Belum ada integrasi terkonfigurasi, idempotensi, dan isolasi kegagalan pengiriman WhatsApp.
+5. Penyebab masalah: Kanal notifikasi hanya database; integrasi eksternal belum dirancang aman.
+6. Dampak terhadap pengguna: Tidak ada notifikasi WhatsApp; bila ditambahkan tanpa isolasi berisiko menggagalkan alur laporan.
+7. Tingkat prioritas: Medium (P2)
+8. Status: Fixed (kode + automated test dengan Http::fake); pengiriman gateway nyata NOT VERIFIED
+9. Perbaikan yang dilakukan: Env opsional (`WHATSAPP_ENABLED`, `WHATSAPP_PROVIDER`, `WHATSAPP_API_URL`, `WHATSAPP_API_TOKEN`, `WHATSAPP_SENDER`, `WHATSAPP_TIMEOUT`, `WHATSAPP_QUEUE`); `WhatsAppService` normalisasi nomor dan cek konfigurasi; tabel `whatsapp_notifications` dengan `event_key` unik; job antrean retry 3x backoff [10,30,60]; status processing basi dapat diambil alih; kegagalan HTTP/gateway tidak menggagalkan laporan; database notification tetap kanal utama; tidak membuat log/job bila gateway belum terkonfigurasi.
+10. Hasil pengujian: Lulus seluruh `WhatsAppNotificationTest` (9 test) dengan `Http::fake`. Tidak ada kredensial nyata yang disimpan di kode/log/dokumen.
+
+1. ID bug: BUG-017
+2. Nama fitur atau modul: Backup & Recovery
+3. Lokasi file: docs/backup-recovery.md (baru)
+4. Deskripsi masalah: Belum ada prosedur backup database, file upload, dan restore yang terdokumentasi.
+5. Penyebab masalah: Dokumentasi operasional belum tersedia.
+6. Dampak terhadap pengguna: Risiko kehilangan data/histori dan recovery tidak terarah.
+7. Tingkat prioritas: Medium (P2)
+8. Status: Fixed untuk dokumentasi / BLOCKED untuk otomatisasi server
+9. Perbaikan yang dilakukan: Menambahkan docs/backup-recovery.md berisi cakupan backup, contoh mysqldump aman tanpa credential di command line, arsip storage/app/public, langkah restore ke staging, penjadwalan cron contoh, keamanan direktori backup, dan verifikasi restore. Tidak ada restore/migrasi destruktif dijalankan.
+10. Hasil pengujian: Verifikasi dilakukan dengan membaca dan memeriksa isi dokumen; tidak ada skrip backup yang dijalankan pada server. Penjadwalan backup otomatis/offsite bergantung pada infrastruktur (BLOCKED).
+
+1. ID bug: BUG-018
+2. Nama fitur atau modul: Pengujian manual frontend/responsif & runtime realtime production
+3. Lokasi file: seluruh Blade/JS/CSS; config broadcasting/reverb
+4. Deskripsi masalah: Pemeriksaan statis (route, view, build) tidak menggantikan uji browser/device nyata dan WebSocket produksi.
+5. Penyebab masalah: Lingkungan sesi audit tidak menyediakan browser/device/ReVerb server produksi.
+6. Dampak terhadap pengguna: Potensi masalah tampilan/responsif/WebSocket yang belum terlihat.
+7. Tingkat prioritas: Medium (P2)
+8. Status: NOT VERIFIED
+9. Perbaikan yang dilakukan: Pemeriksaan kode Blade/JS, route list, build Vite, dan test otomatis komponen; belum ada perbaikan UI menyeluruh tanpa bukti browser.
+10. Hasil pengujian: `npm run build` sukses; belum ada manual browser/device test.
+
+==================================================
+C. NONFUNCTIONAL REQUIREMENTS
+--------------------------------------------------
+
+Format ringkasan (detail lengkap tiap aspek di bawah):
+
+| Aspek | Status Sebelum | Tindakan | Status Sesudah | Bukti Pengujian |
+|---|---|---|---|---|
+| A. Security | Sebagian rentan (scope teknisi/leader, realtime channel, error handler) | Scope antrean/take/view, rethrow HttpException, channel realtime per user, validasi upload & password | IMPLEMENTED (sebagian NOT VERIFIED di runtime) | Test otomatis 60 lulus, npm build, php -l |
+| B. Performance | Query N+1/filter belum konsisten | Eager loading, index migration yang sudah ada, pagination, debounce realtime, query filter terindeks | PARTIALLY IMPLEMENTED | Code review + test fungsional; benchmark produksi belum ada |
+| C. Availability | Health check bawaan ada (/up), error handling sedang | Verifikasi route `/up`; tidak ada endpoint baru yang membocorkan konfigurasi | PARTIALLY IMPLEMENTED | route:list menunjukkan health `/up`; runtime uptime monitoring belum diuji |
+| D. Reliability | Transaksi/lock sebagian belum ada, race condition | lockForUpdate + transaksi pada create/update/take/update repair/handover/verifikasi; file cleanup; queue retry; idempotensi notifikasi | IMPLEMENTED | Test race/duplikasi, retry job, kegagalan WhatsApp |
+| E. Scalability | Pagination ada; export belum efisien | Pagination daftar, eager loading, debounce; export PDF/Excel masih sinkron | PARTIALLY IMPLEMENTED | Test export; load test data besar belum dilakukan |
+| F. Usability | Validasi/feedback/loading/empty state belum konsisten | Checklist password, validasi klien, produk opsional jelas, empty chart, label/error konsisten, tombol loading/double submit bawaan partial | IMPLEMENTED (otomatis) / NOT VERIFIED (manual device) | Build & test; browser manual belum |
+| G. Auditability | Audit log ada, tetapi perubahan status belum semua tercatat | AuditLogger pada create/resubmit/verifikasi/repair/handover/urgensi; before-after, actor, timestamp, metadata | IMPLEMENTED | Test verifikasi/riwayat; audit log access tests |
+| H. Maintainability | Duplikasi validasi/aturan | Rule PhoneNumber/StrongPassword, service layer RepairService/VerificationService/LaporanNotifier, config terpusat, partial validasi | PARTIALLY IMPLEMENTED | php -l, test; refactor besar tidak dilakukan |
+| I. Compatibility | Query MySQL-only gagal di SQLite, encoding view | Query portable, migration aman driver | PARTIALLY IMPLEMENTED | Test SQLite lulus; MySQL/browser nyata belum diuji |
+| J. Backup & Recovery | Belum ada dokumentasi | docs/backup-recovery.md; status otomatis BLOCKED | PARTIALLY IMPLEMENTED | Dokumen diperiksa; restore tidak dijalankan |
+| K. Real-time Data | Channel global berisiko kebocoran | Event hanya ke penerima berwenang; channel private per user; fallback refresh/debounce | PARTIALLY IMPLEMENTED | Test broadcastOn recipients; build; WebSocket Reverb belum diuji |
+| L. Notifications | Database ada; WhatsApp belum ada; retry belum terbukti | Database notification tetap utama; WhatsApp queue idempoten + retry + isolasi kegagalan | PARTIALLY IMPLEMENTED | Test WhatsApp & notifikasi DB; gateway nyata NOT VERIFIED |
+
+Detail per aspek:
+
+A. SECURITY
+- Kondisi sebelum audit: Authorization berbasis permission sebagian, tetapi scope line pada teknisi/leader detail belum ketat; event realtime dikirim ke semua user aktif; controller teknisi menelan HttpException.
+- Hasil pemeriksaan: Route memakai auth + AccessMiddleware; FormRequest authorize; CSRF aktif; ORM Eloquent mencegah SQL injection; Blade meng-escape output; password hashing via Hash; upload divalidasi ulang di backend; file disimpan di disk public dengan nama unik.
+- Masalah ditemukan: BUG-005, BUG-006, BUG-007, BUG-008, BUG-011, BUG-013.
+- Perubahan dilakukan: Perbaikan seluruh bug di atas; tidak menonaktifkan middleware/validation; tepat memakai `Hash::check` untuk konfirmasi password ambil tiket; audit log tidak menyimpan password.
+- Bukti/hasil pengujian: Test otomatis 60 lulus termasuk 403/422 unauthorized, upload invalid, validasi password/email/telepon, dan pembatasan penerima realtime.
+- Status implementasi: IMPLEMENTED (untuk jalur yang diuji). Pemeriksaan penetrasi eksternal/security header runtime belum dilakukan (NOT VERIFIED).
+
+B. PERFORMANCE
+- Kondisi sebelum audit: Sebagian query memakai lazy loading dan query filter belum seragam; export Excel/PDF memakai eager load yang tersedia.
+- Hasil pemeriksaan: Daftar laporan/dashboard/CEO sudah memakai pagination dan eager loading; index tambahan sudah ada pada migration `add_indexes_for_performance`; event realtime memakai debounce 400ms.
+- Masalah ditemukan: Query prioritas MySQL-only (BUG-014), potensi query berulang pada daftar dashboard/CEO diperbaiki dengan eager loading/filter.
+- Perubahan dilakukan: Query portabel; eager loading; mempertahankan pagination; tidak menambah cache kompleks tanpa kebutuhan.
+- Bukti/hasil pengujian: Test fungsional lulus; tidak ada benchmark before/after terukur pada data produksi.
+- Status implementasi: PARTIALLY IMPLEMENTED — optimasi lanjutan (export asinkron, cache statistik, load test) belum diukur.
+
+C. AVAILABILITY
+- Kondisi sebelum audit: Laravel menyediakan health endpoint `/up` melalui `bootstrap/app.php`.
+- Hasil pemeriksaan: Route list memuat health check bawaan; endpoint `dashboard/realtime` dilindungi permission `dashboard.analytics`.
+- Masalah ditemukan: Tidak ada mekanisme monitoring/server health eksternal pada repo; bukan bug kode aplikasi.
+- Perubahan dilakukan: Tidak menambah endpoint yang membocorkan credential/konfigurasi internal; memastikan error HTTP dengan status benar.
+- Bukti/hasil pengujian: `php artisan route:list` sukses; tidak ada uptime monitor eksternal yang dijalankan.
+- Status implementasi: PARTIALLY IMPLEMENTED — aplikasi siap untuk dipantau via `/up`, konfigurasi server/monitoring eksternal BLOCKED.
+
+D. RELIABILITY
+- Kondisi sebelum audit: Beberapa proses multi-tabel belum transaksional penuh.
+- Hasil pemeriksaan: Diperbaiki dengan transaksi dan lockForUpdate pada create/update laporan, pengambilan tiket, update perbaikan, handover, verifikasi awal/akhir, pengalihan lampiran; file upload dibersihkan saat gagal; notifikasi eksternal diisolasi `try/catch`.
+- Masalah ditemukan: Race condition laporan aktif ganda, status macet, file yatim, error HTTP tertelan.
+- Perubahan dilakukan: BUG-001, BUG-005, BUG-006, BUG-010, BUG-011, BUG-015; WhatsApp job retry & idempoten.
+- Bukti/hasil pengujian: Test validasi duplikasi, lock status, transaksi, kegagalan gateway, retry stale processing.
+- Status implementasi: IMPLEMENTED untuk skenario teruji; chaos test database failure belum dilakukan (NOT VERIFIED).
+
+E. SCALABILITY
+- Kondisi sebelum audit: Pagination ada; export berjalan sinkron.
+- Hasil pemeriksaan: Daftar memakai `paginate(12/15)`; query pencarian memakai `like` dan `whereHas`; belum ada bukti kebutuhan load tinggi.
+- Masalah ditemukan: Export besar akan memakan memori/time request; belum diuji data puluhan ribu.
+- Perubahan dilakukan: Menambahkan eager loading dan menjaga pagination; tidak melakukan optimasi berlebihan tanpa bukti.
+- Bukti/hasil pengujian: Test export kecil/berisi berhasil; load test belum.
+- Status implementasi: PARTIALLY IMPLEMENTED — rekomendasi export asinkron via queue untuk data besar.
+
+F. USABILITY
+- Kondisi sebelum audit: Form produk menandai wajib padahal opsional; checklist password belum konsisten; error backend kadang redirect tanpa status jelas; chart kosong tanpa empty state.
+- Hasil pemeriksaan: Form create/edit menampilkan produk opsional dengan hint jelas; error validasi ditampilkan; tombol submit memakai partial loading/double submit; status badge konsisten; empty state chart "Belum ada data"; notifikasi punya halaman/filter baca.
+- Masalah ditemukan: BUG-002, BUG-006, BUG-012, BUG-013.
+- Perubahan dilakukan: Perbaikan seluruh bug tersebut; tidak mengubah desain keseluruhan.
+- Bukti/hasil pengujian: Build Vite sukses, test render view/opsional produk. Manual browser/device belum.
+- Status implementasi: IMPLEMENTED (otomatis) / NOT VERIFIED (manual perangkat & aksesibilitas).
+
+G. AUDITABILITY
+- Kondisi sebelum audit: AuditLogger tersedia dan dipakai sebagian proses.
+- Hasil pemeriksaan: `AuditLogger::record` mencatat aktor, waktu, before/after, metadata, status; dipanggil pada create, resubmit, verifikasi awal/akhir, update perbaikan, handover, ubah urgensi; `verifikasi_laporan` dan `riwayat_perbaikan` menyimpan siapa, kapan, hasil/catatan.
+- Masalah ditemukan: Beberapa perubahan status belum tercatat konsisten sebelum perbaikan (verifikasi akhir, handover, update teknisi).
+- Perubahan dilakukan: Audit log ditambahkan/dipertahankan; tidak ada kredensial yang dicatat; akses halaman audit dibatasi permission `audit.read`.
+- Bukti/hasil pengujian: Test verifikasi/riwayat/audit access; halaman audit route terdaftar dengan middleware access.
+- Status implementasi: IMPLEMENTED.
+
+H. MAINTAINABILITY
+- Kondisi sebelum audit: Logika tersebar di controller, validasi duplikat, query khusus driver.
+- Hasil pemeriksaan: Service layer (`RepairService`, `VerificationService`, `LaporanNotifier`, `WhatsAppService`), rule khusus, config `laporin.php`, partial Blade.
+- Masalah ditemukan: BUG-004 static state, duplikasi aturan validasi, controller teknisi error handling.
+- Perubahan dilakukan: Counter export instance, rule bersama, rethrow HttpException, config status update. Tidak dilakukan refactor besar agar tidak merusak fitur.
+- Bukti/hasil pengujian: `php -l` seluruh file terkait, test lulus.
+- Status implementasi: PARTIALLY IMPLEMENTED — refactor lanjutan controller besar (Leader/User) belum diperlukan/berisiko.
+
+I. COMPATIBILITY
+- Kondisi sebelum audit: Query MySQL-only gagal di SQLite; Blade/JS tampilan standar modern.
+- Hasil pemeriksaan: Tidak ada dependensi baru di luar Composer yang ada; Vite 7 build sukses; Laravel 12/PHP 8.2+.
+- Masalah ditemukan: BUG-014 query tidak portabel.
+- Perubahan dilakukan: Query portable, migration SQLite-safe, JS channel subscription memakai meta user id.
+- Bukti/hasil pengujian: Test SQLite lulus, npm build sukses. Pengujian browser Chrome/Edge/Firefox/Safari dan MySQL nyata belum dilakukan.
+- Status implementasi: PARTIALLY IMPLEMENTED / NOT VERIFIED (browser & MySQL).
+
+J. BACKUP & RECOVERY
+- Kondisi sebelum audit: Tidak ada prosedur backup/restore terdokumentasi.
+- Hasil pemeriksaan: Database MySQL dan file upload di `storage/app/public`; tidak ada skrip backup di repo.
+- Masalah ditemukan: BUG-017.
+- Perubahan dilakukan: `docs/backup-recovery.md` berisi backup database, backup file upload, restore staging, cron contoh, keamanan dan verifikasi. Tidak menjalankan restore/backup destruktif.
+- Bukti/hasil pengujian: Dokumen diperiksa; tidak ada eksekusi skrip di server. Penjadwalan otomatis/offsite bergantung hosting.
+- Status implementasi: PARTIALLY IMPLEMENTED; otomatisasi server BLOCKED.
+
+K. REAL-TIME DATA
+- Kondisi sebelum audit: Laravel Reverb/Echo tersedia, event `LaporanUpdated` broadcast ke channel `laporin` untuk semua user aktif.
+- Hasil pemeriksaan: Event `ShouldBroadcastNow`; JS listen `.laporan.updated`, toast, debounce refresh `/dashboard/realtime` (khusus dashboard data-realtime).
+- Masalah ditemukan: BUG-007 kebocoran penerima; belum ada bukti WebSocket produksi.
+- Perubahan dilakukan: Channel `private-laporin.user.{id}`, otorisasi di `routes/channels.php`, penerima dihitung di `broadcastOn()`, JS berlangganan channel user sendiri, meta `user-id`.
+- Bukti/hasil pengujian: `test_realtime_event_only_targets_authorized_recipients` lulus; `npm run build` sukses. Koneksi Reverb nyata belum diuji (NOT VERIFIED).
+- Status implementasi: PARTIALLY IMPLEMENTED — konfigurasi Reverb production (`REVERB_*`, `BROADCAST_CONNECTION=reverb`, queue worker) perlu diverifikasi di server.
+
+L. NOTIFICATIONS
+- Kondisi sebelum audit: Database notification berjalan; WhatsApp belum ada; idempotensi/retry belum terbukti.
+- Hasil pemeriksaan: `LaporanStatusNotification` database untuk pelapor, Leader line, teknisi; `LaporanNotifier` mengirim DB + WhatsApp opsional; halaman notifikasi dengan filter read/unread, mark all read, mark single read.
+- Masalah ditemukan: BUG-016 (integrasi WhatsApp) dan BUG-007 (toast lintas user).
+- Perubahan dilakukan: WhatsAppService/Job/log table dengan event_key unik, retry, isolasi kegagalan; notifikasi realtime dibatasi penerima berwenang.
+- Bukti/hasil pengujian: 9 test WhatsApp + test notifikasi DB lulus dengan fake gateway; gateway nyata dan worker queue produksi belum diuji.
+- Status implementasi: PARTIALLY IMPLEMENTED — database notification teruji; WhatsApp live NOT VERIFIED.
+
+==================================================
+D. FITUR YANG SUDAH DIPERBAIKI
+--------------------------------------------------
+
+1. Alur Verifikasi Akhir Leader & Perbaikan Ulang Teknisi
+   - File: app/Models/LaporanKerusakan.php, RepairService.php, VerificationService.php, TeknisiLaporanController.php, UpdateRepairRequest.php, LaporanKerusakanController.php (show), resources/views/laporan/show.blade.php, config/laporin.php.
+   - Perubahan: status `pending` sistem-only; `repair_update_statuses`; update status setelah `perbaikan_ulang`; form HTML tampil untuk teknisi penanggung jawab termasuk data lama dengan `id_teknisi_aktif` NULL melalui fallback riwayat perbaikan terakhir; append riwayat; transaksi/lock; HttpException 403/422; notifikasi; verifikasi akhir approve -> `selesai`, reject -> `perbaikan_ulang`; tiket sama; relasi teknisi aktif dipulihkan saat update/penolakan verifikasi.
+   - Hasil pengujian: 16 test `RepairAndVerificationWorkflowTest` (172 assertion) lulus, termasuk siklus rework berulang dan verifikasi HTML form.
+
+2. Field Produk yang Sedang Diproduksi (Opsional)
+   - File: StoreLaporanRequest.php, LaporanKerusakanController.php, resources/views/laporan/form.blade.php, resources/views/laporan/show.blade.php, LaporanExport.php, resources/views/ceo/laporan/pdf.blade.php.
+   - Perubahan: nullable validation, input opsional, fallback `-`, export PDF/Excel menyertakan produk.
+   - Hasil pengujian: 4 test produk/export lulus.
+
+3. Antrean & Scope Teknisi/Leader
+   - File: TeknisiLaporanController.php, RepairService.php, LaporanKerusakanController.php, LaporanNotifier.php.
+   - Perubahan: filter line penempatan aktif, validasi take, authorizeReportView ketat, scope dashboard dan halaman terkait.
+   - Hasil pengujian: test scope dashboard, take tanpa penempatan, view lintas line lulus.
+
+4. Lampiran & Upload
+   - File: LaporanKerusakanController.php, ProfileController.php.
+   - Perubahan: batas 10 file/5MB/tipe, nama unik, cleanup transaksi, delete setelah sukses, akses lampiran terotorisasi.
+   - Hasil pengujian: test upload/resubmission/profile photo lulus.
+
+5. Dashboard & Laporan CEO
+   - File: DashboardController.php, CeoLaporanController.php, view dashboard/ceo terkait.
+   - Perubahan: scope aktif, filter tanggal, statistik sesuai filter, pencarian produk/mesin, detail penyebab/downtime, empty state.
+   - Hasil pengujian: DashboardAndCeoScopeTest lulus.
+
+6. Validasi Profil/User/Password
+   - File: PhoneNumber.php, UserController.php, ProfileController.php, partial validasi & view terkait.
+   - Perubahan: aturan telepon/email/password/ tanggal lahir dan checklist.
+   - Hasil pengujian: ValidationProfileAndAccessTest lulus.
+
+7. Pengalihan Teknisi
+   - File: RepairService.php, LeaderLaporanController.php.
+   - Perubahan: validasi lengkap dalam transaksi, riwayat tetap, notifikasi 3 pihak.
+   - Hasil pengujian: 2 test handover lulus.
+
+8. Realtime Broadcast Terbatas
+   - File: LaporanUpdated.php, routes/channels.php, resources/js/app.js, layouts/app.blade.php.
+   - Perubahan: channel private per pengguna berwenang.
+   - Hasil pengujian: test recipient + build sukses.
+
+9. Notifikasi WhatsApp Opsional
+   - File: WhatsAppService.php, LaporanNotifier.php, SendWhatsAppNotificationJob.php, WhatsAppNotification.php, migration, config/services.php, .env.example.
+   - Perubahan: integrasi opsional, idempotent, retry, isolasi kegagalan.
+   - Hasil pengujian: WhatsAppNotificationTest lulus (fake HTTP).
+
+10. Prosedur Backup & Recovery (dokumentasi)
+    - File: docs/backup-recovery.md.
+    - Perubahan: panduan backup/restore aman.
+    - Hasil pengujian: pemeriksaan dokumen; otomatisasi server belum.
+
+==================================================
+E. FITUR YANG BELUM DIPERBAIKI
+--------------------------------------------------
+
+1. Verifikasi gateway WhatsApp nyata (BUG-016)
+   - Alasan: Memerlukan endpoint/token/provider nyata dan nomor uji; tidak tersedia di lingkungan audit. Nilai credential tidak boleh ditulis ke log.
+   - Risiko: Format respons provider dapat berbeda dari asumsi parsing (Fonnte).
+   - Langkah selanjutnya: Konfigurasi `.env` di staging, jalankan queue worker, uji kirim nyata, periksa tabel `whatsapp_notifications`.
+
+2. Otomatisasi backup & offsite (BUG-017)
+   - Alasan: Bergantung pada server/hosting, akses cron, dan penyimpanan backup eksternal.
+   - Risiko: Backup manual dapat terlewat.
+   - Langkah selanjutnya: Terapkan `docs/backup-recovery.md` di server, uji restore di staging, pasang monitoring kegagalan backup.
+
+3. Verifikasi manual frontend/responsif & WebSocket Reverb produksi (BUG-018)
+   - Alasan: Tidak ada browser/device/ReVerb runtime pada sesi audit.
+   - Risiko: Masalah layout mobile/tablet, aksesibilitas, atau koneksi WebSocket belum terdeteksi.
+   - Langkah selanjutnya: Uji manual desktop/tablet/mobile untuk 6 role, cek console JS, uji notifikasi realtime dengan `php artisan reverb:start` dan `php artisan queue:work`, serta uji `/up`.
+
+4. Eksekusi migration MySQL produksi
+   - Alasan: Semua test berjalan pada SQLite in-memory; larangan menjalankan migration destruktif ke produksi.
+   - Risiko: Perbedaan perilaku MySQL (enum, index, collation) belum terverifikasi.
+   - Langkah selanjutnya: Jalankan `php artisan migrate --pretend` lalu migrasi di staging lebih dulu, backup sebelum migrasi produksi.
+
+==================================================
+F. FITUR YANG PERLU DIKEMBANGKAN
+--------------------------------------------------
+
+1. Export asinkron (queue) untuk laporan berukuran besar + batas periode/streaming, agar tidak membebani request.
+2. Cache statistik dashboard/CEO dengan invalidasi event (tanpa mengubah hasil perhitungan) setelah ada bukti beban.
+3. Notifikasi realtime untuk semua role menggunakan channel per-line/per-user (saat ini channel user sudah ada; subscription frontend hanya satu channel user) dan toast yang disesuaikan konteks.
+4. Testing browser end-to-end (Laravel Dusk/Playwright) dan audit aksesibilitas otomatis, serta monitoring `/up` dan backup otomatis di infrastruktur.
+5. Modul preventive maintenance/pengembangan lanjutan sesuai PRD yang belum menjadi bagian perbaikan ini (tidak diubah tanpa kebutuhan bisnis).
+
+==================================================
+G. DATABASE DAN MIGRATION
+--------------------------------------------------
+
+Tidak ada tabel/kolom/data/histori lama yang dihapus. Seluruh migration baru bersifat aditif dan dapat di-rollback tanpa menyentuh data lain.
+
+Migration baru:
+1. database/migrations/2026_12_16_000001_add_produk_to_laporan_kerusakan_table.php
+   - Menambah kolom `produk` varchar(150) nullable pada `laporan_kerusakan`.
+   - Dampak: data lama tetap aman dengan nilai NULL; ditampilkan sebagai `-`.
+2. database/migrations/2026_12_16_000002_add_penyebab_and_downtime_to_riwayat_perbaikan_table.php
+   - Menambah `penyebab` text nullable dan `downtime_menit` unsigned integer nullable pada `riwayat_perbaikan`.
+   - Dampak: riwayat lama tetap valid; field baru terisi untuk update teknisi baru.
+3. database/migrations/2026_12_16_000003_create_whatsapp_notifications_table.php
+   - Membuat tabel `whatsapp_notifications` dengan `event_key` unik, relasi laporan/user, target, provider, message, status, attempts, error, sent_at, timestamps.
+   - Dampak: tabel baru terisolasi; tidak mengubah tabel notifikasi utama.
+
+Penyesuaian kompatibilitas SQLite pada migration lama:
+- 2026_09_30_082348_change_hak_akses_to_text_in_roles_table.php
+- 2026_10_24_093333_add_shift_to_operator_lines_table.php
+  Keduanya mempertahankan langkah MySQL asli saat driver MySQL dan menyesuaikan langkah aman pada SQLite; tidak menghapus data.
+
+Index/relasi:
+- Index performa yang sudah ada pada migration 2026_11_26_224431_add_indexes_for_performance.php dan foreign key pada 2026_11_26_231222_add_foreign_keys_for_integrity.php dipertahankan.
+- Relasi model: LaporanKerusakan->user/mesin/line/teknisiAktif/verifikasi/riwayatPerbaikan/lampiran; RiwayatPerbaikan->laporan/teknisi; WhatsAppNotification (baru).
+
+Belum diverifikasi: eksekusi `migrate` pada MySQL staging/produksi.
+
+==================================================
+H. TESTING
+--------------------------------------------------
+
+Perintah yang dijalankan:
+- php artisan test
+- php artisan test --filter=...
+- php artisan route:list --except-vendor
+- php -l pada file PHP yang berubah
+- npm run build
+- git diff --check
+
+Hasil akhir automated test:
+- 62 test lulus, 569 assertion, 0 gagal (durasi sekitar 18 detik pada SQLite in-memory).
+- Cakupan utama:
+  - Laporan: create dengan/tanpa produk, validasi upload, scope mesin/line/gedung, duplikasi aktif, resubmission tiket/tanggal/riwayat, batas 10 lampiran, otorisasi edit/show/lampiran, scope view lintas line.
+  - Verifikasi & perbaikan: verifikasi awal, tolak wajib catatan, ambil tiket wajib password, tolak status `pending`, cause/downtime/validasi waktu, update setelah `perbaikan_ulang`, form HTML tampil untuk teknisi berhak pada data lama `id_teknisi_aktif` NULL, update menyimpan & melengkapi teknisi aktif, riwayat lama tidak terhapus + riwayat baru bertambah, resubmit hasil, verifikasi akhir approve/reject, reject berulang memunculkan form kembali, form tersembunyi saat menunggu verifikasi/selesai, tiket sama, 403 teknisi tidak berwenang, 403 tanpa penempatan, 422 status tahap salah.
+  - Handover teknisi: validasi penempatan, riwayat lama + `pending` baru, notifikasi 3 pihak, penolakan teknisi tidak valid.
+  - Realtime: broadcastOn hanya ke penerima berwenang.
+  - Dashboard/CEO: scope role, filter tanggal, pencarian produk/mesin, detail penyebab/downtime, statistik sesuai filter, empty chart, expired placement, export PDF/Excel produk opsional.
+  - Validasi user/profil/password: password lemah ditolak, email/telepon/tanggal lahir, foto profil, akses 6 role.
+  - Produksi per jam: validasi, duplikasi, kepemilikan sesi.
+  - WhatsApp: gateway sukses sekali + log, idempotensi event key, kegagalan gateway tidak menggagalkan laporan, HTTP error, konfigurasi tidak lengkap, nomor invalid, job skip/retry.
+  - ExampleTest aplikasi.
+
+Test yang gagal: 0.
+Test yang belum dapat dilakukan:
+- Manual browser/device (desktop/laptop/tablet/mobile) untuk 6 role: tidak ada browser/device pada sesi.
+- Uji WebSocket Reverb nyata: memerlukan server Reverb + konfigurasi broadcast.
+- Uji gateway WhatsApp nyata: memerlukan credential/endpoint provider.
+- Uji migration MySQL nyata dan restore backup: memerlukan database/server staging; dilarang menjalankan restore/proses destruktif ke produksi.
+
+Error yang ditemukan selama pengujian: satu assertion salah ekspektasi pada test baru (notifikasi teknisi saat approve diharapkan 0 sesuai aturan, bukan 1) — test diperbaiki; setelah itu seluruh suite lulus.
+
+==================================================
+I. CATATAN DEPLOYMENT
+--------------------------------------------------
+
+Konfigurasi environment tambahan pada `.env.example` (nilai credential tidak boleh diisi ke repo/dokumen):
+- `WHATSAPP_ENABLED=false`
+- `WHATSAPP_PROVIDER=fonnte`
+- `WHATSAPP_API_URL=`
+- `WHATSAPP_API_TOKEN=`
+- `WHATSAPP_SENDER=`
+- `WHATSAPP_TIMEOUT=10`
+- `WHATSAPP_QUEUE=default`
+
+Kebutuhan produksi:
+- `.env` produksi: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` benar, `APP_KEY` unik, kredensial database MySQL, `SESSION_DRIVER=database` atau aman lain, `QUEUE_CONNECTION=database` (atau Redis), `CACHE_STORE=database`.
+- Jalankan `php artisan migrate --force` (setelah backup dan uji staging), `php artisan storage:link`.
+- Jalankan queue worker: `php artisan queue:work --queue=default` (sesuaikan `WHATSAPP_QUEUE` dan notifikasi queued).
+- Scheduler bila digunakan: `php artisan schedule:work` / cron `schedule:run`.
+- Realtime (opsional namun sudah dikonfigurasi di frontend): set `BROADCAST_CONNECTION=reverb`, variabel `REVERB_APP_ID/KEY/SECRET/HOST/PORT`, dan variabel `VITE_REVERB_*` saat build; jalankan `php artisan reverb:start`; pastikan endpoint `/broadcasting/auth` mengarah ke channel user.
+- Build frontend: `npm install && npm run build`.
+- Health check: endpoint framework `/up`; arahkan uptime monitor ke sana tanpa mengekspos detail internal.
+- Backup: ikuti `docs/backup-recovery.md`; simpan arsip di luar web root, terenkripsi, retensi dan uji restore berkala.
+- Storage: pastikan `storage/` dan `storage/app/public` dapat ditulis proses PHP/web server; lampiran diakses melalui route terotorisasi `laporan.lampiran`.
+
+==================================================
+J. RIWAYAT PEMBARUAN
+--------------------------------------------------
+
+2026-12-16 — Audit awal & dokumentasi
+- Membuat QUALITY_AUDIT_LOG.txt; audit read-only struktur project, route, middleware, controller, model, migration, service, Blade, konfigurasi, dependency.
+- Status: In Progress.
+
+2026-12-16 — Perbaikan P0/P1 alur verifikasi akhir & teknisi
+- Files: app/Services/Laporan/RepairService.php, app/Services/Laporan/VerificationService.php, app/Http/Controllers/TeknisiLaporanController.php, app/Http/Requests/Teknisi/UpdateRepairRequest.php, config/laporin.php, app/Models/LaporanKerusakan.php, app/Models/RiwayatPerbaikan.php, resources/views/laporan/show.blade.php, routes/web.php.
+- Status: Fixed untuk update status setelah `perbaikan_ulang`, `pending` sistem-only, transaksi/lock, error HTTP, notifikasi, riwayat append.
+
+2026-12-16 — Scope keamanan & realtime
+- Files: app/Http/Controllers/TeknisiLaporanController.php, app/Services/Laporan/RepairService.php, app/Http/Controllers/LaporanKerusakanController.php, app/Events/LaporanUpdated.php, routes/channels.php, resources/js/app.js, resources/views/layouts/app.blade.php.
+- Status: Fixed scope antrean/take/view dan channel realtime per penerima berwenang.
+
+2026-12-16 — Field Produk opsional & export
+- Files: app/Http/Requests/Laporan/StoreLaporanRequest.php, app/Http/Controllers/LaporanKerusakanController.php, resources/views/laporan/form.blade.php, app/Exports/LaporanExport.php, resources/views/ceo/laporan/pdf.blade.php.
+- Status: Fixed validasi nullable, form opsional, tampilan fallback, export PDF/Excel, counter baris export.
+
+2026-12-16 — Nonfungsional & dokumentasi backup
+- Files: docs/backup-recovery.md (baru), tests/Feature/* (tambahan test produk opsional, export, rework, invalid stage, unauthorized, realtime recipient, scope view).
+- Status: Dokumentasi backup selesai; otomatisasi server BLOCKED. WhatsApp live NOT VERIFIED.
+
+2026-12-16 — Verifikasi akhir sesi
+- Perintah: php artisan test (62 passed, 569 assertions), php artisan route:list (116 routes), php -l semua file PHP berubah, npm run build, git diff --check (bersih).
+- Status: Automated testing lulus; manual browser/device, MySQL produksi, gateway WhatsApp nyata, dan WebSocket Reverb produksi NOT VERIFIED; otomatisasi backup BLOCKED.
+
+2026-12-16 — Perbaikan BUG-001: form update status Teknisi pada `perbaikan_ulang` (legacy `id_teknisi_aktif = NULL`), versi minimal
+- Files yang berubah untuk perbaikan ini: app/Services/Laporan/RepairService.php, app/Http/Controllers/TeknisiLaporanController.php, app/Http/Requests/Teknisi/UpdateRepairRequest.php, resources/views/laporan/show.blade.php, tests/Feature/RepairAndVerificationWorkflowTest.php, QUALITY_AUDIT_LOG.txt.
+- Akar masalah: data laporan nyata berstatus `perbaikan_ulang` memiliki `id_teknisi_aktif = NULL`; otorisasi update dan query antrean/filter teknisi hanya membaca kolom tersebut, sementara visibilitas Blade hanya membaca riwayat terakhir.
+- Perubahan minimal: fallback riwayat perbaikan terakhir pada otorisasi update (plus pengisian `id_teknisi_aktif` saat update), query antrean/filter teknisi, dan visibilitas form Blade (utamakan `id_teknisi_aktif`, fallback riwayat terakhir). Validasi status update memakai `repair_update_statuses`.
+- Sengaja tidak diubah: model (tanpa helper baru), VerificationService (tanpa backfill tambahan), struktur form/halaman detail, skema database, nomor tiket, permission, status, dan riwayat. Tidak ada menu/halaman/form/tabel/status baru.
+- Test: 2 test regresi baru + penguatan assertion HTML form tersembunyi/teknisi lain; `RepairAndVerificationWorkflowTest` 16 passed (172 assertions); suite penuh 62 passed (569 assertions), 0 gagal; `php artisan route:list` 116 routes; `php -l` file PHP terkait lolos; `npm run build` sukses; `git diff --check` bersih.
+- Verifikasi data nyata (read-only): laporan `LPN-20261025034747-671` status `perbaikan_ulang`, `id_teknisi_aktif = NULL`, riwayat terakhir `id_user` = 10 (`kamael`); penanggung jawab terurai = 10; user 11 bukan penanggung jawab.
+- Status akhir BUG-001: Fixed (frontend + backend + automated regression test lulus); perubahan minimal tanpa komponen tidak perlu.
+
+2026-12-17 — Restorasi tampilan Update Status Perbaikan sesuai kode asli
+- Masalah: implementasi saat ini memiliki field tambahan `penyebab`/`downtime_menit` pada form dan timeline, validasi/persistensi serta perhitungan downtime otomatis di backend, dan dropdown status memakai `repair_update_statuses` alih-alih `repair_statuses`; kode asli yang diberikan pengguna tidak memiliki tambahan tersebut. `git diff --cached` kosong.
+- File diubah ronde ini: resources/views/laporan/show.blade.php, app/Http/Requests/Teknisi/UpdateRepairRequest.php, app/Services/Laporan/RepairService.php, tests/Feature/RepairAndVerificationWorkflowTest.php, QUALITY_AUDIT_LOG.txt. (app/Http/Controllers/TeknisiLaporanController.php tidak diubah; fallback riwayat dari ronde sebelumnya tetap.)
+- Tampilan: form dikembalikan ke struktur kode asli (judul, keterangan, field, placeholder, grid, tombol, info box); dropdown memakai `config('laporin.repair_statuses')` dengan opsi `pending` disembunyikan; input penyebab/downtime dan baris timeline tambahan dihapus; logika `$isCurrentTeknisi` tetap `id_teknisi_aktif` prioritas + fallback riwayat terakhir saat NULL. Hero, Informasi Laporan, Timeline, form take/verifikasi tidak diubah; Produk & Lampiran dari pekerjaan lain dipertahankan.
+- Backend: `UpdateRepairRequest` menghapus rules/pesan penyebab/downtime (tetap `repair_update_statuses`); `RepairService::update()` menghapus persistensi penyebab/downtime dan downtime otomatis (tetap validasi status, otorisasi + backfill `id_teknisi_aktif`, riwayat append, notifikasi).
+- Penambahan sebelumnya yang dikembalikan: field penyebab/downtime (form/timeline/request/service) dan dropdown `repair_update_statuses` di Blade. Kolom/migration/model fillable penyebab/downtime tetap untuk data lama/CEO view.
+- Test: test baru `test_active_technician_reference_takes_priority_over_latest_history`; test diperbarui untuk field asli, tidak tersimpannya field tambahan, dan opsi `pending` tidak tersedia. `RepairAndVerificationWorkflowTest` 17 passed (205 assertions); suite penuh 63 passed (602 assertions), 0 gagal; `php -l` file PHP terkait lolos; route:list 116 route; `npm run build` sukses; `git diff --check` bersih.
+- Status: Selesai; manual browser/device/MySQL produksi/WhatsApp nyata/WebSocket Reverb tetap NOT VERIFIED/BLOCKED seperti sebelumnya.
+
+2026-12-17 - Verifikasi lintas penempatan Leader (verifikasi awal lintas line, kepemilikan verifikasi akhir permanen, riwayat aktual)
+- Akar masalah:
+  - Antrean, aksi verifikasi awal/akhir, riwayat, dan akses detail Leader diikat pada `id_line_produksi` dan penempatan aktif (`leaderLines`), sehingga Leader berwenang tidak dapat memverifikasi laporan dari line lain atau setelah pindah line.
+  - Identitas verifikator tidak dipakai untuk menentukan siapa yang berhak melakukan verifikasi akhir; Leader lain pada line laporan dapat mengambil alih, dan riwayat tidak menampilkan identitas Leader sebenarnya.
+- Aturan lintas penempatan baru:
+  - Leader aktif dengan `laporan.verify` dapat melihat antrean verifikasi awal dan melakukan verifikasi awal untuk laporan dari line mana pun tanpa syarat penempatan aktif.
+  - Verifikasi akhir hanya boleh dilakukan oleh Leader yang tercatat `id_leader` pada `verifikasi_awal` berstatus `disetujui` terbaru (urut `id_verifikasi DESC`); Leader lain ditolak 403 di controller dan service, meski ditempatkan pada line laporan.
+  - Penolakan verifikasi awal bukan dasar kepemilikan verifikasi akhir; bila belum ada `verifikasi_awal` disetujui, tidak ada yang dapat melakukan verifikasi akhir.
+  - Akses detail (`authorizeReportView`): Leader dengan `laporan.verify` boleh membuka laporan pada antrean `menunggu_verifikasi_leader` dari line mana pun, atau laporan yang memiliki riwayat `verifikasi_laporan` dengan `id_leader` dirinya; di luar itu syarat penempatan aktif line tetap. Pemilik `laporan.final_verify` juga dapat membuka detail laporan yang menjadi tanggung jawab akhirnya. Pembatasan teknisi/operator, CEO/analitik, dan pelapor tidak dilonggarkan.
+- Mekanisme pemilik dan verifikasi akhir:
+  - Helper `LaporanKerusakan::approvedInitialVerifierId()` dan `isFinalVerificationOwner(int $userId)` menurunkan pemilik dari riwayat `verifikasi_laporan` aktual (bukan penempatan/relasi cache), sehingga tetap berlaku setelah pindah line dan siklus `perbaikan_ulang` berulang.
+  - `VerificationService::verifyInitial()` dan `verifyFinal()` memvalidasi status aktif + permission; `verifyFinal()` memeriksa ulang kepemilikan di dalam transaksi `lockForUpdate` sebelum mengubah status dan menambah riwayat.
+  - Form verifikasi akhir di `laporan/show.blade.php` hanya tampil untuk pemilik; aksi POST tetap ditolak backend.
+- Perubahan riwayat:
+  - `LeaderLaporanController@history()` tidak lagi memfilter line penempatan dan tidak mewajibkan penempatan aktif; tetap memakai `whereHas('verifikasi', id_leader = user)` sehingga satu laporan tidak duplikat meski ada banyak catatan verifikasi (query `exists`).
+  - Eager load `verifikasiAwal.leader` dan `verifikasiAkhir.leader`; tabel/card riwayat menampilkan nama Leader aktual dan hasil verifikasi awal/akhir.
+  - Riwayat verifikasi tetap append-only: setiap siklus akhir (ditolak/disetujui) menambah baris `verifikasi_akhir` dengan `id_leader` pemilik; tidak ada penghapusan/perubahan data lama.
+- File diubah pada ronde ini: app/Models/LaporanKerusakan.php, app/Services/Laporan/VerificationService.php, app/Http/Controllers/LeaderLaporanController.php, app/Http/Controllers/LaporanKerusakanController.php, resources/views/laporan/show.blade.php, resources/views/leader/index.blade.php, resources/views/leader/history.blade.php, tests/Feature/RepairAndVerificationWorkflowTest.php, tests/Feature/LaporanKerusakanWorkflowTest.php, tests/Feature/DashboardAndCeoScopeTest.php, QUALITY_AUDIT_LOG.txt.
+- Test ditambahkan/diperbarui:
+  - Baru: tests/Feature/LeaderCrossPlacementVerificationTest.php (7 test) mencakup (1) verifikasi awal lintas line + antrean/detail, (2) verifikasi akhir tetap oleh Leader A setelah pindah ke Line C, (3) Leader B pada Line B ditolak 403 dan tidak mengambil alih, (4) riwayat satu laporan menampilkan identitas Leader A meski pindah line, (5) siklus perbaikan ulang berulang (4 riwayat verifikasi oleh Leader A, Leader B tetap 403, tiket/riwayat teknisi tetap), (6) keamanan: Leader tanpa `laporan.verify`, akun nonaktif, teknisi, dan operator ditolak di endpoint verifikasi; antrean teknisi tetap sesuai penempatan.
+  - Diperbarui: `RepairAndVerificationWorkflowTest` (fixture verifikasi akhir diberi `verifikasi_awal` disetujui; test lintas penempatan), `LaporanKerusakanWorkflowTest` (antrean awal lintas line vs non-antrean/teknisi tetap terbatas), `DashboardAndCeoScopeTest` (dashboard tetap ter-scope penempatan, antrean verifikasi tetap dapat diakses tanpa penempatan aktif).
+- Hasil pengujian: `php artisan test` 70 passed (735 assertions), 0 gagal; `LeaderCrossPlacementVerificationTest` 7 passed; `php -l` file PHP terkait lolos; `php artisan route:list --except-vendor` 116 route; `npm run build` sukses; `git diff --check` bersih.
+- Perubahan skema database: TIDAK ADA migration/kolom/tabel/status baru; memakai `verifikasi_laporan` yang ada (`id_verifikasi`, `id_laporan_kerusakan`, `id_leader`, `jenis_verifikasi`, `hasil_verifikasi`, `catatan_verifikasi`).
+- Fitur diubah: antrean/aksi verifikasi awal Leader lintas line, aturan akses detail Leader, kepemilikan verifikasi akhir, tampilan form verifikasi akhir, query dan tampilan identitas riwayat Leader.
+- Fitur dipertahankan: permission `laporan.verify`/`laporan.final_verify` (tidak diberikan ke role lain), pembatasan penempatan teknisi/operator dan dashboard/antrean teknisi, alur take alih teknisi dan handover/urgensi Leader tetap berbasis penempatan, alur dan riwayat perbaikan teknisi, status laporan, nomor tiket/relasi, riwayat verifikasi lama, serta modul lain.
+- Status: Selesai untuk otomatisasi/backend/frontend; manual browser/device, MySQL produksi, gateway WhatsApp nyata, dan WebSocket Reverb produksi tetap NOT VERIFIED/BLOCKED.
+
+2026-12-17 - Perbaikan lampiran rusak `/laporan/370/lampiran/39` (byte output sebelum `<?php` merusak respons biner)
+- Akar masalah:
+  - `config/laporin.php` diawali byte LF (`0A`) sebelum `<?php`. File config dimuat setiap request sehingga newline tersebut keluar sebelum body respons.
+  - Pada respons streaming lampiran, `Content-Length` mengikuti ukuran file fisik (474823 byte), sehingga body aktual terkirim sebagai `0A` + 474822 byte pertama file: signature JPEG bergeser (`0A FF D8 ...`) dan byte EOI `FF D9` terpotong menjadi `... FF`. Browser gagal men-decode gambar (tampilan rusak/latar hitam).
+  - Data/berkas nyata sebenarnya benar: `lampiran_laporan` id 39 milik laporan 370, `file_path = laporan/kerusakan/jnJb9TrTXeETNqwRmrnjAn8hFDX9jSHbuNQLKRQE.jpg`, `file_type = image/jpeg`; file fisik ada di disk `public`, ukuran 474823 byte, JPEG valid 3543x2362. `public/storage` tidak ada bukan penyebab karena lampiran dialirkan lewat route terotorisasi `laporan.lampiran`.
+- Bukti HTTP live sebelum perbaikan: status 200, `Content-Type: image/jpeg`, `Content-Length: 474823`, tetapi body diawali `0A`, berakhir `FF` (tanpa `D9`), SHA-256 respons `e28b4572...` berbeda dari file fisik `566c5a5f...`.
+- Perbaikan:
+  - `config/laporin.php`: menghapus byte LF di awal file agar tidak ada output sebelum `<?php`.
+  - `app/Http/Controllers/LaporanKerusakanController.php` (`lampiran()`): trim/guard `file_path` kosong dan file hilang -> 404; tetap memakai MIME tersimpan; fallback deteksi MIME dari isi hanya bila `file_type` kosong/generik (`application/octet-stream`/`binary/octet-stream`); tetap `inline`, tetap memeriksa `authorizeReportView()` dan kecocokan `id_laporan_kerusakan` (404 lintas laporan).
+  - Lampiran tetap dialirkan melalui route `laporan.lampiran` (`routes/web.php`) dengan middleware permission yang sama dan link detail/form (`resources/views/laporan/show.blade.php`, `resources/views/laporan/form.blade.php`) tanpa melonggarkan otorisasi.
+  - Regression test baru: `tests/Feature/LampiranLaporanEndpointTest.php` (7 test) mencakup penjaga config tanpa output awal, JPG/JPEG/PNG/WEBP/PDF (status 200, `Content-Type`, `Content-Disposition: inline`, body byte-per-byte, `nosniff`), lampiran legacy dengan path lama serta fallback MIME kosong/generik, link detail + akses Leader/CEO, file hilang 404, operator lain/teknisi line lain 403, guest redirect login, dan isolasi lintas laporan 404.
+  - File sementara `tests/Feature/TempRealLampiranTest.php` dihapus; tidak ada perubahan skema database, tidak ada data/file lampiran yang dihapus.
+- Bukti HTTP live sesudah perbaikan untuk `/laporan/370/lampiran/39`: status 200, `Content-Type: image/jpeg`, `Content-Length: 474823`, `Content-Disposition: inline; filename=jnJb9TrTXeETNqwRmrnjAn8hFDX9jSHbuNQLKRQE.jpg`, `X-Content-Type-Options: nosniff`; body diawali `FF D8 FF E0 ...`, diakhiri `... FF D9`; SHA-256 respons sama persis dengan file fisik `566C5A5F6BDB86A1BA74420E82DF9750BBD152C1D7DF3620C8CEC823B2B2202F`.
+- Hasil pengujian: `LampiranLaporanEndpointTest` 7 passed (67 assertions); gabungan dengan `LaporanKerusakanWorkflowTest` 19 passed (160 assertions); `php artisan test` penuh 77 passed (802 assertions), 0 gagal; `php -l` pada config/controller/test yang diubah lolos; `git diff --check` bersih.
+- Status: Fixed dan terverifikasi pada HTTP live endpoint nyata serta automated test. Manual browser/device dan MySQL produksi tetap NOT VERIFIED/BLOCKED seperti sebelumnya.
+
+==================================================

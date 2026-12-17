@@ -37,7 +37,7 @@
                     Verifikasi Leader
                 </h2>
                 <p data-reveal class="mt-3 max-w-2xl text-sm text-slate-500 sm:text-base">
-                    Tinjau dan verifikasi laporan kerusakan dari area penempatan Anda.
+                    Tinjau dan verifikasi laporan kerusakan dari seluruh line produksi.
                 </p>
             </div>
         </div>

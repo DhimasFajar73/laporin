@@ -832,13 +832,17 @@
         // 4. Laporan per status
         const statusCtx = document.getElementById('dashboardStatusChart');
         if (statusCtx) {
+            const statusLabels = @json($finalStatusLabels);
+            const statusData = @json($finalStatusData);
+            const hasStatusData = statusData.length > 0;
+
             new Chart(statusCtx, {
                 type: 'bar',
                 data: {
-                    labels: @json($finalStatusLabels),
+                    labels: hasStatusData ? statusLabels : ['Belum ada data'],
                     datasets: [{
                         label: 'Jumlah Laporan',
-                        data: @json($finalStatusData),
+                        data: hasStatusData ? statusData : [0],
                         backgroundColor: 'rgba(99, 102, 241, 0.85)',
                         borderRadius: 10, borderSkipped: false, maxBarThickness: 26
                     }]
@@ -890,13 +894,14 @@
         if (topMachinesCtx) {
             const machineLabels = {!! json_encode($topMachines->map(fn($item) => $item->mesin?->nama_mesin ?? 'Mesin tidak tersedia')) !!};
             const machineData = {!! json_encode($topMachines->pluck('total')) !!};
+            const hasMachineData = machineData.length > 0;
 
             new Chart(topMachinesCtx, {
                 type: 'bar',
                 data: {
-                    labels: machineLabels,
+                    labels: hasMachineData ? machineLabels : ['Belum ada data'],
                     datasets: [{
-                        label: 'Jumlah Laporan', data: machineData,
+                        label: 'Jumlah Laporan', data: hasMachineData ? machineData : [0],
                         backgroundColor: 'rgba(239, 68, 68, 0.85)',
                         borderRadius: 10, borderSkipped: false, maxBarThickness: 24
                     }]
@@ -920,13 +925,14 @@
         if (topLinesCtx) {
             const lineLabels = {!! json_encode($topLines->map(fn($item) => $item->line?->nama_line_produksi ?? 'Line tidak tersedia')) !!};
             const lineData = {!! json_encode($topLines->pluck('total')) !!};
+            const hasLineData = lineData.length > 0;
 
             new Chart(topLinesCtx, {
                 type: 'bar',
                 data: {
-                    labels: lineLabels,
+                    labels: hasLineData ? lineLabels : ['Belum ada data'],
                     datasets: [{
-                        label: 'Jumlah Laporan', data: lineData,
+                        label: 'Jumlah Laporan', data: hasLineData ? lineData : [0],
                         backgroundColor: 'rgba(99, 102, 241, 0.85)',
                         borderRadius: 10, borderSkipped: false, maxBarThickness: 24
                     }]

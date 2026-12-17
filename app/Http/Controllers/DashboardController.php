@@ -91,9 +91,9 @@ class DashboardController extends Controller
             $mesinQuery = Mesin::query();
             $attentionQuery = Mesin::with('line.gedung')->whereIn('kondisi_mesin', ['rusak_ringan', 'rusak_berat']);
 
-            // Jika Leader, filter hanya mesin di line-nya
+            // Jika Leader, filter hanya mesin di line penempatan aktifnya
             if ($isLeader) {
-                $lineIds = $user->leaderLines()->pluck('id_line_produksi')->toArray();
+                $lineIds = $this->activePlacementLineIds($user, 'leaderLines');
                 $mesinQuery->whereIn('id_line_produksi', $lineIds);
                 $attentionQuery->whereIn('id_line_produksi', $lineIds);
             }
@@ -107,7 +107,7 @@ class DashboardController extends Controller
 
             if ($user->hasPermission('dashboard.machines_attention')) {
                 $machinesAttention = $attentionQuery
-                    ->orderByRaw("FIELD(kondisi_mesin, 'rusak_berat', 'rusak_ringan')")
+                    ->orderByRaw("CASE kondisi_mesin WHEN 'rusak_berat' THEN 1 WHEN 'rusak_ringan' THEN 2 ELSE 3 END ASC")
                     ->limit(8)->get();
             }
         }
@@ -301,7 +301,9 @@ class DashboardController extends Controller
                 'laporan_kerusakan.id_laporan_kerusakan'
             )
             ->select(DB::raw(
-                'AVG(TIMESTAMPDIFF(MINUTE, laporan_kerusakan.tanggal_lapor, verifikasi_laporan.created_at)) as avg_minutes'
+                DB::connection()->getDriverName() === 'sqlite'
+                    ? 'AVG((julianday(verifikasi_laporan.created_at) - julianday(laporan_kerusakan.tanggal_lapor)) * 1440) as avg_minutes'
+                    : 'AVG(TIMESTAMPDIFF(MINUTE, laporan_kerusakan.tanggal_lapor, verifikasi_laporan.created_at)) as avg_minutes'
             ))
             ->value('avg_minutes');
 
@@ -312,6 +314,26 @@ class DashboardController extends Controller
             'totalWeek'        => $weeklyActivity->sum('count'),
             'avgVerifyMinutes' => $avgVerifyMinutes,
         ];
+    }
+
+    private function activePlacementLineIds(User $user, string $relation): array
+    {
+        $today = now()->toDateString();
+
+        return $user->{$relation}()
+            ->where(function ($query) use ($today) {
+                $query->whereNull('tanggal_bergabung')
+                    ->orWhereDate('tanggal_bergabung', '<=', $today);
+            })
+            ->where(function ($query) use ($today) {
+                $query->whereNull('tanggal_berakhir')
+                    ->orWhereDate('tanggal_berakhir', '>=', $today);
+            })
+            ->pluck('id_line_produksi')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
     }
 
     private function reportScopeFor(User $user): ?Builder
@@ -327,12 +349,12 @@ class DashboardController extends Controller
         }
 
         if ($user->hasProfile('leader_area') || $roleName === 'leader area' || $user->hasPermission('laporan.verify')) {
-            $lineIds = $user->leaderLines()->pluck('id_line_produksi')->map(fn ($id) => (int) $id)->unique()->values()->all();
+            $lineIds = $this->activePlacementLineIds($user, 'leaderLines');
             return LaporanKerusakan::query()->whereIn('id_line_produksi', $lineIds);
         }
 
         if ($user->hasProfile('teknisi') || $roleName === 'teknisi') {
-            $lineIds = $user->teknisiLines()->pluck('id_line_produksi')->map(fn ($id) => (int) $id)->unique()->values()->all();
+            $lineIds = $this->activePlacementLineIds($user, 'teknisiLines');
             return LaporanKerusakan::query()->whereIn('id_line_produksi', $lineIds);
         }
 

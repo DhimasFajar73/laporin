@@ -43,6 +43,7 @@
                 <th style="width: 90px;">Pelapor</th>
                 <th style="width: 120px;">Mesin</th>
                 <th style="width: 110px;">Line / Gedung</th>
+                <th style="width: 100px;">Produk</th>
                 <th style="width: 60px;">Urgensi</th>
                 <th style="width: 70px;">Status</th>
             </tr>
@@ -71,12 +72,13 @@
                             <div style="color:#94a3b8; font-size:7.5px;">{{ $item->line->gedung->nama_gedung }}</div>
                         @endif
                     </td>
+                    <td>{{ $item->produk ?: '-' }}</td>
                     <td>{{ $item->urgencyLabel() }}</td>
                     <td><span class="badge {{ $statusClass }}">{{ $item->statusLabel() }}</span></td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="8" class="empty">Tidak ada data sesuai filter.</td>
+                    <td colspan="9" class="empty">Tidak ada data sesuai filter.</td>
                 </tr>
             @endforelse
         </tbody>

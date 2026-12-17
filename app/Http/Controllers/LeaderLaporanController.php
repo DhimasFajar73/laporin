@@ -147,8 +147,6 @@ class LeaderLaporanController extends Controller
 
     public function index(Request $request)
     {
-        $this->ensureActivePlacement();
-
         $assignedLineIds = $this->assignedLineIds();
 
         $query = LaporanKerusakan::with([
@@ -156,11 +154,7 @@ class LeaderLaporanController extends Controller
             'mesin',
             'line.gedung',
             'teknisiAktif',
-        ])
-            ->whereIn(
-                'id_line_produksi',
-                $assignedLineIds
-            );
+        ]);
 
         // Pencarian laporan.
         if ($request->filled('search')) {
@@ -266,12 +260,7 @@ class LeaderLaporanController extends Controller
 
         $gedungs = Gedung::orderBy('nama_gedung')->get();
 
-        $lines = LineProduksi::whereIn(
-            'id_line_produksi',
-            $assignedLineIds
-        )
-            ->orderBy('kode_line')
-            ->get();
+        $lines = LineProduksi::orderBy('kode_line')->get();
 
         return view('leader.index', [
             'laporan' => $laporan,
@@ -424,9 +413,6 @@ class LeaderLaporanController extends Controller
         VerifyLaporanRequest $request,
         LaporanKerusakan $laporan
     ) {
-        $this->ensureActivePlacement();
-        $this->ensureReportPlacement($laporan);
-
         abort_unless(
             $laporan->status_laporan === 'menunggu_verifikasi_leader',
             422,
@@ -457,13 +443,16 @@ class LeaderLaporanController extends Controller
         VerifyLaporanRequest $request,
         LaporanKerusakan $laporan
     ) {
-        $this->ensureActivePlacement();
-        $this->ensureReportPlacement($laporan);
-
         abort_unless(
             $laporan->status_laporan === 'menunggu_verifikasi_selesai',
             422,
             'Laporan ini tidak sedang menunggu verifikasi akhir.'
+        );
+
+        abort_unless(
+            $laporan->isFinalVerificationOwner((int) auth()->user()->id_user),
+            403,
+            'Hanya Leader yang menyetujui verifikasi awal yang dapat melakukan verifikasi akhir.'
         );
 
         $this->verificationService->verifyFinal(
@@ -720,8 +709,6 @@ class LeaderLaporanController extends Controller
 
     public function history(Request $request)
     {
-        $this->ensureActivePlacement();
-
         $user = auth()->user();
 
         $assignedLineIds = $this->assignedLineIds();
@@ -738,6 +725,7 @@ class LeaderLaporanController extends Controller
                         $user->id_user
                     );
                 },
+                'verifikasiAwal.leader',
 
                 'verifikasiAkhir' => function ($query) use ($user) {
                     $query->where(
@@ -745,11 +733,8 @@ class LeaderLaporanController extends Controller
                         $user->id_user
                     );
                 },
+                'verifikasiAkhir.leader',
             ])
-            ->whereIn(
-                'id_line_produksi',
-                $assignedLineIds
-            )
             ->whereHas('verifikasi', function ($query) use ($user) {
                 $query->where(
                     'id_leader',
@@ -855,12 +840,7 @@ class LeaderLaporanController extends Controller
 
         $gedungs = Gedung::orderBy('nama_gedung')->get();
 
-        $lines = LineProduksi::whereIn(
-            'id_line_produksi',
-            $assignedLineIds
-        )
-            ->orderBy('kode_line')
-            ->get();
+        $lines = LineProduksi::orderBy('kode_line')->get();
 
         return view('leader.history', [
             'laporan' => $laporan,

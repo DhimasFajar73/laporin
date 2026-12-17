@@ -135,7 +135,7 @@
                         <label class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Pencarian</label>
                         <div class="relative">
                             <i data-lucide="search" class="{{ $ico }}"></i>
-                            <input type="text" name="search" value="{{ $search }}" placeholder="Cari tiket..." class="{{ $in }} pl-10 pr-4 text-xs">
+                            <input type="text" name="search" value="{{ $search }}" placeholder="Cari tiket, mesin, produk..." class="{{ $in }} pl-10 pr-4 text-xs">
                         </div>
                     </div>
 
@@ -187,6 +187,7 @@
                                 <td class="px-3 py-3 align-middle">
                                     <div class="min-w-0">
                                         <p class="truncate font-medium text-slate-800">{{ $item->mesin?->nama_mesin ?? '-' }}</p>
+                                        <p class="text-[10px] text-slate-400">Produk: {{ $item->produk ?: '-' }}</p>
                                         <p class="text-[10px] text-slate-400">{{ $item->line?->nama_line_produksi ?? '-' }} · {{ $item->line?->gedung?->nama_gedung ?? '-' }}</p>
                                     </div>
                                 </td>

@@ -6,24 +6,35 @@ use App\Events\LaporanUpdated;
 use App\Models\LaporanKerusakan;
 use App\Models\User;
 use App\Models\VerifikasiLaporan;
-use App\Notifications\LaporanStatusNotification;
+use App\Services\Notifications\LaporanNotifier;
 use App\Support\AuditLogger;
 use Illuminate\Support\Facades\DB;
 
 class VerificationService
 {
+    public function __construct(
+        protected LaporanNotifier $notifier
+    ) {}
+
     /**
      * Verifikasi awal oleh Leader.
      */
     public function verifyInitial(LaporanKerusakan $laporan, array $data, User $leader): LaporanKerusakan
     {
+        abort_unless(
+            $leader->isActive()
+                && $leader->hasPermission('laporan.verify'),
+            403,
+            'Anda tidak memiliki hak untuk melakukan verifikasi awal.'
+        );
+
         $before = $laporan->toArray();
 
         $newStatus = $data['hasil_verifikasi'] === 'disetujui'
             ? 'disetujui_leader'
             : 'ditolak_leader';
 
-        DB::transaction(function () use ($laporan, $data, $newStatus, $leader) {
+        $verifikasi = DB::transaction(function () use ($laporan, $data, $newStatus, $leader) {
             $laporanTerkunci = LaporanKerusakan::whereKey($laporan->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -42,7 +53,7 @@ class VerificationService
 
             $laporanTerkunci->update($perubahan);
 
-            VerifikasiLaporan::create([
+            return VerifikasiLaporan::create([
                 'id_laporan_kerusakan' => $laporanTerkunci->id_laporan_kerusakan,
                 'id_leader' => $leader->id_user,
                 'jenis_verifikasi' => 'verifikasi_awal',
@@ -75,15 +86,17 @@ class VerificationService
             actorId: $leader->id_user,
         );
 
-        $laporan->user?->notify(
-            new LaporanStatusNotification(
+        if ($laporan->user) {
+            $this->notifier->notify(
+                $laporan->user,
                 $laporan,
-                'Laporan ' . $laporan->nomor_tiket . ' ' . $laporan->statusLabel() . '.'
-            )
-        );
+                'Laporan ' . $laporan->nomor_tiket . ' ' . $laporan->statusLabel() . '.',
+                'verifikasi_awal:' . $verifikasi->id_verifikasi
+            );
+        }
 
         if ($newStatus === 'disetujui_leader') {
-            $this->notifyAllTeknisi($laporan);
+            $this->notifyAllTeknisi($laporan, $verifikasi);
         }
 
         event(new LaporanUpdated($laporan, 'leader_verification'));
@@ -96,13 +109,21 @@ class VerificationService
      */
     public function verifyFinal(LaporanKerusakan $laporan, array $data, User $leader): LaporanKerusakan
     {
+        abort_unless(
+            $leader->isActive()
+                && $leader->hasPermission('laporan.verify')
+                && $leader->hasPermission('laporan.final_verify'),
+            403,
+            'Anda tidak memiliki hak untuk melakukan verifikasi akhir.'
+        );
+
         $before = $laporan->toArray();
 
         $newStatus = $data['hasil_verifikasi'] === 'disetujui'
             ? 'selesai'
             : 'perbaikan_ulang';
 
-        DB::transaction(function () use ($laporan, $data, $newStatus, $leader) {
+        $verifikasi = DB::transaction(function () use ($laporan, $data, $newStatus, $leader) {
             $laporanTerkunci = LaporanKerusakan::whereKey($laporan->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -113,9 +134,17 @@ class VerificationService
                 'Status laporan telah berubah. Muat ulang halaman.'
             );
 
+            abort_unless(
+                $laporanTerkunci->isFinalVerificationOwner(
+                    (int) $leader->id_user
+                ),
+                403,
+                'Hanya Leader yang menyetujui verifikasi awal yang dapat melakukan verifikasi akhir.'
+            );
+
             $laporanTerkunci->update(['status_laporan' => $newStatus]);
 
-            VerifikasiLaporan::create([
+            return VerifikasiLaporan::create([
                 'id_laporan_kerusakan' => $laporanTerkunci->id_laporan_kerusakan,
                 'id_leader' => $leader->id_user,
                 'jenis_verifikasi' => 'verifikasi_akhir',
@@ -148,31 +177,48 @@ class VerificationService
             actorId: $leader->id_user,
         );
 
-        $laporan->user?->notify(
-            new LaporanStatusNotification(
+        if ($laporan->user) {
+            $this->notifier->notify(
+                $laporan->user,
                 $laporan,
-                'Laporan ' . $laporan->nomor_tiket . ' ' . $laporan->statusLabel() . '.'
-            )
-        );
+                'Laporan ' . $laporan->nomor_tiket . ' ' . $laporan->statusLabel() . '.',
+                'verifikasi_akhir:' . $verifikasi->id_verifikasi
+            );
+        }
+
+        if ($newStatus === 'perbaikan_ulang' && $laporan->id_teknisi_aktif) {
+            $teknisi = User::find($laporan->id_teknisi_aktif);
+
+            if ($teknisi) {
+                $this->notifier->notify(
+                    $teknisi,
+                    $laporan,
+                    'Laporan ' . $laporan->nomor_tiket . ' dikembalikan untuk perbaikan ulang.',
+                    'verifikasi_akhir:' . $verifikasi->id_verifikasi
+                );
+            }
+        }
 
         event(new LaporanUpdated($laporan, 'leader_final_verification'));
 
         return $laporan;
     }
 
-    protected function notifyAllTeknisi(LaporanKerusakan $laporan): void
-    {
+    protected function notifyAllTeknisi(
+        LaporanKerusakan $laporan,
+        VerifikasiLaporan $verifikasi
+    ): void {
         User::whereHas('role', function ($query) {
             $query->where('nama_role', 'Teknisi');
         })
             ->where('status_aktif', true)
             ->get()
-            ->each(function ($teknisi) use ($laporan) {
-                $teknisi->notify(
-                    new LaporanStatusNotification(
-                        $laporan,
-                        'Ada laporan baru untuk antrean Teknisi: ' . $laporan->nomor_tiket
-                    )
+            ->each(function ($teknisi) use ($laporan, $verifikasi) {
+                $this->notifier->notify(
+                    $teknisi,
+                    $laporan,
+                    'Ada laporan baru untuk antrean Teknisi: ' . $laporan->nomor_tiket,
+                    'antrean_teknisi:' . $verifikasi->id_verifikasi
                 );
             });
     }

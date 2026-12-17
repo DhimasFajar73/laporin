@@ -32,6 +32,24 @@ class TeknisiLaporanController extends Controller
             ->values();
     }
 
+    private function constrainToResponsibleTechnician($query, int $userId): void
+    {
+        // Data lama dapat memiliki id_teknisi_aktif NULL; penanggung jawab
+        // diambil dari riwayat perbaikan terakhir.
+        $query->where(function ($q) use ($userId) {
+            $q->where('id_teknisi_aktif', $userId)
+                ->orWhere(function ($legacy) use ($userId) {
+                    $legacy->whereNull('id_teknisi_aktif')
+                        ->whereRaw(
+                            '(SELECT rp.id_user FROM riwayat_perbaikan rp
+                              WHERE rp.id_laporan_kerusakan = laporan_kerusakan.id_laporan_kerusakan
+                              ORDER BY rp.id_riwayat DESC LIMIT 1) = ?',
+                            [$userId]
+                        );
+                });
+        });
+    }
+
     private function prioritizeAssignedLines($query)
     {
         $placements = TeknisiLine::with([
@@ -164,10 +182,18 @@ class TeknisiLaporanController extends Controller
             'mesin',
             'line.gedung',
             'teknisiAktif',
-        ])->where(function ($q) use ($userId) {
+        ])->where(function ($q) use ($userId, $myLineIds) {
 
-            // Tiket antrean yang belum diambil.
-            $q->where('status_laporan', 'disetujui_leader')
+            // Tiket antrean yang belum diambil, dibatasi pada line penempatan aktif.
+            $q->where(function ($q2) use ($myLineIds) {
+                $q2->where('status_laporan', 'disetujui_leader');
+
+                if (empty($myLineIds)) {
+                    $q2->whereRaw('1 = 0');
+                } else {
+                    $q2->whereIn('id_line_produksi', $myLineIds);
+                }
+            })
 
                 // Tiket yang menjadi tanggung jawab teknisi login.
                 ->orWhere(function ($q2) use ($userId) {
@@ -177,8 +203,8 @@ class TeknisiLaporanController extends Controller
                         'menunggu_sparepart',
                         'sedang_diperbaiki',
                         'perbaikan_ulang',
-                    ])
-                        ->where('id_teknisi_aktif', $userId);
+                    ]);
+                    $this->constrainToResponsibleTechnician($q2, $userId);
                 });
         });
 
@@ -215,11 +241,11 @@ class TeknisiLaporanController extends Controller
                     'dalam_pengecekan',
                     'menunggu_sparepart',
                     'sedang_diperbaiki',
-                ])
-                    ->where('id_teknisi_aktif', $userId);
+                ]);
+                $this->constrainToResponsibleTechnician($query, $userId);
             } elseif ($request->status === 'perbaikan_ulang') {
-                $query->where('status_laporan', 'perbaikan_ulang')
-                    ->where('id_teknisi_aktif', $userId);
+                $query->where('status_laporan', 'perbaikan_ulang');
+                $this->constrainToResponsibleTechnician($query, $userId);
             }
         }
 
@@ -229,7 +255,13 @@ class TeknisiLaporanController extends Controller
             $query->orderBy('updated_at', 'asc');
         } elseif ($request->sort === 'prioritas') {
             $query->orderByRaw(
-                "FIELD(tingkat_urgensi, 'kritis', 'tinggi', 'sedang', 'rendah') ASC"
+                "CASE tingkat_urgensi
+                    WHEN 'kritis' THEN 1
+                    WHEN 'tinggi' THEN 2
+                    WHEN 'sedang' THEN 3
+                    WHEN 'rendah' THEN 4
+                    ELSE 5
+                END ASC"
             );
         } else {
             $query->orderByDesc('updated_at');
@@ -274,6 +306,8 @@ class TeknisiLaporanController extends Controller
                 'success',
                 'Laporan berhasil diambil.'
             );
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            throw $e;
         } catch (\Throwable $e) {
             return back()->withErrors([
                 'laporan' => $e->getMessage(),
@@ -296,6 +330,8 @@ class TeknisiLaporanController extends Controller
                 'success',
                 'Status perbaikan berhasil diperbarui.'
             );
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            throw $e;
         } catch (\Throwable $e) {
             return back()->with(
                 'warning',

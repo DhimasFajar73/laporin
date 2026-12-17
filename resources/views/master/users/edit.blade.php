@@ -427,10 +427,15 @@
                                    name="password_baru"
                                    id="password_baru"
                                    minlength="8"
+                                   maxlength="72"
                                    autocomplete="new-password"
                                    required
                                    class="{{ $in }} pl-11 pr-4">
                         </div>
+                        @error('password_baru')
+                            <p class="{{ $err }}">{{ $message }}</p>
+                        @enderror
+                        @include('partials.password-requirements', ['field' => 'password_baru'])
                     </div>
 
                     {{-- KONFIRMASI --}}
@@ -442,6 +447,7 @@
                                    name="password_baru_confirmation"
                                    id="password_baru_confirmation"
                                    minlength="8"
+                                   maxlength="72"
                                    autocomplete="new-password"
                                    required
                                    class="{{ $in }} pl-11 pr-4">

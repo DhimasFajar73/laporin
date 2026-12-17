@@ -178,9 +178,11 @@
                                 <label for="email" class="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-500">Email</label>
                                 <div class="relative">
                                     <i data-lucide="mail" class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
-                                    <input type="email" name="email" id="email" value="{{ old('email', $user->email) }}"
+                                    <input type="email" name="email" id="email" value="{{ old('email', $user->email) }}" maxlength="150" autocomplete="email"
+                                           placeholder="contoh@email.com"
                                            class="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm font-semibold text-slate-900 transition focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900">
                                 </div>
+                                <p class="mt-1.5 text-[11px] text-slate-500">Gunakan format email valid, contoh: nama@domain.com.</p>
                                 @error('email')
                                     <p class="mt-1.5 text-xs font-medium text-red-600">{{ $message }}</p>
                                 @enderror
@@ -191,9 +193,11 @@
                                 <label for="nomor_telepon" class="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-500">Nomor Telepon</label>
                                 <div class="relative">
                                     <i data-lucide="phone" class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
-                                    <input type="text" name="nomor_telepon" id="nomor_telepon" value="{{ old('nomor_telepon', $user->nomor_telepon) }}"
+                                    <input type="text" name="nomor_telepon" id="nomor_telepon" data-validate-phone value="{{ old('nomor_telepon', $user->nomor_telepon) }}" maxlength="30" autocomplete="tel"
+                                           placeholder="Contoh: 081234567890"
                                            class="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm font-semibold text-slate-900 transition focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900">
                                 </div>
+                                <p class="mt-1.5 text-[11px] text-slate-500">8-15 digit angka. Boleh menggunakan spasi, tanda hubung, titik, kurung, atau awalan +.</p>
                                 @error('nomor_telepon')
                                     <p class="mt-1.5 text-xs font-medium text-red-600">{{ $message }}</p>
                                 @enderror
@@ -269,4 +273,5 @@
 
 @push('scripts')
     @include('partials.motion')
+    @include('partials.client-validation')
 @endpush
