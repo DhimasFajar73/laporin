@@ -726,3 +726,22 @@ J. RIWAYAT PEMBARUAN
 - Status: Selesai untuk otomatisasi/backend/frontend dan pengujian SQLite in-memory; verifikasi manual browser/device, database MySQL produksi, gateway WhatsApp nyata, dan WebSocket Reverb produksi tetap NOT VERIFIED/BLOCKED seperti sebelumnya.
 
 ==================================================
+
+2026-12-17 - Kolom & filter Gedung pada Daftar Mesin dan filter Gedung pada Arsip Mesin (Maintenance Support)
+- File diubah dan alasannya:
+  - `app/Http/Controllers/MesinController.php`: `index()` membaca filter `gedung`, menerapkan filter relasi database sebelum paginasi, memuat opsi `gedungs` dari tabel `gedung`; `arsip()` menerima request, mendukung pencarian `search` dan filter `gedung`, menerapkan keduanya sebelum paginasi, menambahkan `withQueryString()`, dan memuat opsi `gedungs` hanya dari gedung yang memiliki mesin terarsip.
+  - `resources/views/mesin/index.blade.php`: menambahkan kolom tabel `Gedung` di samping `Line` dengan fallback `-`, menambahkan dropdown `Semua Gedung` + opsi dinamis, mempertahankan nilai terpilih, dan memasukkan `gedung` ke `$hasFilter`.
+  - `resources/views/mesin/arsip.blade.php`: menambahkan toolbar pencarian dan dropdown `Semua Gedung` + opsi dari data arsip, mempertahankan nilai terpilih, tombol Reset Filter, dan pesan kosong kontekstual saat filter aktif.
+  - `tests/Feature/MaintenanceSupportMesinGedungTest.php`: regression test baru untuk 12 skenario (kolom Gedung, nama gedung benar, fallback `-` tanpa error, dropdown Daftar Mesin, hasil filter, kombinasi search/kondisi, paginasi mempertahankan filter, reset, dropdown Arsip, filter Arsip, kombinasi search Arsip + penolakan mesin aktif, paginasi/reset Arsip, serta kontrol akses role).
+  - `QUALITY_AUDIT_LOG.txt`: menambahkan entri audit ini tanpa menghapus riwayat sebelumnya.
+- Relasi/kolom database yang dipakai (tanpa skema baru): `mesin.id_line_produksi` -> `line_produksi.id_line_produksi`, `line_produksi.id_gedung` -> `gedung.id_gedung`, dan `gedung.nama_gedung`; eager loading `line.gedung` dipertahankan agar tidak N+1. Filter `gedung` memakai `whereHas('line', id_gedung = ...)` di query database; opsi filter Daftar Mesin dibaca dari tabel `gedung`, opsi Arsip Mesin dibaca dari relasi mesin berstatus `onlyTrashed()`.
+- Perilaku Daftar Mesin: kolom Gedung tampil dari `$m->line?->gedung?->nama_gedung` dengan `-` bila line/gedung kosong; dropdown berisi `Semua Gedung`; filter dapat digabung dengan `search` dan `kondisi`; nilai terpilih dan parameter filter dipertahankan pada paginasi (`withQueryString()`), dan tautan Reset mengembalikan daftar tanpa filter serta menyembunyikan tombol reset.
+- Perilaku Arsip Mesin: hanya mesin terarsip (`onlyTrashed()`) yang tampil/filter; dropdown `Semua Gedung` bersumber dari gedung yang benar-benar memiliki mesin arsip; filter `gedung` dan `search` diterapkan sebelum paginasi; parameter dipertahankan di tautan halaman (`withQueryString()`), nilai terpilih tetap tampil, Reset Filter mengembalikan tampilan awal, dan mesin aktif tidak ikut tampil.
+- Hasil pengujian:
+  - `php artisan test tests/Feature/MaintenanceSupportMesinGedungTest.php`: 12 passed (106 assertions), 0 gagal.
+  - `php artisan test` penuh: 103 passed (1083 assertions), 0 gagal, durasi sekitar 72 detik.
+  - `php -l` pada `app/Http/Controllers/MesinController.php` dan `tests/Feature/MaintenanceSupportMesinGedungTest.php`: tidak ada syntax error; `git diff --check`: bersih.
+- Perubahan skema database: TIDAK ADA migration, tabel, kolom, route, atau perubahan aturan akses baru; perilaku tambah/edit/hapus/arsip/restore mesin tidak diubah. Modul lampiran dan antrean global Teknisi sebelumnya tetap tidak diubah.
+- Status: Selesai untuk otomatisasi/backend/frontend dan pengujian SQLite in-memory; verifikasi manual browser/device, database MySQL produksi, gateway WhatsApp nyata, dan WebSocket Reverb produksi tetap NOT VERIFIED/BLOCKED seperti sebelumnya.
+
+==================================================

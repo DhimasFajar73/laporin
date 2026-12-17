@@ -7,7 +7,12 @@
 
 @section('content')
 @php
+    $hasFilter = request()->filled('search')
+        || request()->filled('gedung');
+
     $card = 'rounded-3xl border border-slate-200/70 bg-white shadow-sm';
+    $in   = 'w-full rounded-xl border border-slate-200 bg-white py-2.5 text-sm text-slate-900 transition focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900';
+    $ico  = 'pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400';
     $th   = 'px-3 py-3 text-left text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap';
 @endphp
 
@@ -44,6 +49,42 @@
     {{-- MAIN CARD --}}
     <section class="{{ $card }}">
         <div class="p-4 sm:p-6">
+
+            {{-- TOOLBAR + FILTER --}}
+            <form method="GET" action="{{ route('mesin.arsip') }}" class="mb-5 rounded-2xl border border-slate-200 bg-slate-50/50 p-3">
+                <div class="flex flex-col gap-3 lg:flex-row lg:items-center">
+                    <div class="relative flex-1">
+                        <i data-lucide="search" class="{{ $ico }}"></i>
+                        <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari kode atau nama mesin..."
+                               autocomplete="off" class="{{ $in }} pl-11 pr-4">
+                    </div>
+
+                    <div class="relative w-full shrink-0 lg:w-48">
+                        <i data-lucide="building-2" class="{{ $ico }} z-10"></i>
+                        <select name="gedung" class="{{ $in }} appearance-none pl-11 pr-10">
+                            <option value="">Semua Gedung</option>
+                            @foreach($gedungs as $g)
+                                <option value="{{ $g->id_gedung }}" {{ (string) request('gedung') === (string) $g->id_gedung ? 'selected' : '' }}>{{ $g->nama_gedung }}</option>
+                            @endforeach
+                        </select>
+                        <i data-lucide="chevron-down" class="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+                    </div>
+
+                    <div class="flex shrink-0 items-center gap-2 mt-2 lg:mt-0">
+                        <button type="submit" class="inline-flex w-full lg:w-auto items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800">
+                            <i data-lucide="search" class="h-4 w-4"></i>
+                            <span>Cari</span>
+                        </button>
+
+                        @if($hasFilter)
+                            <a href="{{ route('mesin.arsip') }}" title="Reset Filter"
+                               class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900">
+                                <i data-lucide="rotate-ccw" class="h-4 w-4"></i>
+                            </a>
+                        @endif
+                    </div>
+                </div>
+            </form>
 
             <div class="-mx-4 overflow-x-auto border-t border-slate-100 sm:mx-0">
                 <table class="table-standard w-full min-w-[860px] text-sm sm:min-w-0">
@@ -116,7 +157,13 @@
                                         <span class="flex h-16 w-16 items-center justify-center rounded-3xl bg-slate-50">
                                             <i data-lucide="archive" class="h-8 w-8"></i>
                                         </span>
-                                        <p class="text-sm">Tidak ada mesin di arsip.</p>
+                                        <p class="text-sm">
+                                            @if($hasFilter)
+                                                Tidak ditemukan mesin arsip sesuai filter.
+                                            @else
+                                                Tidak ada mesin di arsip.
+                                            @endif
+                                        </p>
                                     </div>
                                 </td>
                             </tr>

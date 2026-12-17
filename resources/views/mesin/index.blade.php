@@ -10,7 +10,8 @@
     $user = auth()->user();
 
     $hasFilter = request()->filled('search')
-        || request()->filled('kondisi');
+        || request()->filled('kondisi')
+        || request()->filled('gedung');
 
     $card = 'rounded-3xl border border-slate-200/70 bg-white shadow-sm';
     $in   = 'w-full rounded-xl border border-slate-200 bg-white py-2.5 text-sm text-slate-900 transition focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900';
@@ -84,6 +85,17 @@
                         <i data-lucide="chevron-down" class="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
                     </div>
 
+                    <div class="relative w-full shrink-0 lg:w-48">
+                        <i data-lucide="building-2" class="{{ $ico }} z-10"></i>
+                        <select name="gedung" class="{{ $in }} appearance-none pl-11 pr-10">
+                            <option value="">Semua Gedung</option>
+                            @foreach($gedungs as $g)
+                                <option value="{{ $g->id_gedung }}" {{ (string) request('gedung') === (string) $g->id_gedung ? 'selected' : '' }}>{{ $g->nama_gedung }}</option>
+                            @endforeach
+                        </select>
+                        <i data-lucide="chevron-down" class="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+                    </div>
+
                     <div class="flex shrink-0 items-center gap-2 mt-2 lg:mt-0">
                         <button type="submit" class="inline-flex w-full lg:w-auto items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800">
                             <i data-lucide="search" class="h-4 w-4"></i>
@@ -108,6 +120,7 @@
                             <th class="{{ $th }}">Kode</th>
                             <th class="{{ $th }}">Nama Mesin</th>
                             <th class="{{ $th }}">Line</th>
+                            <th class="{{ $th }}">Gedung</th>
                             <th class="{{ $th }}">Kondisi</th>
                             <th class="{{ $th }}">Tanggal Instalasi</th>
                             <th class="{{ $th }} text-right">Aksi</th>
@@ -164,6 +177,17 @@
                                 </td>
 
                                 <td class="px-3 py-3 align-middle">
+                                    @if($m->line?->gedung?->nama_gedung)
+                                        <span class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-700">
+                                            <i data-lucide="building-2" class="h-3 w-3"></i>
+                                            {{ $m->line->gedung->nama_gedung }}
+                                        </span>
+                                    @else
+                                        <span class="text-xs text-slate-400">-</span>
+                                    @endif
+                                </td>
+
+                                <td class="px-3 py-3 align-middle">
                                     <span class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full {{ $badgeClass }} px-2.5 py-1 text-[10px] font-semibold">
                                         <span class="h-1.5 w-1.5 rounded-full {{ $dotClass }}"></span>
                                         {{ $kondisiLabel }}
@@ -203,7 +227,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="py-14 text-center">
+                                <td colspan="7" class="py-14 text-center">
                                     <div class="flex flex-col items-center gap-2 text-slate-400">
                                         <span class="flex h-16 w-16 items-center justify-center rounded-3xl bg-slate-50">
                                             <i data-lucide="cpu" class="h-8 w-8"></i>

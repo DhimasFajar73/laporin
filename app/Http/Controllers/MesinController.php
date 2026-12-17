@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Gedung;
 use App\Models\LineProduksi;
 use App\Models\Mesin;
 use App\Support\AuditLogger;
@@ -17,25 +18,49 @@ class MesinController extends Controller
     |--------------------------------------------------------------------------
     */
 
+    private function applySearchFilter($query, string $search): void
+    {
+        if ($search === '') {
+            return;
+        }
+
+        $query->where(function ($q) use ($search) {
+            $q->where('kode_mesin', 'like', "%{$search}%")
+                ->orWhere('nama_mesin', 'like', "%{$search}%")
+                ->orWhereHas('line', function ($lineQuery) use ($search) {
+                    $lineQuery->where(
+                        'nama_line_produksi',
+                        'like',
+                        "%{$search}%"
+                    );
+                });
+        });
+    }
+
+    private function applyGedungFilter($query, ?int $gedungId): void
+    {
+        if ($gedungId === null) {
+            return;
+        }
+
+        $query->whereHas('line', function ($lineQuery) use ($gedungId) {
+            $lineQuery->where('id_gedung', $gedungId);
+        });
+    }
+
     public function index(Request $request)
     {
         $search = trim((string) $request->input('search', ''));
         $kondisi = $request->input('kondisi');
+        $gedungId = $request->filled('gedung')
+            ? (int) $request->input('gedung')
+            : null;
 
-        $mesin = Mesin::with('line.gedung')
-            ->when($search !== '', function ($query) use ($search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('kode_mesin', 'like', "%{$search}%")
-                        ->orWhere('nama_mesin', 'like', "%{$search}%")
-                        ->orWhereHas('line', function ($lineQuery) use ($search) {
-                            $lineQuery->where(
-                                'nama_line_produksi',
-                                'like',
-                                "%{$search}%"
-                            );
-                        });
-                });
-            })
+        $query = Mesin::with('line.gedung');
+        $this->applySearchFilter($query, $search);
+        $this->applyGedungFilter($query, $gedungId);
+
+        $mesin = $query
             ->when($kondisi !== null && $kondisi !== '', function ($query) use ($kondisi) {
                 $query->where('kondisi_mesin', $kondisi);
             })
@@ -43,7 +68,9 @@ class MesinController extends Controller
             ->paginate(12)
             ->withQueryString();
 
-        return view('mesin.index', compact('mesin'));
+        $gedungs = Gedung::orderBy('nama_gedung')->get();
+
+        return view('mesin.index', compact('mesin', 'gedungs'));
     }
 
 
@@ -422,14 +449,31 @@ class MesinController extends Controller
     |
     */
 
-    public function arsip()
+    public function arsip(Request $request)
     {
-        $mesin = Mesin::onlyTrashed()
-            ->with('line.gedung')
-            ->orderByDesc('deleted_at')
-            ->paginate(10);
+        $search = trim((string) $request->input('search', ''));
+        $gedungId = $request->filled('gedung')
+            ? (int) $request->input('gedung')
+            : null;
 
-        return view('mesin.arsip', compact('mesin'));
+        $query = Mesin::onlyTrashed()->with('line.gedung');
+        $this->applySearchFilter($query, $search);
+        $this->applyGedungFilter($query, $gedungId);
+
+        $mesin = $query
+            ->orderByDesc('deleted_at')
+            ->paginate(10)
+            ->withQueryString();
+
+        // Pilihan filter mengikuti gedung yang benar-benar memiliki mesin arsip.
+        $gedungs = Gedung::query()
+            ->whereHas('lines.mesins', function ($query) {
+                $query->onlyTrashed();
+            })
+            ->orderBy('nama_gedung')
+            ->get();
+
+        return view('mesin.arsip', compact('mesin', 'gedungs'));
     }
 
 
