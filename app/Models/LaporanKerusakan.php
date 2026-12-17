@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Models\User;
@@ -143,6 +144,46 @@ class LaporanKerusakan extends Model
             'id_laporan_kerusakan',
             'id_laporan_kerusakan'
         );
+    }
+
+    /**
+     * Penanggung jawab utama adalah id_teknisi_aktif. Data lama yang belum
+     * memiliki kolom tersebut memakai teknisi pada riwayat perbaikan terakhir.
+     */
+    public function responsibleTechnicianId(): ?int
+    {
+        if ($this->id_teknisi_aktif !== null) {
+            return (int) $this->id_teknisi_aktif;
+        }
+
+        $idUser = $this->riwayatPerbaikan()
+            ->orderByDesc('id_riwayat')
+            ->value('id_user');
+
+        return $idUser !== null ? (int) $idUser : null;
+    }
+
+    public function isResponsibleTechnician(int $userId): bool
+    {
+        return $this->responsibleTechnicianId() === $userId;
+    }
+
+    public function scopeResponsibleTechnician(
+        Builder $query,
+        int $userId
+    ): Builder {
+        return $query->where(function ($q) use ($userId) {
+            $q->where('id_teknisi_aktif', $userId)
+                ->orWhere(function ($legacy) use ($userId) {
+                    $legacy->whereNull('id_teknisi_aktif')
+                        ->whereRaw(
+                            '(SELECT rp.id_user FROM riwayat_perbaikan rp
+                              WHERE rp.id_laporan_kerusakan = laporan_kerusakan.id_laporan_kerusakan
+                              ORDER BY rp.id_riwayat DESC LIMIT 1) = ?',
+                            [$userId]
+                        );
+                });
+        });
     }
 
     public function statusLabel(): string

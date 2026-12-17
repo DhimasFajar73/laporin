@@ -242,9 +242,7 @@ class RepairAndVerificationWorkflowTest extends TestCase
 
         $this->actingAs($otherTeknisi)
             ->get(route('laporan.show', $laporan))
-            ->assertOk()
-            ->assertDontSee('Update Status Perbaikan')
-            ->assertDontSee('name="status_pekerjaan"', false);
+            ->assertForbidden();
 
         $this->actingAs($otherTeknisi)
             ->from(route('laporan.show', $laporan))
@@ -281,9 +279,7 @@ class RepairAndVerificationWorkflowTest extends TestCase
 
         $this->actingAs($otherTeknisi)
             ->get(route('laporan.show', $laporan))
-            ->assertOk()
-            ->assertDontSee('Update Status Perbaikan')
-            ->assertDontSee('name="status_pekerjaan"', false);
+            ->assertForbidden();
 
         $this->actingAs($otherTeknisi)
             ->get(route('teknisi.laporan.index'))
@@ -415,7 +411,7 @@ class RepairAndVerificationWorkflowTest extends TestCase
         $this->assertSame(1, $this->operator->notifications()->count());
     }
 
-    public function test_handover_rejects_technician_without_active_placement(): void
+    public function test_handover_allows_active_technician_without_placement_on_report_line(): void
     {
         $unplacedTeknisi = $this->makeUser('Teknisi');
 
@@ -427,12 +423,25 @@ class RepairAndVerificationWorkflowTest extends TestCase
         $this->actingAs($this->leader)
             ->post(route('leader.laporan.handover', $laporan), [
                 'id_teknisi_baru' => $unplacedTeknisi->id_user,
-                'alasan' => 'Pengalihan tidak valid.',
+                'alasan' => 'Pengalihan lintas penempatan.',
             ])
-            ->assertStatus(422);
+            ->assertRedirect(route('leader.laporan.show', $laporan->id_laporan_kerusakan))
+            ->assertSessionHas('success');
 
-        $this->assertSame($this->teknisi->id_user, $laporan->fresh()->id_teknisi_aktif);
-        $this->assertSame(0, PengalihanTeknisi::count());
+        $fresh = $laporan->fresh();
+        $this->assertSame($unplacedTeknisi->id_user, $fresh->id_teknisi_aktif);
+        $this->assertSame('sedang_diperbaiki', $fresh->status_laporan);
+        $this->assertDatabaseHas('pengalihan_teknisi', [
+            'id_laporan_kerusakan' => $laporan->id_laporan_kerusakan,
+            'id_teknisi_lama' => $this->teknisi->id_user,
+            'id_teknisi_baru' => $unplacedTeknisi->id_user,
+            'id_leader' => $this->leader->id_user,
+        ]);
+        $this->assertDatabaseHas('riwayat_perbaikan', [
+            'id_laporan_kerusakan' => $laporan->id_laporan_kerusakan,
+            'id_user' => $unplacedTeknisi->id_user,
+            'status_pekerjaan' => 'pending',
+        ]);
     }
 
     public function test_final_approval_closes_ticket_and_preserves_history(): void
@@ -857,9 +866,7 @@ class RepairAndVerificationWorkflowTest extends TestCase
 
         $this->actingAs($otherTeknisi)
             ->get(route('laporan.show', $laporan))
-            ->assertOk()
-            ->assertDontSee('Update Status Perbaikan')
-            ->assertDontSee('name="status_pekerjaan"', false);
+            ->assertForbidden();
 
         $this->actingAs($otherTeknisi)
             ->post(route('teknisi.laporan.update', $laporan), [
@@ -873,7 +880,7 @@ class RepairAndVerificationWorkflowTest extends TestCase
         $this->assertSame(1, RiwayatPerbaikan::count());
     }
 
-    public function test_technician_without_active_placement_cannot_take_ticket(): void
+    public function test_technician_without_active_placement_can_take_global_queue_ticket(): void
     {
         $unplacedTeknisi = $this->makeUser('Teknisi');
 
@@ -883,11 +890,16 @@ class RepairAndVerificationWorkflowTest extends TestCase
 
         $this->actingAs($unplacedTeknisi)
             ->post(route('teknisi.laporan.take', $laporan), ['password' => 'Password123'])
-            ->assertForbidden();
+            ->assertSessionHas('success');
 
-        $this->assertSame('disetujui_leader', $laporan->fresh()->status_laporan);
-        $this->assertNull($laporan->fresh()->id_teknisi_aktif);
-        $this->assertSame(0, RiwayatPerbaikan::count());
+        $fresh = $laporan->fresh();
+        $this->assertSame('diambil_teknisi', $fresh->status_laporan);
+        $this->assertSame($unplacedTeknisi->id_user, $fresh->id_teknisi_aktif);
+        $this->assertDatabaseHas('riwayat_perbaikan', [
+            'id_laporan_kerusakan' => $laporan->id_laporan_kerusakan,
+            'id_user' => $unplacedTeknisi->id_user,
+            'status_pekerjaan' => 'pending',
+        ]);
     }
 
     public function test_realtime_event_only_targets_authorized_recipients(): void

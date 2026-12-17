@@ -47,10 +47,7 @@
 
     $statusAktifTeknisi = ['diambil_teknisi', 'dalam_pengecekan', 'menunggu_sparepart', 'sedang_diperbaiki', 'perbaikan_ulang'];
     
-    $lastRiwayat = $laporan->riwayatPerbaikan()->latest('id_riwayat')->first();
-    $isCurrentTeknisi = $laporan->id_teknisi_aktif !== null
-        ? (int) $laporan->id_teknisi_aktif === (int) $user->id_user
-        : ($lastRiwayat && (int) $lastRiwayat->id_user === (int) $user->id_user);
+    $isCurrentTeknisi = $laporan->isResponsibleTechnician((int) $user->id_user);
 
     $canTake = $isTeknisi && $laporan->status_laporan === 'disetujui_leader';
     

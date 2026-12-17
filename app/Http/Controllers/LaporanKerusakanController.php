@@ -144,18 +144,26 @@ class LaporanKerusakanController extends Controller
             return;
         }
 
-        // Teknisi: tiket pada line penempatan aktif atau yang pernah/sedang
-        // menjadi tanggung jawabnya.
+        // Teknisi: tiket antrean global `disetujui_leader`, atau tiket yang
+        // sedang menjadi tanggung jawabnya pada tahap yang relevan.
         if ($user->hasPermission('laporan.queue') || $user->hasPermission('laporan.repair')) {
-            $allowed = $this->hasActivePlacementOnLine(
-                $user,
-                'teknisiLines',
-                (int) $laporan->id_line_produksi
-            )
-                || (int) $laporan->id_teknisi_aktif === (int) $user->id_user
-                || $laporan->riwayatPerbaikan()
-                    ->where('id_user', $user->id_user)
-                    ->exists();
+            $globalQueueDetail = $laporan->status_laporan === 'disetujui_leader';
+
+            $stageTanggungJawab = in_array($laporan->status_laporan, [
+                'diambil_teknisi',
+                'dalam_pengecekan',
+                'menunggu_sparepart',
+                'sedang_diperbaiki',
+                'menunggu_verifikasi_selesai',
+                'perbaikan_ulang',
+                'selesai',
+            ], true);
+
+            $allowed = $globalQueueDetail
+                || (
+                    $stageTanggungJawab
+                    && $laporan->isResponsibleTechnician((int) $user->id_user)
+                );
 
             abort_unless($allowed, 403);
 
@@ -173,9 +181,8 @@ class LaporanKerusakanController extends Controller
         $query = LaporanKerusakan::with(['mesin', 'line', 'user']);
 
         if ($role === 'teknisi') {
-            $query->whereHas('riwayatPerbaikan', function ($q) use ($user) {
-                $q->where('id_user', $user->id_user);
-            })->latest('updated_at');
+            $query->responsibleTechnician((int) $user->id_user)
+                ->latest('updated_at');
         } elseif (in_array($role, ['leader_area', 'ceo'], true)) {
             $query->latest('tanggal_lapor');
         } else {

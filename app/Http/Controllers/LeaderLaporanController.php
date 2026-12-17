@@ -8,7 +8,6 @@ use App\Models\LaporanKerusakan;
 use App\Models\LeaderLine;
 use App\Models\LineProduksi;
 use App\Models\User;
-use App\Models\TeknisiLine;
 use App\Services\Laporan\RepairService;
 use App\Services\Laporan\VerificationService;
 use Illuminate\Http\Request;
@@ -502,37 +501,9 @@ class LeaderLaporanController extends Controller
             'Laporan belum memiliki teknisi penanggung jawab.'
         );
 
-        $tanggalHariIni = now()->toDateString();
-
-        // Ambil teknisi dengan penempatan aktif pada line laporan.
-        $teknisiLineIds = TeknisiLine::query()
-            ->where(
-                'id_line_produksi',
-                $laporan->id_line_produksi
-            )
-            ->where(function ($query) use ($tanggalHariIni) {
-                $query->whereNull('tanggal_bergabung')
-                    ->orWhereDate(
-                        'tanggal_bergabung',
-                        '<=',
-                        $tanggalHariIni
-                    );
-            })
-            ->where(function ($query) use ($tanggalHariIni) {
-                $query->whereNull('tanggal_berakhir')
-                    ->orWhereDate(
-                        'tanggal_berakhir',
-                        '>=',
-                        $tanggalHariIni
-                    );
-            })
-            ->pluck('id_user')
-            ->unique()
-            ->values();
-
-        // Ambil teknisi aktif dengan permission laporan.repair.
+        // Ambil teknisi aktif dengan permission laporan.repair dari semua line.
         $teknisi = User::query()
-            ->whereIn('id_user', $teknisiLineIds)
+            ->with('role')
             ->where('status_aktif', true)
             ->where(
                 'id_user',
@@ -542,7 +513,8 @@ class LeaderLaporanController extends Controller
             ->orderBy('nama_user')
             ->get()
             ->filter(function ($user) {
-                return $user->hasPermission('laporan.repair');
+                return $user->isActive()
+                    && $user->hasPermission('laporan.repair');
             })
             ->values();
 

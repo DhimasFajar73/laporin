@@ -7,7 +7,6 @@ use App\Models\LaporanKerusakan;
 use App\Models\LeaderLine;
 use App\Models\PengalihanTeknisi;
 use App\Models\RiwayatPerbaikan;
-use App\Models\TeknisiLine;
 use App\Models\User;
 use App\Services\Notifications\LaporanNotifier;
 use App\Support\AuditLogger;
@@ -53,28 +52,6 @@ class RepairService
             if ($laporanTerkunci->id_teknisi_aktif !== null) {
                 return false;
             }
-
-            $tanggalHariIni = now()->toDateString();
-
-            // Teknisi hanya boleh mengambil tiket pada line penempatan aktifnya.
-            $punyaPenempatan = TeknisiLine::query()
-                ->where('id_user', $userId)
-                ->where('id_line_produksi', $laporanTerkunci->id_line_produksi)
-                ->where(function ($query) use ($tanggalHariIni) {
-                    $query->whereNull('tanggal_bergabung')
-                        ->orWhereDate('tanggal_bergabung', '<=', $tanggalHariIni);
-                })
-                ->where(function ($query) use ($tanggalHariIni) {
-                    $query->whereNull('tanggal_berakhir')
-                        ->orWhereDate('tanggal_berakhir', '>=', $tanggalHariIni);
-                })
-                ->exists();
-
-            abort_unless(
-                $punyaPenempatan,
-                403,
-                'Anda tidak memiliki penempatan aktif pada line laporan ini.'
-            );
 
             $laporanTerkunci->update([
                 'status_laporan' => 'diambil_teknisi',
@@ -165,14 +142,8 @@ class RepairService
 
             // Data lama dapat memiliki id_teknisi_aktif NULL; gunakan
             // riwayat perbaikan terakhir sebagai penanggung jawab.
-            $penanggungJawabId = $laporanTerkunci->id_teknisi_aktif
-                ?? $laporanTerkunci->riwayatPerbaikan()
-                    ->latest('id_riwayat')
-                    ->value('id_user');
-
             abort_unless(
-                $penanggungJawabId !== null
-                    && (string) $penanggungJawabId === (string) $userId,
+                $laporanTerkunci->isResponsibleTechnician($userId),
                 403,
                 'Anda bukan teknisi yang bertanggung jawab atas laporan ini.'
             );
@@ -359,7 +330,7 @@ class RepairService
 
             // Pastikan akun teknisi masih aktif.
             abort_unless(
-                (bool) $teknisiBaru->status_aktif,
+                $teknisiBaru->isActive(),
                 422,
                 'Teknisi tujuan sudah tidak aktif.'
             );
@@ -369,37 +340,6 @@ class RepairService
                 $teknisiBaru->hasPermission('laporan.repair'),
                 422,
                 'Teknisi tujuan tidak memiliki permission laporan.repair.'
-            );
-
-            // Pastikan teknisi mempunyai penempatan aktif pada line yang sama.
-            $teknisiMemilikiLine = TeknisiLine::query()
-                ->where('id_user', $teknisiBaruId)
-                ->where(
-                    'id_line_produksi',
-                    $laporanTerkunci->id_line_produksi
-                )
-                ->where(function ($query) use ($tanggalHariIni) {
-                    $query->whereNull('tanggal_bergabung')
-                        ->orWhereDate(
-                            'tanggal_bergabung',
-                            '<=',
-                            $tanggalHariIni
-                        );
-                })
-                ->where(function ($query) use ($tanggalHariIni) {
-                    $query->whereNull('tanggal_berakhir')
-                        ->orWhereDate(
-                            'tanggal_berakhir',
-                            '>=',
-                            $tanggalHariIni
-                        );
-                })
-                ->exists();
-
-            abort_unless(
-                $teknisiMemilikiLine,
-                422,
-                'Teknisi tujuan tidak memiliki penempatan aktif pada line laporan ini.'
             );
 
             // Catat riwayat pengalihan.

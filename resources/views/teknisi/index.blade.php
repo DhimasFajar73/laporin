@@ -37,7 +37,7 @@
                     Antrean Teknisi
                 </h2>
                 <p data-reveal class="mt-3 max-w-2xl text-sm text-slate-500 sm:text-base">
-                    Tiket dari area penempatan Anda otomatis diprioritaskan di paling atas.
+                    Semua tiket yang disetujui Leader dari seluruh line tampil di sini. Tiket dari area penempatan Anda diprioritaskan di paling atas.
                 </p>
             </div>
         </div>

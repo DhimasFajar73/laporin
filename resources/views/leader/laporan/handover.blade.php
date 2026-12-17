@@ -57,7 +57,7 @@
                 <p data-reveal
                    class="mt-3 max-w-2xl text-sm text-slate-500 sm:text-base">
 
-                    Pilih teknisi pengganti yang sesuai dengan line produksi
+                    Pilih teknisi pengganti yang aktif dan memiliki izin perbaikan
                     untuk melanjutkan penanganan laporan kerusakan.
                 </p>
 
@@ -296,8 +296,7 @@
                             </h4>
 
                             <p class="mt-1 text-sm leading-relaxed text-amber-800">
-                                Belum ditemukan teknisi lain yang memiliki penempatan aktif
-                                pada line produksi laporan ini dan memiliki izin melakukan perbaikan.
+                                Belum ditemukan teknisi lain yang aktif dan memiliki izin melakukan perbaikan.
                             </p>
                         </div>
 
@@ -347,8 +346,8 @@
                         </select>
 
                         <p class="mt-2 text-xs text-slate-500">
-                            Setiap teknisi yang ditampilkan memiliki penempatan aktif
-                            pada line produksi dan gedung laporan ini.
+                            Setiap teknisi yang ditampilkan aktif dan memiliki izin perbaikan;
+                            penempatan line tidak menjadi syarat pengalihan.
                         </p>
 
                         @error('id_teknisi_baru')
