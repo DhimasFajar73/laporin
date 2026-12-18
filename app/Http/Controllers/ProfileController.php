@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Rules\PhoneNumber;
+use App\Services\Notifications\TelegramBotService;
+use App\Services\Notifications\WebPushService;
 use App\Support\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -11,7 +13,7 @@ use Throwable;
 
 class ProfileController extends Controller
 {
-    public function edit()
+    public function edit(TelegramBotService $telegram, WebPushService $webPush)
     {
         $user = Auth::user();
         $penempatan = collect();
@@ -35,6 +37,11 @@ class ProfileController extends Controller
         return view('profile.edit', [
             'user' => $user,
             'penempatan' => $penempatan,
+            'telegramConfigured' => $telegram->isConfigured(),
+            'telegramConnection' => $user->telegramConnection()->first(),
+            'webPushConfigured' => $webPush->isConfigured(),
+            'webPushPublicKey' => $webPush->publicKey(),
+            'webPushSubscriptions' => $user->webPushSubscriptions()->orderBy('id')->get(),
         ]);
     }
 

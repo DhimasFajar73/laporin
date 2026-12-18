@@ -29,7 +29,7 @@ class NotificationController extends Controller
     public function markAllRead(Request $request)
     {
         $user = $request->user();
-        $user->unreadNotifications->markAsRead();
+        $user->unreadNotifications()->update(['read_at' => now()]);
 
         // Invalidate cache
         Cache::forget("notif.list.{$user->id_user}");

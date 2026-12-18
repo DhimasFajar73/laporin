@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -135,6 +136,39 @@ class User extends Authenticatable
     | Laporan Kerusakan
     |--------------------------------------------------------------------------
     */
+
+    /*
+    |--------------------------------------------------------------------------
+    | Kanal Notifikasi Eksternal
+    |--------------------------------------------------------------------------
+    */
+
+    public function telegramConnection(): HasOne
+    {
+        return $this->hasOne(
+            TelegramConnection::class,
+            'id_user',
+            'id_user'
+        );
+    }
+
+    public function telegramLinkTokens(): HasMany
+    {
+        return $this->hasMany(
+            TelegramLinkToken::class,
+            'id_user',
+            'id_user'
+        );
+    }
+
+    public function webPushSubscriptions(): HasMany
+    {
+        return $this->hasMany(
+            WebPushSubscription::class,
+            'id_user',
+            'id_user'
+        );
+    }
 
     public function laporan(): HasMany
     {

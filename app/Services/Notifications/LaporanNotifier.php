@@ -13,9 +13,13 @@ use Throwable;
 
 class LaporanNotifier
 {
+    public function __construct(
+        protected NotificationDeliveryService $delivery
+    ) {}
+
     /**
-     * Kirim notifikasi database (kanal utama) dan antrekan WhatsApp jika
-     * pengguna memiliki nomor telepon yang valid.
+     * Kirim notifikasi database (kanal utama) dan antrekan kanal eksternal
+     * opsional (WhatsApp, Telegram, Web Push) secara terisolasi.
      */
     public function notify(
         User $user,
@@ -23,7 +27,7 @@ class LaporanNotifier
         string $message,
         ?string $eventKey = null
     ): void {
-        // Kanal utama: database notification (queued, tidak bergantung WhatsApp).
+        // Kanal utama: database notification (queued, tidak bergantung kanal eksternal).
         $user->notify(new LaporanStatusNotification($laporan, $message));
 
         // Kegagalan integrasi WhatsApp (konfigurasi, database, antrean) tidak
@@ -32,6 +36,28 @@ class LaporanNotifier
             $this->queueWhatsApp($user, $laporan, $message, $eventKey);
         } catch (Throwable $e) {
             Log::warning('Gagal menyiapkan notifikasi WhatsApp.', [
+                'id_laporan_kerusakan' => $laporan->id_laporan_kerusakan,
+                'id_user' => $user->id_user,
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        // Telegram opsional: hanya untuk pengguna yang sudah menautkan akun.
+        try {
+            $this->delivery->queueTelegram($user, $laporan, $message, $eventKey);
+        } catch (Throwable $e) {
+            Log::warning('Gagal menyiapkan notifikasi Telegram.', [
+                'id_laporan_kerusakan' => $laporan->id_laporan_kerusakan,
+                'id_user' => $user->id_user,
+                'message' => $e->getMessage(),
+            ]);
+        }
+
+        // Web Push opsional: hanya untuk subscription milik pengguna ini.
+        try {
+            $this->delivery->queueWebPush($user, $laporan, $message, $eventKey);
+        } catch (Throwable $e) {
+            Log::warning('Gagal menyiapkan notifikasi Web Push.', [
                 'id_laporan_kerusakan' => $laporan->id_laporan_kerusakan,
                 'id_user' => $user->id_user,
                 'message' => $e->getMessage(),

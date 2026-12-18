@@ -97,3 +97,214 @@ if (currentUserId && !window.__laporinSubscribed) {
         }
     });
 }
+
+/* ============================================================ */
+/* WEB PUSH BROWSER (tanpa auto-prompt izin)                    */
+/* ============================================================ */
+(function initWebPushSettings() {
+    const section = document.getElementById('notification-channels');
+
+    if (!section || section.dataset.webpushEnabled !== '1') {
+        return;
+    }
+
+    const statusEl = document.getElementById('webpush-status');
+    const enableBtn = document.getElementById('webpush-enable-btn');
+    const csrfToken = meta?.content ?? '';
+    const publicKey = section.dataset.vapidPublicKey || '';
+    const subscribeUrl = section.dataset.webpushSubscribeUrl || '';
+    const supported = 'serviceWorker' in navigator
+        && 'PushManager' in window
+        && 'Notification' in window;
+
+    const setStatus = (message, tone = 'info') => {
+        if (!statusEl) return;
+
+        statusEl.textContent = message;
+        statusEl.className = 'mt-3 text-xs font-medium ' + (
+            tone === 'success' ? 'text-emerald-600'
+                : tone === 'error' ? 'text-red-600'
+                    : tone === 'warning' ? 'text-amber-600'
+                        : 'text-slate-500'
+        );
+    };
+
+    const urlBase64ToUint8Array = (base64String) => {
+        const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+        const base64 = (base64String + padding)
+            .replace(/-/g, '+')
+            .replace(/_/g, '/');
+        const raw = window.atob(base64);
+        const output = new Uint8Array(raw.length);
+
+        for (let i = 0; i < raw.length; i += 1) {
+            output[i] = raw.charCodeAt(i);
+        }
+
+        return output;
+    };
+
+    const registerWorker = () => navigator.serviceWorker.register('/sw.js', { scope: '/' });
+
+    if (!supported) {
+        if (enableBtn) enableBtn.disabled = true;
+        setStatus('Browser ini belum mendukung Web Push. Notifikasi database tetap tersedia.', 'warning');
+        return;
+    }
+
+    // Registrasi service worker tidak meminta izin notifikasi.
+    registerWorker().catch(() => {});
+
+    // Tampilkan status izin/perangkat tanpa memicu prompt otomatis.
+    const showExistingStatus = () => {
+        if (Notification.permission === 'denied') {
+            setStatus('Izin notifikasi browser sedang ditolak. Aktifkan dari pengaturan situs lalu muat ulang halaman.', 'warning');
+            return;
+        }
+
+        if (Notification.permission === 'default') {
+            setStatus('Izin notifikasi belum diberikan. Tekan tombol Aktifkan untuk meminta izin.', 'info');
+            return;
+        }
+
+        navigator.serviceWorker.getRegistration('/')
+            .then(async (registration) => {
+                const subscription = await registration?.pushManager?.getSubscription?.();
+
+                if (subscription) {
+                    setStatus('Browser ini sudah berlangganan Web Push. Notifikasi dapat diterima saat situs tertutup.', 'success');
+                } else {
+                    setStatus('Izin browser sudah diberikan, tetapi perangkat ini belum berlangganan. Tekan tombol Aktifkan.', 'info');
+                }
+            })
+            .catch(() => {
+                setStatus('Izin browser sudah diberikan. Tekan tombol Aktifkan untuk mendaftarkan perangkat ini.', 'info');
+            });
+    };
+
+    showExistingStatus();
+
+    if (enableBtn) {
+        enableBtn.addEventListener('click', async () => {
+            enableBtn.disabled = true;
+            setStatus('Meminta izin notifikasi...', 'info');
+
+            try {
+                if (!publicKey) {
+                    throw new Error('Kunci VAPID publik belum tersedia.');
+                }
+
+                let permission = Notification.permission;
+
+                if (permission === 'default') {
+                    permission = await Notification.requestPermission();
+                }
+
+                if (permission !== 'granted') {
+                    setStatus('Izin notifikasi ditolak atau belum diberikan. Notifikasi database tetap tersedia.', 'error');
+                    enableBtn.disabled = false;
+                    return;
+                }
+
+                await registerWorker();
+                const registration = await navigator.serviceWorker.ready;
+                let subscription = await registration.pushManager.getSubscription();
+
+                if (!subscription) {
+                    subscription = await registration.pushManager.subscribe({
+                        userVisibleOnly: true,
+                        applicationServerKey: urlBase64ToUint8Array(publicKey),
+                    });
+                }
+
+                const json = subscription.toJSON();
+                const contentEncoding = (window.PushManager?.supportedContentEncodings?.[0]) || 'aes128gcm';
+
+                const response = await fetch(subscribeUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: JSON.stringify({
+                        endpoint: json.endpoint,
+                        keys: {
+                            p256dh: json.keys?.p256dh,
+                            auth: json.keys?.auth,
+                        },
+                        contentEncoding: contentEncoding,
+                    }),
+                });
+
+                const data = await response.json().catch(() => ({}));
+
+                if (!response.ok) {
+                    throw new Error(data.message || 'Gagal menyimpan subscription Web Push.');
+                }
+
+                setStatus('Web Push aktif di browser ini. Memuat ulang...', 'success');
+                window.location.reload();
+            } catch (error) {
+                setStatus(error?.message || 'Gagal mengaktifkan Web Push di browser ini.', 'error');
+                enableBtn.disabled = false;
+            }
+        });
+    }
+
+    document.querySelectorAll('.js-webpush-delete').forEach((button) => {
+        button.addEventListener('click', async () => {
+            const url = button.dataset.url;
+
+            if (!url) return;
+
+            button.disabled = true;
+
+            try {
+                // Jika perangkat yang dihapus adalah browser ini, lepaskan juga
+                // subscription lokal berdasarkan pencocokan hash endpoint.
+                try {
+                    const registration = await navigator.serviceWorker.getRegistration('/');
+                    const subscription = await registration?.pushManager?.getSubscription?.();
+
+                    if (subscription && button.dataset.endpointHash && window.crypto?.subtle) {
+                        const digest = await window.crypto.subtle.digest(
+                            'SHA-256',
+                            new TextEncoder().encode(subscription.endpoint)
+                        );
+                        const hashHex = Array.from(new Uint8Array(digest))
+                            .map((byte) => byte.toString(16).padStart(2, '0'))
+                            .join('');
+
+                        if (hashHex === button.dataset.endpointHash) {
+                            await subscription.unsubscribe().catch(() => {});
+                        }
+                    }
+                } catch (error) {
+                    // Pembersihan lokal opsional; penghapusan server tetap dijalankan.
+                }
+
+                const response = await fetch(url, {
+                    method: 'DELETE',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                });
+
+                const data = await response.json().catch(() => ({}));
+
+                if (!response.ok) {
+                    throw new Error(data.message || 'Gagal menghapus perangkat Web Push.');
+                }
+
+                window.location.reload();
+            } catch (error) {
+                setStatus(error?.message || 'Gagal menghapus perangkat Web Push.', 'error');
+                button.disabled = false;
+            }
+        });
+    });
+})();

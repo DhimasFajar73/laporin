@@ -18,6 +18,12 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(SecurityHeaders::class);
 
+        // Webhook Telegram tidak memakai CSRF token; autentikasinya melalui
+        // header X-Telegram-Bot-Api-Secret-Token yang divalidasi controller.
+        $middleware->validateCsrfTokens(except: [
+            'telegram/webhook',
+        ]);
+
         $middleware->alias([
             'access'           => AccessMiddleware::class,
             'password.confirm' => RequirePassword::class,

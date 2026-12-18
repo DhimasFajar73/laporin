@@ -20,7 +20,10 @@ use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ShiftController;
 use App\Http\Controllers\System\AuditLogController;
 use App\Http\Controllers\TeknisiLaporanController;
+use App\Http\Controllers\TelegramController;
+use App\Http\Controllers\TelegramWebhookController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\WebPushController;
 use App\Http\Controllers\ShiftRotationController;
 use Illuminate\Support\Facades\Route;
 
@@ -34,6 +37,16 @@ use Illuminate\Support\Facades\Route;
 Route::get('/qr/{token}', [QrController::class, 'handle'])
     ->where('token', '[A-Za-z0-9-]{1,64}')
     ->name('qr.handle');
+
+
+/*
+|--------------------------------------------------------------------------
+| Telegram Bot Webhook (publik, diverifikasi via secret header)
+|--------------------------------------------------------------------------
+*/
+
+Route::post('/telegram/webhook', [TelegramWebhookController::class, 'handle'])
+    ->name('telegram.webhook');
 
 
 /*
@@ -117,7 +130,7 @@ Route::middleware(['auth', 'access'])->group(function () {
         ->name('notifications.index');
 
     Route::post('/notifications/mark-all-read', function () {
-        auth()->user()->unreadNotifications->markAsRead();
+        auth()->user()->unreadNotifications()->update(['read_at' => now()]);
 
         return back()->with('success', 'Semua notifikasi telah ditandai sebagai dibaca.');
     })->name('notifications.mark-all-read');
@@ -179,6 +192,29 @@ Route::middleware(['auth', 'access'])->group(function () {
 
     Route::delete('/profile/foto', [ProfileController::class, 'hapusFoto'])
         ->name('profile.foto.delete');
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Kanal Notifikasi Tambahan (Telegram & Web Push)
+    |--------------------------------------------------------------------------
+    */
+
+    Route::post('/profile/telegram/link', [TelegramController::class, 'createLink'])
+        ->name('profile.telegram.link');
+
+    Route::delete('/profile/telegram', [TelegramController::class, 'disconnect'])
+        ->name('profile.telegram.disconnect');
+
+    Route::get('/profile/web-push/subscriptions', [WebPushController::class, 'index'])
+        ->name('profile.webpush.index');
+
+    Route::post('/profile/web-push/subscriptions', [WebPushController::class, 'store'])
+        ->name('profile.webpush.store');
+
+    Route::delete('/profile/web-push/subscriptions/{subscription}', [WebPushController::class, 'destroy'])
+        ->whereNumber('subscription')
+        ->name('profile.webpush.destroy');
 
 
     /*
