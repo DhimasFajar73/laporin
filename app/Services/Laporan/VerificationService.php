@@ -186,8 +186,9 @@ class VerificationService
             );
         }
 
-        if ($newStatus === 'perbaikan_ulang' && $laporan->id_teknisi_aktif) {
-            $teknisi = User::find($laporan->id_teknisi_aktif);
+        if ($newStatus === 'perbaikan_ulang') {
+            // Data lama dapat memiliki id_teknisi_aktif NULL.
+            $teknisi = User::find($laporan->responsibleTechnicianId());
 
             if ($teknisi) {
                 $this->notifier->notify(

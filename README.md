@@ -400,6 +400,14 @@ Halaman `/notifications` menyediakan:
 - Tandai semua sebagai dibaca.
 - Klik notifikasi untuk menandai dibaca dan membuka detail laporan terkait.
 
+### Pesan (Chat)
+
+- Menu **Pesan** (`/pesan`) tersedia untuk semua user aktif: percakapan pribadi, grup (maksimal 50 orang), lampiran, jumlah belum dibaca, dan tanda dibaca.
+- Lampiran maksimal 5 berkas, 5 MB per berkas, disimpan privat, dan hanya dapat dibuka peserta percakapan.
+- Isi pesan disimpan terenkripsi di database memakai `APP_KEY`. Jangan mengganti `APP_KEY` tanpa memindahkan kunci lama ke `APP_PREVIOUS_KEYS`; jika kunci hilang, pesan lama tidak dapat dibuka. Nama berkas, isi lampiran, nama grup, dan data pengirim/waktu tidak dienkripsi.
+- Pengirim dapat mengedit atau menghapus pesannya sendiri. Admin grup dapat menambah/mengeluarkan anggota; anggota baru hanya melihat pesan sejak bergabung.
+- Realtime memerlukan `php artisan reverb:start`. Jika Reverb mati, pesan tetap terkirim dan halaman Pesan menyinkronkan data berkala.
+
 ### 5. Pemindaian QR
 
 Semua user yang login dapat membuka `/scan` untuk:

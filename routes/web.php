@@ -2,9 +2,11 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CeoLaporanController;
+use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GedungController;
 use App\Http\Controllers\LeaderLaporanController;
+use App\Http\Controllers\LeaderProduksiController;
 use App\Http\Controllers\LaporanKerusakanController;
 use App\Http\Controllers\LineProduksiController;
 use App\Http\Controllers\MesinController;
@@ -16,6 +18,7 @@ use App\Http\Controllers\PengaturanNikController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QrController;
 use App\Http\Controllers\RealtimeDashboardController;
+use App\Http\Controllers\RiwayatKerusakanMesinController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ShiftController;
 use App\Http\Controllers\System\AuditLogController;
@@ -147,6 +150,73 @@ Route::middleware(['auth', 'access'])->group(function () {
 
         return back();
     })->name('notifications.read');
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | Pesan (Chat)
+    |--------------------------------------------------------------------------
+    | Tersedia untuk semua user aktif. Isi percakapan hanya dapat dibuka oleh
+    | pesertanya; pemeriksaan dilakukan di ChatController.
+    */
+
+    Route::prefix('pesan')
+        ->name('chat.')
+        ->group(function () {
+            Route::get('/', [ChatController::class, 'index'])
+                ->name('index');
+
+            Route::get('/kontak', [ChatController::class, 'contacts'])
+                ->name('contacts');
+
+            Route::get('/belum-dibaca', [ChatController::class, 'unread'])
+                ->name('unread');
+
+            Route::get('/percakapan', [ChatController::class, 'conversations'])
+                ->name('conversations');
+
+            Route::post('/percakapan', [ChatController::class, 'store'])
+                ->name('store')
+                ->middleware('throttle:20,1,chat-store');
+
+            Route::get('/percakapan/{conversation}/pesan', [ChatController::class, 'messages'])
+                ->whereNumber('conversation')
+                ->name('messages');
+
+            Route::post('/percakapan/{conversation}/pesan', [ChatController::class, 'send'])
+                ->whereNumber('conversation')
+                ->name('send')
+                ->middleware('throttle:60,1,chat-send');
+
+            Route::post('/percakapan/{conversation}/baca', [ChatController::class, 'markRead'])
+                ->whereNumber('conversation')
+                ->name('read');
+
+            Route::put('/pesan/{message}', [ChatController::class, 'updateMessage'])
+                ->whereNumber('message')
+                ->name('message.update')
+                ->middleware('throttle:60,1,chat-edit');
+
+            Route::delete('/pesan/{message}', [ChatController::class, 'destroyMessage'])
+                ->whereNumber('message')
+                ->name('message.destroy');
+
+            Route::get('/percakapan/{conversation}/anggota', [ChatController::class, 'members'])
+                ->whereNumber('conversation')
+                ->name('members');
+
+            Route::post('/percakapan/{conversation}/anggota', [ChatController::class, 'addMembers'])
+                ->whereNumber('conversation')
+                ->name('members.store');
+
+            Route::delete('/percakapan/{conversation}/anggota/{user}', [ChatController::class, 'removeMember'])
+                ->whereNumber(['conversation', 'user'])
+                ->name('members.destroy');
+
+            Route::get('/lampiran/{attachment}', [ChatController::class, 'attachment'])
+                ->whereNumber('attachment')
+                ->name('attachment');
+        });
 
 
     /*
@@ -325,6 +395,11 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::prefix('leader')
         ->name('leader.')
         ->group(function () {
+
+            // Rekap hasil produksi pada line penempatan aktif Leader.
+            Route::get('/produksi', [LeaderProduksiController::class, 'index'])
+                ->name('produksi.index')
+                ->middleware('access:laporan.verify');
 
             // Daftar laporan pada line penempatan aktif Leader.
             Route::get('/laporan', [LeaderLaporanController::class, 'index'])
@@ -747,6 +822,16 @@ Route::middleware(['auth', 'access'])->group(function () {
         ->name('mesin.update')
         ->middleware('access:mesin.update');
 
+
+    // Riwayat kerusakan mesin per periode.
+    Route::get('/mesin/riwayat-kerusakan', [RiwayatKerusakanMesinController::class, 'index'])
+        ->name('mesin.riwayat')
+        ->middleware('access:mesin.read');
+
+    Route::get('/mesin/{mesin}/riwayat', [RiwayatKerusakanMesinController::class, 'show'])
+        ->whereNumber('mesin')
+        ->name('mesin.riwayat.show')
+        ->middleware('access:mesin.read');
 
     // Route Arsip Mesin.
     Route::get('/mesin/arsip', [MesinController::class, 'arsip'])

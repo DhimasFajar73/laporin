@@ -28,12 +28,33 @@ class SecurityHeaders
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
             "font-src 'self' https://fonts.gstatic.com data:",
             "img-src 'self' data: https:",
-            "connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com",
+            "connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com" . $this->reverbSource(),
             "media-src 'self' blob:",
             "frame-ancestors 'self'",
         ]);
         $response->headers->set('Content-Security-Policy', $csp);
 
         return $response;
+    }
+
+    /**
+     * Asal WebSocket Reverb. Tanpa ini browser memblokir koneksi realtime.
+     */
+    private function reverbSource(): string
+    {
+        if (config('broadcasting.default') !== 'reverb') {
+            return '';
+        }
+
+        $options = config('broadcasting.connections.reverb.options', []);
+        $host = $options['host'] ?? null;
+
+        if (!$host) {
+            return '';
+        }
+
+        $scheme = ($options['scheme'] ?? 'https') === 'https' ? 'wss' : 'ws';
+
+        return ' ' . $scheme . '://' . $host . ':' . ($options['port'] ?? 443);
     }
 }

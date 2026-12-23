@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Rules\EmailDomain;
 use App\Rules\PhoneNumber;
 use App\Services\Notifications\TelegramBotService;
 use App\Services\Notifications\WebPushService;
@@ -53,6 +54,7 @@ class ProfileController extends Controller
             'email' => [
                 'nullable',
                 'email',
+                new EmailDomain(),
                 'max:150',
                 'unique:users,email,' . $user->id_user . ',id_user',
             ],

@@ -37,39 +37,137 @@
                     update();
                 });
 
-                // Validasi sisi klien nomor telepon agar konsisten dengan aturan backend
-                // (8-15 digit; hanya angka, spasi, tanda hubung, titik, kurung, dan awalan +).
-                const phoneMessage = 'Nomor telepon harus terdiri dari 8 sampai 15 digit angka dan hanya boleh berisi angka, spasi, tanda hubung, titik, kurung, atau awalan +.';
+                // Pesan langsung di bawah input, tanpa menunggu form dikirim.
+                const liveMessage = function (input, className) {
+                    const el = document.createElement('p');
+                    el.className = 'mt-1.5 text-xs font-medium ' + className;
+                    el.setAttribute('aria-live', 'polite');
+                    el.hidden = true;
+                    (input.closest('.relative') || input).insertAdjacentElement('afterend', el);
+                    return el;
+                };
 
-                document.querySelectorAll('[data-validate-phone]').forEach(function (input) {
-                    const validate = function () {
-                        const value = (input.value || '').trim();
-                        if (value === '') {
-                            input.setCustomValidity('');
-                            return true;
-                        }
+                // validate(value) mengembalikan pesan error, atau '' jika valid.
+                const bindLiveValidation = function (input, validate) {
+                    const error = liveMessage(input, 'text-red-600');
+                    let touched = false;
 
-                        const allowed = /^\+?[0-9\s\-().]+$/.test(value);
-                        const digits = value.replace(/\D+/g, '');
-                        const valid = allowed && digits.length >= 8 && digits.length <= 15 && value.length <= 30;
-
-                        input.setCustomValidity(valid ? '' : phoneMessage);
-                        return valid;
+                    const update = function () {
+                        const message = validate((input.value || '').trim());
+                        input.setCustomValidity(message);
+                        error.textContent = touched ? message : '';
+                        error.hidden = !error.textContent;
                     };
 
-                    input.addEventListener('input', validate);
-                    input.addEventListener('blur', validate);
-                    input.addEventListener('invalid', validate);
+                    input.addEventListener('input', update);
+                    input.addEventListener('blur', function () {
+                        touched = true;
+                        update();
+                    });
+                    input.addEventListener('invalid', function () {
+                        touched = true;
+                        update();
+                    });
 
-                    const form = input.closest('form');
-                    if (form) {
-                        form.addEventListener('submit', function (event) {
-                            if (!validate()) {
-                                event.preventDefault();
-                                input.reportValidity();
-                            }
-                        });
+                    update();
+                    return update;
+                };
+
+                // Konfirmasi password harus sama dengan password.
+                document.querySelectorAll('[data-password-requirements]').forEach(function (list) {
+                    const password = document.getElementById(list.dataset.passwordRequirements);
+                    const confirmation = document.getElementById(list.dataset.passwordRequirements + '_confirmation');
+                    if (!password || !confirmation) return;
+
+                    const update = bindLiveValidation(confirmation, function () {
+                        return confirmation.value !== '' && confirmation.value !== password.value
+                            ? 'Konfirmasi password belum sama.'
+                            : '';
+                    });
+                    password.addEventListener('input', update);
+                });
+
+                // Harus konsisten dengan App\Rules\PhoneNumber.
+                document.querySelectorAll('[data-validate-phone]').forEach(function (input) {
+                    bindLiveValidation(input, function (value) {
+                        if (value === '') return '';
+
+                        if (!/^\+?[0-9\s\-().]+$/.test(value)) {
+                            return 'Nomor telepon hanya boleh berisi angka, spasi, tanda hubung, titik, kurung, atau awalan +.';
+                        }
+
+                        const digits = value.replace(/\D+/g, '').length;
+                        return digits < 10 || digits > 15
+                            ? 'Nomor telepon harus 10 sampai 15 digit (sekarang ' + digits + ' digit).'
+                            : '';
+                    });
+                });
+
+                // Harus konsisten dengan rule "email" dan App\Rules\EmailDomain.
+                // Salah ketik domain (mis. gmail.coj) hanya diberi saran, tidak
+                // ditolak, karena formatnya tetap sah.
+                const suggestedDomains = ['gmail.com', 'yahoo.com', 'yahoo.co.id', 'outlook.com', 'hotmail.com', 'icloud.com'];
+                const otherDomains = ['ymail.com', 'mail.com', 'email.com', 'yahoo.co.uk', 'yahoo.co.in'];
+
+                const editDistance = function (a, b) {
+                    let row = Array.from({ length: b.length + 1 }, function (_, i) { return i; });
+                    for (let i = 1; i <= a.length; i++) {
+                        const next = [i];
+                        for (let j = 1; j <= b.length; j++) {
+                            next[j] = Math.min(
+                                row[j] + 1,
+                                next[j - 1] + 1,
+                                row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+                            );
+                        }
+                        row = next;
                     }
+                    return row[b.length];
+                };
+
+                const suggestEmail = function (value) {
+                    const at = value.lastIndexOf('@');
+                    const domain = value.slice(at + 1).toLowerCase();
+                    if (at < 1 || !domain || suggestedDomains.concat(otherDomains).includes(domain)) return '';
+
+                    const closest = suggestedDomains
+                        .map(function (d) { return { domain: d, distance: editDistance(domain, d) }; })
+                        .sort(function (a, b) { return a.distance - b.distance; })[0];
+
+                    return closest.distance <= 2 ? value.slice(0, at + 1) + closest.domain : '';
+                };
+
+                document.querySelectorAll('[data-validate-email]').forEach(function (input) {
+                    const hint = liveMessage(input, 'text-amber-700');
+
+                    bindLiveValidation(input, function (value) {
+                        return value === '' || /^[^@\s]+@[^@\s]+\.[a-z0-9-]{2,}$/i.test(value)
+                            ? ''
+                            : 'Format email belum benar. Contoh: nama@gmail.com.';
+                    });
+
+                    const updateHint = function () {
+                        const suggestion = suggestEmail((input.value || '').trim());
+                        hint.hidden = !suggestion;
+                        hint.textContent = '';
+                        if (!suggestion) return;
+
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.className = 'font-bold underline';
+                        button.textContent = suggestion;
+                        button.addEventListener('click', function () {
+                            input.value = suggestion;
+                            input.dispatchEvent(new Event('input', { bubbles: true }));
+                            updateHint();
+                            input.focus();
+                        });
+                        hint.append('Maksud Anda ', button, '?');
+                    };
+
+                    input.addEventListener('input', function () { hint.hidden = true; });
+                    input.addEventListener('blur', updateHint);
+                    updateHint();
                 });
             });
         </script>

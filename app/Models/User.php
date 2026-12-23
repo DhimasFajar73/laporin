@@ -286,6 +286,27 @@ class User extends Authenticatable
 
     /*
     |--------------------------------------------------------------------------
+    | Chat
+    |--------------------------------------------------------------------------
+    */
+
+    public function chatParticipants(): HasMany
+    {
+        return $this->hasMany(ChatParticipant::class, 'id_user', 'id_user');
+    }
+
+    public function chatMessagesSent(): HasMany
+    {
+        return $this->hasMany(ChatMessage::class, 'id_sender', 'id_user');
+    }
+
+    public function chatConversationsCreated(): HasMany
+    {
+        return $this->hasMany(ChatConversation::class, 'created_by', 'id_user');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | Data Mesin per Jam
     |--------------------------------------------------------------------------
     */

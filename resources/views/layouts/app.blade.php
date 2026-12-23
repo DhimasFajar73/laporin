@@ -164,6 +164,14 @@
                         <span class="nav-label truncate">Jadwal Saya</span>
                     </a>
 
+                    {{-- PESAN (semua user) --}}
+                    <a href="{{ route('chat.index') }}" title="Pesan"
+                       class="{{ $item }} relative {{ request()->routeIs('chat.*') ? $on : $off }}">
+                        <i data-lucide="message-circle" class="{{ $ico }}"></i>
+                        <span class="nav-label truncate">Pesan</span>
+                        <span data-chat-badge class="hidden absolute right-2 top-1/2 -translate-y-1/2 min-w-5 rounded-full bg-red-500 px-1.5 py-0.5 text-center text-[10px] font-bold leading-none text-white"></span>
+                    </a>
+
                     {{-- OPERATOR: CHECK IN / CHECK OUT --}}
                     @access('operator.checkin')
                         <a href="{{ route('operator.checkin.index') }}" title="Check In Operator"
@@ -227,6 +235,16 @@
 
                 @access('laporan.verify')
 
+                    {{-- HASIL PRODUKSI LINE --}}
+                    <a href="{{ route('leader.produksi.index') }}"
+                    title="Hasil Produksi"
+                    class="{{ $item }} {{ request()->routeIs('leader.produksi.*') ? $on : $off }}">
+
+                        <i data-lucide="chart-column" class="{{ $ico }}"></i>
+
+                        <span class="nav-label truncate">Hasil Produksi</span>
+                    </a>
+
                     {{-- VERIFIKASI --}}
                     @php
                         $isVerifikasiActive = request()->routeIs(
@@ -280,9 +298,18 @@
                     {{-- MESIN --}}
                     @access('mesin.read')
                         <a href="{{ route('mesin.index') }}" title="Mesin"
-                           class="{{ $item }} {{ request()->routeIs('mesin.*') && !request()->routeIs('mesin.arsip') ? $on : $off }}">
+                           class="{{ $item }} {{ request()->routeIs('mesin.*') && !request()->routeIs('mesin.arsip', 'mesin.riwayat', 'mesin.riwayat.*') ? $on : $off }}">
                             <i data-lucide="cpu" class="{{ $ico }}"></i>
                             <span class="nav-label truncate">Mesin</span>
+                        </a>
+                    @endaccess
+
+                    {{-- RIWAYAT KERUSAKAN MESIN --}}
+                    @access('mesin.read')
+                        <a href="{{ route('mesin.riwayat') }}" title="Riwayat Kerusakan"
+                           class="{{ $item }} {{ request()->routeIs('mesin.riwayat', 'mesin.riwayat.*') ? $on : $off }}">
+                            <i data-lucide="history" class="{{ $ico }}"></i>
+                            <span class="nav-label truncate">Riwayat Kerusakan</span>
                         </a>
                     @endaccess
 

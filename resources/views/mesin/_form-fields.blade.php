@@ -14,6 +14,8 @@
     $ico   = 'pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 z-10';
     $lbl   = 'block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2';
     $err   = 'mt-1.5 text-xs text-red-600 flex items-center gap-1';
+
+    $gedungs = $lines->pluck('gedung')->filter()->unique('id_gedung')->sortBy('nama_gedung');
 @endphp
 
 <div class="mb-5 flex items-center gap-3">
@@ -30,8 +32,23 @@
 
 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
 
+    {{-- GEDUNG: hanya menyaring pilihan line, gedung mesin mengikuti line-nya --}}
+    <div>
+        <label for="filter_gedung" class="{{ $lbl }}">Gedung</label>
+        <div class="relative">
+            <i data-lucide="building-2" class="{{ $ico }}"></i>
+            <select id="filter_gedung" class="{{ $input }} appearance-none pl-10 pr-10">
+                <option value="">-- Semua Gedung --</option>
+                @foreach($gedungs as $gedung)
+                    <option value="{{ $gedung->id_gedung }}">{{ $gedung->nama_gedung }}</option>
+                @endforeach
+            </select>
+            <i data-lucide="chevron-down" class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+        </div>
+    </div>
+
     {{-- LINE PRODUKSI --}}
-    <div class="md:col-span-2">
+    <div>
         <label for="id_line_produksi" class="{{ $lbl }}">
             Line Produksi <span class="text-red-500">*</span>
         </label>
@@ -46,6 +63,7 @@
                 <option value="">-- Pilih Line Produksi --</option>
                 @foreach($lines as $line)
                     <option value="{{ $line->id_line_produksi }}"
+                            data-gedung-id="{{ $line->id_gedung }}"
                             @selected((string) old('id_line_produksi', $mesin->id_line_produksi ?? '') === (string) $line->id_line_produksi)>
                         {{ $line->gedung?->kode_gedung ?? '-' }} · {{ $line->kode_line }} · {{ $line->nama_line_produksi }}
                     </option>
@@ -156,3 +174,40 @@
     </div>
 
 </div>
+@once
+@push('scripts')
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const gedung = document.getElementById('filter_gedung');
+        const line = document.getElementById('id_line_produksi');
+        if (!gedung || !line) return;
+
+        const semuaLine = Array.from(line.options);
+
+        const samakanGedung = function () {
+            const dipilih = line.selectedOptions[0];
+            if (dipilih && dipilih.dataset.gedungId) gedung.value = dipilih.dataset.gedungId;
+        };
+
+        // Option dilepas (bukan disembunyikan) karena Safari mengabaikan option hidden.
+        const saringLine = function () {
+            const nilai = line.value;
+            line.replaceChildren(...semuaLine.filter(function (o) {
+                return !o.value || !gedung.value || o.dataset.gedungId === gedung.value;
+            }));
+            line.value = nilai;
+            if (line.selectedIndex < 0) line.value = '';
+        };
+
+        gedung.addEventListener('change', saringLine);
+        line.addEventListener('change', function () {
+            samakanGedung();
+            saringLine();
+        });
+
+        samakanGedung();
+        saringLine();
+    });
+</script>
+@endpush
+@endonce

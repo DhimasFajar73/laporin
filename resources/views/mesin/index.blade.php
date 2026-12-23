@@ -200,6 +200,12 @@
 
                                 <td class="px-3 py-3 text-right align-middle">
                                     <div class="inline-flex items-center gap-2">
+                                        <a href="{{ route('mesin.riwayat.show', $m) }}"
+                                           class="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100">
+                                            <i data-lucide="history" class="h-3 w-3"></i>
+                                            <span>Riwayat</span>
+                                        </a>
+
                                         @access('mesin.update')
                                             <a href="{{ route('mesin.edit', $m) }}"
                                                class="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800">

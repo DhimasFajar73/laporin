@@ -151,6 +151,7 @@
                     type="email"
                     name="email"
                     id="email"
+                    data-validate-email
                     value="{{ old('email', $user->email ?? '') }}"
                     maxlength="150"
                     autocomplete="email"
@@ -187,7 +188,7 @@
             @error('nomor_telepon')
                 <p class="{{ $err }}">{{ $message }}</p>
             @enderror
-            <p class="{{ $hint }}">8-15 digit angka. Boleh menggunakan spasi, tanda hubung, titik, kurung, atau awalan +.</p>
+            <p class="{{ $hint }}">10-15 digit angka. Boleh menggunakan spasi, tanda hubung, titik, kurung, atau awalan +.</p>
         </div>
 
 

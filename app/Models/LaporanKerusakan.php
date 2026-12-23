@@ -186,6 +186,15 @@ class LaporanKerusakan extends Model
         });
     }
 
+    /**
+     * Laporan yang masih berjalan sehingga mesinnya belum boleh dilaporkan
+     * lagi. Laporan yang ditolak Leader tidak mengunci mesin.
+     */
+    public function scopeMasihBerjalan(Builder $query): Builder
+    {
+        return $query->whereNotIn('status_laporan', ['selesai', 'ditolak_leader']);
+    }
+
     public function statusLabel(): string
     {
         return config(

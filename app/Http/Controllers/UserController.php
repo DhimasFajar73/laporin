@@ -13,6 +13,7 @@ use App\Models\OperatorLine;
 use App\Models\Role;
 use App\Models\TeknisiLine;
 use App\Models\TemporaryUserPassword;
+use App\Rules\EmailDomain;
 use App\Rules\PhoneNumber;
 use App\Models\User;
 use App\Rules\StrongPassword;
@@ -184,7 +185,7 @@ class UserController extends Controller
                 'nik' => ['nullable', 'string', 'max:20'],
                 'id_role' => ['required', 'exists:roles,id_role'],
                 'nama_user' => ['required', 'string', 'max:120'],
-                'email' => ['nullable', 'email', 'max:150', 'unique:users,email'],
+                'email' => ['nullable', 'email', new EmailDomain(), 'max:150', 'unique:users,email'],
                 'nomor_telepon' => ['nullable', 'string', 'max:30', new PhoneNumber()],
                 'password' => ['required', 'confirmed', new StrongPassword()],
                 'tanggal_lahir' => ['nullable', 'date'],

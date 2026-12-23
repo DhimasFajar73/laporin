@@ -52,13 +52,13 @@ class LaporanKerusakanController extends Controller
     }
 
     /**
-     * ID mesin yang memiliki laporan aktif (belum selesai).
+     * ID mesin yang memiliki laporan aktif (belum selesai dan tidak ditolak).
      * Saat edit, laporan yang sedang diedit dikecualikan.
      */
     private function activeMachineIds(?int $exceptLaporanId = null): array
     {
         $query = LaporanKerusakan::query()
-            ->where('status_laporan', '!=', 'selesai');
+            ->masihBerjalan();
 
         if ($exceptLaporanId !== null) {
             $query->where('id_laporan_kerusakan', '!=', $exceptLaporanId);
@@ -277,7 +277,7 @@ class LaporanKerusakanController extends Controller
                 );
 
                 $hasActiveReport = LaporanKerusakan::where('id_mesin', $lockedMachine->id_mesin)
-                    ->where('status_laporan', '!=', 'selesai')
+                    ->masihBerjalan()
                     ->exists();
 
                 if ($hasActiveReport) {
@@ -516,7 +516,7 @@ class LaporanKerusakanController extends Controller
                 $hasOtherActiveReport = LaporanKerusakan::query()
                     ->where('id_mesin', $lockedMachine->id_mesin)
                     ->where('id_laporan_kerusakan', '!=', $laporanTerkunci->id_laporan_kerusakan)
-                    ->where('status_laporan', '!=', 'selesai')
+                    ->masihBerjalan()
                     ->exists();
 
                 if ($hasOtherActiveReport) {

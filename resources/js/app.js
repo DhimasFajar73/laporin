@@ -4,6 +4,7 @@ window.Chart = Chart;
 import './bootstrap';
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
+import { initChat } from './chat';
 
 window.Pusher = Pusher;
 
@@ -97,6 +98,8 @@ if (currentUserId && !window.__laporinSubscribed) {
         }
     });
 }
+
+initChat();
 
 /* ============================================================ */
 /* WEB PUSH BROWSER (tanpa auto-prompt izin)                    */

@@ -27,8 +27,8 @@ class PhoneNumber implements ValidationRule
 
         $digits = preg_replace('/\D+/', '', $phone) ?? '';
 
-        if (strlen($digits) < 8 || strlen($digits) > 15) {
-            $fail('Nomor telepon harus terdiri dari 8 sampai 15 digit angka.');
+        if (strlen($digits) < 10 || strlen($digits) > 15) {
+            $fail('Nomor telepon harus terdiri dari 10 sampai 15 digit angka.');
             return;
         }
 

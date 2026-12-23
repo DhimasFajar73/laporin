@@ -93,6 +93,7 @@
                             <th class="{{ $th }}">Kode</th>
                             <th class="{{ $th }}">Nama Mesin</th>
                             <th class="{{ $th }}">Line</th>
+                            <th class="{{ $th }}">Gedung</th>
                             <th class="{{ $th }}">Tanggal Diarsipkan</th>
                             <th class="{{ $th }} text-right">Aksi</th>
                         </tr>
@@ -128,6 +129,17 @@
                                     @endif
                                 </td>
 
+                                <td class="px-3 py-3 align-middle">
+                                    @if($m->line?->gedung?->nama_gedung)
+                                        <span class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-700">
+                                            <i data-lucide="building-2" class="h-3 w-3"></i>
+                                            {{ $m->line->gedung->nama_gedung }}
+                                        </span>
+                                    @else
+                                        <span class="text-xs text-slate-400">-</span>
+                                    @endif
+                                </td>
+
                                 <td class="whitespace-nowrap px-3 py-3 align-middle text-slate-600">
                                     <div class="inline-flex items-center gap-1.5">
                                         <i data-lucide="calendar-x" class="h-3.5 w-3.5 text-red-500"></i>
@@ -152,7 +164,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="py-14 text-center">
+                                <td colspan="6" class="py-14 text-center">
                                     <div class="flex flex-col items-center gap-2 text-slate-400">
                                         <span class="flex h-16 w-16 items-center justify-center rounded-3xl bg-slate-50">
                                             <i data-lucide="archive" class="h-8 w-8"></i>

@@ -6,10 +6,15 @@ use App\Models\LaporanKerusakan;
 use App\Models\User;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
+use Illuminate\Contracts\Broadcasting\ShouldRescue;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-class LaporanUpdated implements ShouldBroadcastNow
+/**
+ * ShouldRescue: Reverb yang mati hanya dicatat ke log, tidak menggagalkan
+ * aksi laporan yang datanya sudah tersimpan.
+ */
+class LaporanUpdated implements ShouldBroadcastNow, ShouldRescue
 {
     use Dispatchable, SerializesModels;
 

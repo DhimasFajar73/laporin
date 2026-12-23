@@ -211,7 +211,7 @@ class ValidationProfileAndAccessTest extends TestCase
             ->assertOk();
 
         $page->assertSee('data-validate-phone', false);
-        $page->assertSee('8-15 digit angka');
+        $page->assertSee('10-15 digit angka');
 
         $this->actingAs($this->operator)
             ->from(route('profile.edit'))
@@ -232,7 +232,7 @@ class ValidationProfileAndAccessTest extends TestCase
             ])
             ->assertSessionHasErrors('email');
 
-        // Format nomor tanpa 8 digit ditolak.
+        // Nomor kurang dari 10 digit ditolak.
         $this->actingAs($this->operator)
             ->from(route('profile.edit'))
             ->put(route('profile.update'), [
