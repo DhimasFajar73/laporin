@@ -147,6 +147,19 @@ initChat();
         return output;
     };
 
+    // Sama dengan endpoint_hash di server; dipakai mencocokkan browser ini
+    // dengan daftar perangkat milik akun yang sedang masuk.
+    const endpointHash = async (endpoint) => {
+        const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
+
+        return Array.from(new Uint8Array(digest))
+            .map((byte) => byte.toString(16).padStart(2, '0'))
+            .join('');
+    };
+
+    const registeredHashes = Array.from(document.querySelectorAll('.js-webpush-delete'))
+        .map((button) => button.dataset.endpointHash);
+
     const registerWorker = () => navigator.serviceWorker.register('/sw.js', { scope: '/' });
 
     if (!supported) {
@@ -174,10 +187,10 @@ initChat();
             .then(async (registration) => {
                 const subscription = await registration?.pushManager?.getSubscription?.();
 
-                if (subscription) {
+                if (subscription && registeredHashes.includes(await endpointHash(subscription.endpoint))) {
                     setStatus('Browser ini sudah berlangganan Web Push. Notifikasi dapat diterima saat situs tertutup.', 'success');
                 } else {
-                    setStatus('Izin browser sudah diberikan, tetapi perangkat ini belum berlangganan. Tekan tombol Aktifkan.', 'info');
+                    setStatus('Izin browser sudah diberikan, tetapi notifikasi untuk akun Anda belum aktif di perangkat ini. Tekan tombol Aktifkan.', 'info');
                 }
             })
             .catch(() => {
@@ -272,15 +285,7 @@ initChat();
                     const subscription = await registration?.pushManager?.getSubscription?.();
 
                     if (subscription && button.dataset.endpointHash && window.crypto?.subtle) {
-                        const digest = await window.crypto.subtle.digest(
-                            'SHA-256',
-                            new TextEncoder().encode(subscription.endpoint)
-                        );
-                        const hashHex = Array.from(new Uint8Array(digest))
-                            .map((byte) => byte.toString(16).padStart(2, '0'))
-                            .join('');
-
-                        if (hashHex === button.dataset.endpointHash) {
+                        if (await endpointHash(subscription.endpoint) === button.dataset.endpointHash) {
                             await subscription.unsubscribe().catch(() => {});
                         }
                     }

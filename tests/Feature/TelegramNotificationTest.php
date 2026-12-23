@@ -346,7 +346,7 @@ class TelegramNotificationTest extends TestCase
         );
 
         $text = $formatted['text'];
-        $url = route('laporan.show', $laporan->id_laporan_kerusakan);
+        $url = route('notifications.laporan', $laporan->id_laporan_kerusakan);
 
         $this->assertStringContainsString('LaporIN', $text);
         $this->assertStringContainsString('Aktivitas: Laporan baru', $text);
@@ -394,7 +394,7 @@ class TelegramNotificationTest extends TestCase
                 && (string) ($data['chat_id'] ?? '') === '999001'
                 && str_contains((string) ($data['text'] ?? ''), $laporan->nomor_tiket)
                 && ($data['reply_markup']['inline_keyboard'][0][0]['url'] ?? null)
-                    === route('laporan.show', $laporan->id_laporan_kerusakan);
+                    === route('notifications.laporan', $laporan->id_laporan_kerusakan);
         });
     }
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\DataMesinPerJam;
+use App\Models\RiwayatPerubahanProduksi;
 use App\Models\SesiShiftOperator;
 use App\Models\User;
 use App\Services\OperatorShiftService;
@@ -275,27 +276,61 @@ class OperatorMachineDataController extends Controller
             'jumlah_reject.lte' => 'Jumlah reject tidak boleh melebihi jumlah produksi.',
         ]);
 
-        $sebelum = $this->auditPayload($dataMesin);
+        $berubah = DB::transaction(function () use ($dataMesin, $data, $user) {
+            // Kunci baris agar nilai "sebelumnya" pada riwayat selalu tepat.
+            $record = DataMesinPerJam::query()
+                ->whereKey($dataMesin->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $dataMesin->update([
-            'jumlah_produksi' => (int) $data['jumlah_produksi'],
-            'jumlah_reject' => (int) $data['jumlah_reject'],
-            'kondisi_mesin' => $data['kondisi_mesin'] ?? null,
-            'catatan' => $data['catatan'] ?? null,
-        ]);
+            $sebelum = $this->auditPayload($record);
 
-        AuditLogger::write(
-            'ubah_data_mesin_per_jam',
-            'data_mesin_per_jam',
-            $dataMesin->id_data_mesin,
-            $sebelum,
-            $this->auditPayload($dataMesin->fresh()),
-            $user->id_user
-        );
+            $record->fill([
+                'jumlah_produksi' => (int) $data['jumlah_produksi'],
+                'jumlah_reject' => (int) $data['jumlah_reject'],
+                'kondisi_mesin' => $data['kondisi_mesin'] ?? null,
+                'catatan' => $data['catatan'] ?? null,
+            ]);
+
+            if (!$record->isDirty()) {
+                return false;
+            }
+
+            $record->save();
+
+            RiwayatPerubahanProduksi::create([
+                'id_data_mesin' => $record->id_data_mesin,
+                'id_user' => $user->id_user,
+                'produksi_sebelumnya' => $sebelum['jumlah_produksi'],
+                'reject_sebelumnya' => $sebelum['jumlah_reject'],
+                'kondisi_sebelumnya' => $sebelum['kondisi_mesin'],
+                'catatan_sebelumnya' => $sebelum['catatan'],
+                'produksi_sesudahnya' => $record->jumlah_produksi,
+                'reject_sesudahnya' => $record->jumlah_reject,
+                'kondisi_sesudahnya' => $record->kondisi_mesin,
+                'catatan_sesudahnya' => $record->catatan,
+            ]);
+
+            AuditLogger::write(
+                'ubah_data_mesin_per_jam',
+                'data_mesin_per_jam',
+                $record->id_data_mesin,
+                $sebelum,
+                $this->auditPayload($record),
+                $user->id_user
+            );
+
+            return true;
+        });
 
         return redirect()
             ->route('operator.machine-data.index')
-            ->with('success', 'Data mesin per jam berhasil diperbarui.');
+            ->with(
+                'success',
+                $berubah
+                    ? 'Data mesin per jam berhasil diperbarui.'
+                    : 'Tidak ada perubahan pada data mesin.'
+            );
     }
 
     protected function activeSession(

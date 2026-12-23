@@ -12,31 +12,36 @@ class RiwayatPerubahanProduksi extends Model
     protected $primaryKey = 'id_riwayat';
 
     protected $fillable = [
-        'id_produksi',
+        'id_data_mesin',
         'id_user',
-        'output_sebelumnya',
+        'produksi_sebelumnya',
         'reject_sebelumnya',
-        'keterangan_sebelumnya',
-        'output_sesudahnya',
+        'kondisi_sebelumnya',
+        'catatan_sebelumnya',
+        'produksi_sesudahnya',
         'reject_sesudahnya',
-        'keterangan_sesudahnya',
-        'waktu_perubahan',
+        'kondisi_sesudahnya',
+        'catatan_sesudahnya',
     ];
 
-    protected $casts = [
-        'output_sebelumnya' => 'integer',
-        'reject_sebelumnya' => 'integer',
-        'output_sesudahnya' => 'integer',
-        'reject_sesudahnya' => 'integer',
-        'waktu_perubahan' => 'datetime',
-    ];
+    protected function casts(): array
+    {
+        return [
+            'id_data_mesin' => 'integer',
+            'id_user' => 'integer',
+            'produksi_sebelumnya' => 'integer',
+            'reject_sebelumnya' => 'integer',
+            'produksi_sesudahnya' => 'integer',
+            'reject_sesudahnya' => 'integer',
+        ];
+    }
 
-    public function produksi(): BelongsTo
+    public function dataMesin(): BelongsTo
     {
         return $this->belongsTo(
-            ProduksiPerJam::class,
-            'id_produksi',
-            'id_produksi'
+            DataMesinPerJam::class,
+            'id_data_mesin',
+            'id_data_mesin'
         );
     }
 

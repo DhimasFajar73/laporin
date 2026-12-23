@@ -255,12 +255,13 @@ class NotificationChannelsRegressionTest extends TestCase
             'hasil_verifikasi' => 'disetujui',
         ]);
 
-        // Ambil tiket oleh teknisi (tanpa notifikasi tambahan, transaksi tetap jalan).
+        // Ambil tiket oleh teknisi: pelapor dikabari, transaksi tetap jalan.
         $this->actingAs($this->teknisiA);
         $taken = app(RepairService::class)->take($laporan->fresh(), 'Password123', $this->teknisiA->id_user);
         $this->assertTrue($taken);
         $this->assertSame('diambil_teknisi', $laporan->fresh()->status_laporan);
         $this->assertSame($this->teknisiA->id_user, $laporan->fresh()->id_teknisi_aktif);
+        $this->assertSame(2, $this->operator->notifications()->count());
 
         // Perbaikan selesai: leader aktif di line laporan (leaderA) saja.
         $laporan = app(RepairService::class)->update($laporan->fresh(), [
@@ -286,7 +287,7 @@ class NotificationChannelsRegressionTest extends TestCase
         );
 
         $this->assertSame('perbaikan_ulang', $laporan->status_laporan);
-        $this->assertSame(2, $this->operator->notifications()->count());
+        $this->assertSame(3, $this->operator->notifications()->count());
         $this->assertSame(2, $this->teknisiA->notifications()->count());
         $this->assertSame(1, $this->teknisiB->notifications()->count());
 
@@ -299,7 +300,7 @@ class NotificationChannelsRegressionTest extends TestCase
         );
 
         $this->assertSame($this->teknisiB->id_user, $laporan->id_teknisi_aktif);
-        $this->assertSame(3, $this->operator->notifications()->count());
+        $this->assertSame(4, $this->operator->notifications()->count());
         $this->assertSame(3, $this->teknisiA->notifications()->count());
         $this->assertSame(2, $this->teknisiB->notifications()->count());
         $this->assertSame(2, $this->leaderA->notifications()->count());
@@ -327,9 +328,9 @@ class NotificationChannelsRegressionTest extends TestCase
         );
 
         $this->assertSame('selesai', $laporan->status_laporan);
-        $this->assertSame(4, $this->operator->notifications()->count());
+        $this->assertSame(5, $this->operator->notifications()->count());
         $this->assertSame(3, $this->teknisiA->notifications()->count());
-        $this->assertSame(2, $this->teknisiB->notifications()->count());
+        $this->assertSame(3, $this->teknisiB->notifications()->count());
         $this->assertSame(0, $this->inactiveTeknisi->notifications()->count());
         $this->assertSame(0, $this->leaderB->notifications()->count());
 

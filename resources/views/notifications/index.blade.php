@@ -7,7 +7,6 @@
 
 @section('content')
 @php
-    $unreadCount = auth()->user()->unreadNotifications->count();
     $card = 'rounded-3xl border border-slate-200/70 bg-white shadow-sm';
 @endphp
 
@@ -55,7 +54,7 @@
                     $status = $notification->data['status'] ?? null;
                     $nomorTiket = $notification->data['nomor_tiket'] ?? null;
                     $pesan = $notification->data['pesan'] ?? 'Tidak ada pesan.';
-                    $url = $notification->data['url'] ?? null;
+                    $punyaLaporan = !empty($notification->data['laporan_id']);
                 @endphp
 
                 <div class="flex flex-col gap-4 p-4 transition hover:bg-slate-50/60 sm:flex-row sm:items-start sm:p-5 lg:px-6 {{ $isUnread ? 'bg-blue-50/30' : '' }}">
@@ -100,9 +99,9 @@
                     </div>
 
                     {{-- Tombol Aksi --}}
-                    @if($url)
+                    @if($punyaLaporan)
                         <div class="mt-2 shrink-0 sm:mt-0 sm:self-center">
-                            <a href="{{ $url }}" class="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">
+                            <a href="{{ route('notifications.read', $notification->id) }}" class="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">
                                 <span>Lihat Detail</span>
                                 <i data-lucide="arrow-right" class="h-3.5 w-3.5"></i>
                             </a>

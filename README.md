@@ -125,7 +125,20 @@ Untuk menjalankan queue (notifikasi/pekerjaan latar):
 php artisan queue:work
 ```
 
-Jika `QUEUE_CONNECTION=sync` (nilai pada `.env` proyek saat ini), pekerjaan queue dijalankan langsung tanpa worker. Set `QUEUE_CONNECTION=database` dan jalankan worker bila ingin memproses notifikasi secara asinkron.
+Jika `QUEUE_CONNECTION=database`, worker di atas harus berjalan. Tanpa worker, notifikasi hanya menumpuk di tabel `jobs` dan tidak terkirim. Jika `QUEUE_CONNECTION=sync`, notifikasi diproses langsung tanpa worker.
+
+Untuk menautkan akun Telegram tanpa alamat publik, jalankan:
+
+```bash
+php artisan telegram:poll
+```
+
+Perintah ini mengambil pesan **Start** dari Telegram dan cukup berjalan saat ada pengguna yang menautkan akun dari halaman Profil. Jalankan satu proses saja. Pengiriman notifikasi tidak bergantung pada perintah ini, tetapi pada queue worker.
+
+- `--once`: proses pesan yang sudah menunggu, lalu berhenti.
+- `--delete-webhook`: hapus webhook yang masih terpasang di bot. Polling tidak bisa berjalan selama webhook aktif.
+
+Jika aplikasi sudah memakai domain HTTPS, webhook `POST /telegram/webhook` dapat dipakai sebagai gantinya dengan mengisi `TELEGRAM_WEBHOOK_SECRET`.
 
 Untuk check out otomatis operator, jalankan scheduler Laravel setiap menit:
 
@@ -399,6 +412,11 @@ Halaman `/notifications` menyediakan:
 - Filter **Semua**, **Belum dibaca**, **Sudah dibaca**.
 - Tandai semua sebagai dibaca.
 - Klik notifikasi untuk menandai dibaca dan membuka detail laporan terkait.
+- Jika laporan sudah tidak dapat dibuka (misalnya sudah diambil teknisi lain), pengguna kembali ke halaman notifikasi dengan penjelasan.
+
+Tautan dari Telegram dan Web Push juga menandai notifikasi laporan tersebut sebagai dibaca.
+
+Web Push berlaku per akun di setiap browser. Saat logout, push di browser itu dimatikan dan perlu diaktifkan lagi setelah login.
 
 ### Pesan (Chat)
 
@@ -431,6 +449,7 @@ Guest juga dapat membuka halaman publik `/qr/{token}` dari QR yang ditempel pada
 - Jadwal Saya
 - Check In
 - Data Mesin
+- Penggunaan Mesin
 - Buat Laporan
 - Riwayat Laporan
 
@@ -490,7 +509,11 @@ Jika mesin hasil scan tidak berada pada line penempatan Operator, form akan meno
 3. Pilih **jam slot** shift. Slot dihitung dari jam mulai shift; slot yang belum dimulai tidak bisa dipilih.
 4. Isi **jumlah produksi**, **jumlah reject** (tidak boleh melebihi produksi), **kondisi mesin**, dan **catatan** opsional.
 5. Simpan. Satu kombinasi sesi + mesin + jam hanya boleh memiliki satu entri.
-6. Data dapat diedit selama sesi masih aktif dan belum melewati batas toleransi.
+6. Data dapat diedit selama sesi masih aktif dan belum melewati batas toleransi. Setiap perubahan menyimpan nilai lama, nilai baru, pengedit, dan waktunya di `riwayat_perubahan_produksi`.
+
+### Penggunaan Mesin
+
+Menu **Penggunaan Mesin** menampilkan mesin dan shift yang sedang aktif, total produksi/reject, hasil tiap jam, riwayat perubahan data, serta riwayat sesi yang sudah selesai. Halaman ini membaca `sesi_shift_operator` dan `data_mesin_per_jam`, sehingga angkanya sama dengan rekap produksi Leader. Operator hanya dapat membuka sesi miliknya, dan halaman tetap bisa dibuka tanpa sesi aktif.
 
 ### Jika laporan ditolak Leader
 
@@ -572,7 +595,7 @@ Operator tidak dapat membuat laporan baru untuk mesin yang sama selama laporan l
 
 - Status menjadi `selesai`.
 - Laporan ditutup.
-- Pelapor menerima notifikasi.
+- Pelapor dan teknisi penanggung jawab menerima notifikasi.
 
 #### Jika ditolak
 
@@ -1098,7 +1121,10 @@ Notifikasi dibuat pada kejadian berikut:
 | Laporan revisi dikirim ulang | Leader pada line terkait; fallback ke seluruh Leader dengan `laporan.verify` |
 | Verifikasi awal disetujui | Pelapor + seluruh user aktif dengan role **Teknisi** |
 | Verifikasi awal ditolak | Pelapor |
-| Verifikasi akhir disetujui | Pelapor |
+| Laporan diambil teknisi | Pelapor |
+| Status berubah menjadi menunggu sparepart | Pelapor |
+| Tingkat urgensi diubah saat laporan dikerjakan | Teknisi penanggung jawab |
+| Verifikasi akhir disetujui | Pelapor + teknisi penanggung jawab |
 | Verifikasi akhir ditolak | Pelapor |
 | Pengalihan teknisi | Teknisi baru, teknisi lama, dan pelapor |
 
@@ -1158,6 +1184,7 @@ Audit log dapat diakses oleh role dengan permission `audit.read` (default: Data 
 | GET | `/scan` | `qr.scan` | Login |
 | POST | `/qr-manual` | `qr.handle.manual` | Login |
 | GET | `/notifications` | `notifications.index` | Login |
+| GET | `/notifications/laporan/{laporan}` | `notifications.laporan` | Login |
 | GET/PUT | `/profile` | `profile.edit`, `profile.update` | Login |
 | GET/POST | `/profile/password` | `profile.password`, `profile.password.update` | Login |
 
@@ -1172,6 +1199,8 @@ Audit log dapat diakses oleh role dengan permission `audit.read` (default: Data 
 | POST | `/operator/data-mesin` | `operator.machine-data.store` | `operator.machine_data` + sesi aktif |
 | GET | `/operator/data-mesin/{dataMesin}/edit` | `operator.machine-data.edit` | `operator.machine_data` + sesi aktif |
 | PUT | `/operator/data-mesin/{dataMesin}` | `operator.machine-data.update` | `operator.machine_data` + sesi aktif |
+| GET | `/operator/penggunaan-mesin` | `operator.machine-usage.index` | `operator.machine_data` |
+| GET | `/operator/penggunaan-mesin/{sesi}` | `operator.machine-usage.show` | `operator.machine_data` + pemilik sesi |
 | GET | `/laporan` | `laporan.index` | `laporan.history` |
 | GET | `/laporan/buat` | `laporan.create` | `laporan.create` |
 | POST | `/laporan` | `laporan.store` | `laporan.create` |
@@ -1289,7 +1318,7 @@ resources/views/
 ├── leader/                 # Verifikasi dan pengalihan
 ├── master/                 # User, role, gedung, line, shift, rotasi
 ├── mesin/                  # Daftar, form, QR, arsip
-├── Notifications/          # Daftar notifikasi
+├── notifications/          # Daftar notifikasi
 ├── profile/                # Profil dan ganti password
 ├── qr/                     # Halaman publik, scanner, manual
 ├── system/                 # Audit log

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Notifications\PushDeviceService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -46,6 +47,8 @@ class AccessMiddleware
         */
 
         if (!$user->fresh()->status_aktif) {
+            app(PushDeviceService::class)->releaseFor($request, $user);
+
             Auth::logout();
 
             if ($request->hasSession()) {

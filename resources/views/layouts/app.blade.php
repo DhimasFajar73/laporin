@@ -190,6 +190,15 @@
                         </a>
                     @endaccess
 
+                    {{-- OPERATOR: PENGGUNAAN MESIN --}}
+                    @access('operator.machine_data')
+                        <a href="{{ route('operator.machine-usage.index') }}" title="Penggunaan Mesin"
+                           class="{{ $item }} {{ request()->routeIs('operator.machine-usage.*') ? $on : $off }}">
+                            <i data-lucide="gauge" class="{{ $ico }}"></i>
+                            <span class="nav-label truncate">Penggunaan Mesin</span>
+                        </a>
+                    @endaccess
+
                     {{-- MENU CEO --}}
                     @if(auth()->user()->role?->hak_akses === 'ceo')
 
@@ -677,6 +686,9 @@
 
     </div>
 
+
+    {{-- Wadah popup "Update Laporan" realtime, diisi oleh resources/js/app.js --}}
+    <div id="toast-root" class="toast-root" role="status" aria-live="polite"></div>
 
     {{-- ============================================ --}}
     {{-- FLOATING TOAST NOTIFICATIONS (TOP-RIGHT)     --}}

@@ -328,7 +328,7 @@ class WebPushNotificationTest extends TestCase
         $this->assertSame(['title', 'body', 'url', 'icon', 'badge', 'tag'], array_keys($payload));
         $this->assertStringContainsString('LaporIN', $payload['title']);
         $this->assertSame($message, $payload['body']);
-        $this->assertSame(route('laporan.show', $laporan->id_laporan_kerusakan), $payload['url']);
+        $this->assertSame(route('notifications.laporan', $laporan->id_laporan_kerusakan), $payload['url']);
         $this->assertStringStartsWith('laporin-', $payload['tag']);
 
         $payloadJson = json_encode($payload);

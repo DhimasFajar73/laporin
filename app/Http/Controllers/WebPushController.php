@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\WebPushSubscription;
+use App\Services\Notifications\PushDeviceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -21,7 +22,7 @@ class WebPushController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, PushDeviceService $pushDevice)
     {
         $user = $request->user();
 
@@ -90,6 +91,8 @@ class WebPushController extends Controller
             ]));
             $created = true;
         }
+
+        $pushDevice->remember($endpointHash);
 
         return response()->json([
             'ok' => true,

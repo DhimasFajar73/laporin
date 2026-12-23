@@ -99,7 +99,7 @@ class SendWebPushNotificationJob implements ShouldQueue
             return;
         }
 
-        $url = route('laporan.show', $laporan->id_laporan_kerusakan);
+        $url = route('notifications.laporan', $laporan->id_laporan_kerusakan);
         $payload = $webPush->buildPayload(
             (string) $log->message,
             $url,

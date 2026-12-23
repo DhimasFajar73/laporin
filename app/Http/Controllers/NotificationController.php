@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\LaporanKerusakan;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 
@@ -26,15 +28,76 @@ class NotificationController extends Controller
         return view('notifications.index', compact('notifications', 'filter', 'unreadCount'));
     }
 
-    public function markAllRead(Request $request)
+    public function markAllRead(Request $request): RedirectResponse
     {
         $user = $request->user();
         $user->unreadNotifications()->update(['read_at' => now()]);
 
-        // Invalidate cache
+        // Update massal tidak memicu NotificationObserver, jadi cache lonceng
+        // harus dibersihkan di sini.
         Cache::forget("notif.list.{$user->id_user}");
         Cache::forget("notif.unread.{$user->id_user}");
 
         return back()->with('success', 'Semua notifikasi telah ditandai sebagai dibaca.');
+    }
+
+    /**
+     * Membuka satu notifikasi dari lonceng atau halaman notifikasi.
+     */
+    public function read(Request $request, string $id): RedirectResponse
+    {
+        $notification = $request->user()->notifications()->findOrFail($id);
+        $notification->markAsRead();
+
+        $laporanId = $notification->data['laporan_id'] ?? null;
+
+        return $laporanId
+            ? $this->redirectToLaporan($request, (int) $laporanId)
+            : redirect()->route('notifications.index');
+    }
+
+    /**
+     * Tujuan tautan dari Telegram dan Web Push, yang hanya mengenal laporannya.
+     */
+    public function laporan(Request $request, int $laporan): RedirectResponse
+    {
+        $request->user()
+            ->unreadNotifications()
+            ->where('data->laporan_id', $laporan)
+            ->get()
+            ->each
+            ->markAsRead();
+
+        return $this->redirectToLaporan($request, $laporan);
+    }
+
+    /**
+     * Akses ke laporan bisa berubah setelah notifikasi dikirim, misalnya tiket
+     * sudah diambil atau dialihkan ke teknisi lain. Pengguna diberi penjelasan,
+     * bukan halaman 403/404.
+     */
+    private function redirectToLaporan(Request $request, int $laporanId): RedirectResponse
+    {
+        $user = $request->user();
+        $laporan = LaporanKerusakan::find($laporanId);
+
+        // Daftar permission ini mengikuti middleware route `laporan.show`.
+        $bolehDibuka = $laporan
+            && $user->hasAnyPermission([
+                'laporan.history',
+                'laporan.verify',
+                'laporan.queue',
+                'dashboard.analytics',
+            ])
+            && $user->can('view', $laporan);
+
+        if ($bolehDibuka) {
+            return redirect()->route('laporan.show', $laporanId);
+        }
+
+        return redirect()->route('notifications.index')->with(
+            'warning',
+            'Laporan ini sudah tidak dapat Anda buka. Kemungkinan laporan sudah ditangani atau dialihkan ke teknisi lain.'
+        );
     }
 }

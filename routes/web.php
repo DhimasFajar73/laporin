@@ -13,6 +13,7 @@ use App\Http\Controllers\MesinController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperatorCheckInController;
 use App\Http\Controllers\OperatorMachineDataController;
+use App\Http\Controllers\OperatorMachineUsageController;
 use App\Http\Controllers\PasswordConfirmController;
 use App\Http\Controllers\PengaturanNikController;
 use App\Http\Controllers\ProfileController;
@@ -132,24 +133,15 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::get('/notifications', [NotificationController::class, 'index'])
         ->name('notifications.index');
 
-    Route::post('/notifications/mark-all-read', function () {
-        auth()->user()->unreadNotifications()->update(['read_at' => now()]);
+    Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllRead'])
+        ->name('notifications.mark-all-read');
 
-        return back()->with('success', 'Semua notifikasi telah ditandai sebagai dibaca.');
-    })->name('notifications.mark-all-read');
+    Route::get('/notifications/laporan/{laporan}', [NotificationController::class, 'laporan'])
+        ->whereNumber('laporan')
+        ->name('notifications.laporan');
 
-    Route::get('/notifications/{id}/read', function ($id) {
-        $notif = auth()->user()->notifications()->findOrFail($id);
-        $notif->markAsRead();
-
-        $laporanId = $notif->data['laporan_id'] ?? null;
-
-        if ($laporanId) {
-            return redirect()->route('laporan.show', $laporanId);
-        }
-
-        return back();
-    })->name('notifications.read');
+    Route::get('/notifications/{id}/read', [NotificationController::class, 'read'])
+        ->name('notifications.read');
 
 
     /*
@@ -348,6 +340,19 @@ Route::middleware(['auth', 'access'])->group(function () {
 
         Route::put('/operator/data-mesin/{dataMesin}', [OperatorMachineDataController::class, 'update'])
             ->name('operator.machine-data.update');
+    });
+
+    /*
+    | Penggunaan mesin tetap dapat dibuka tanpa sesi aktif agar operator
+    | bisa melihat riwayat sesinya.
+    */
+    Route::middleware('access:operator.machine_data')->group(function () {
+        Route::get('/operator/penggunaan-mesin', [OperatorMachineUsageController::class, 'index'])
+            ->name('operator.machine-usage.index');
+
+        Route::get('/operator/penggunaan-mesin/{sesi}', [OperatorMachineUsageController::class, 'show'])
+            ->whereNumber('sesi')
+            ->name('operator.machine-usage.show');
     });
 
 

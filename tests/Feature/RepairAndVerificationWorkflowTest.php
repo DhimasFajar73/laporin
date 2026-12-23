@@ -479,7 +479,7 @@ class RepairAndVerificationWorkflowTest extends TestCase
             'jenis_verifikasi' => 'verifikasi_akhir',
             'hasil_verifikasi' => 'disetujui',
         ]);
-        $this->assertSame(0, $this->teknisi->notifications()->count());
+        $this->assertSame(1, $this->teknisi->notifications()->count());
         $this->assertSame(1, $this->operator->notifications()->count());
 
         // Tiket selesai tidak lagi muncul pada antrean aktif teknisi.

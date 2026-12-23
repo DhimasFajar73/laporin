@@ -157,7 +157,7 @@ class TelegramBotService
         string $message,
         ?string $eventKey = null
     ): array {
-        $url = route('laporan.show', $laporan->id_laporan_kerusakan);
+        $url = route('notifications.laporan', $laporan->id_laporan_kerusakan);
         $activity = $this->activityLabel($eventKey);
         $ticket = $laporan->nomor_tiket ?: ('Laporan #' . $laporan->id_laporan_kerusakan);
         $status = method_exists($laporan, 'statusLabel')
@@ -212,9 +212,29 @@ class TelegramBotService
     }
 
     /**
+     * Ambil pesan masuk tanpa webhook. Telegram menahan koneksi sampai ada
+     * pesan atau $waitSeconds habis.
+     *
+     * @return array{ok: bool, status: int, data: array<int, mixed>, error: ?string}
+     */
+    public function getUpdates(?int $offset = null, int $waitSeconds = 0): array
+    {
+        $payload = [
+            'timeout' => $waitSeconds,
+            'allowed_updates' => ['message'],
+        ];
+
+        if ($offset !== null) {
+            $payload['offset'] = $offset;
+        }
+
+        return $this->requestBotApi('getUpdates', $payload, $waitSeconds);
+    }
+
+    /**
      * @return array{ok: bool, status: int, data: array<string, mixed>, error: ?string}
      */
-    protected function requestBotApi(string $method, array $payload): array
+    protected function requestBotApi(string $method, array $payload, int $extraTimeout = 0): array
     {
         $config = $this->config();
         $token = trim((string) ($config['bot_token'] ?? ''));
@@ -233,7 +253,7 @@ class TelegramBotService
         try {
             $response = Http::acceptJson()
                 ->asJson()
-                ->timeout($timeout)
+                ->timeout($timeout + $extraTimeout)
                 ->post('https://api.telegram.org/bot' . $token . '/' . $method, $payload);
         } catch (Throwable $e) {
             return [
@@ -280,6 +300,8 @@ class TelegramBotService
             'verifikasi_akhir' => 'Verifikasi akhir',
             'handover' => 'Pengalihan teknisi',
             'taken' => 'Pengambilan tiket teknisi',
+            'sparepart' => 'Menunggu sparepart',
+            'urgensi' => 'Perubahan tingkat urgensi',
             default => 'Pembaruan laporan',
         };
     }

@@ -38,7 +38,7 @@ class RepairService
 
         $idLaporan = $laporan->id_laporan_kerusakan;
 
-        $berhasil = DB::transaction(function () use ($idLaporan, $userId) {
+        $riwayat = DB::transaction(function () use ($idLaporan, $userId) {
             $laporanTerkunci = LaporanKerusakan::whereKey($idLaporan)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -50,7 +50,7 @@ class RepairService
             );
 
             if ($laporanTerkunci->id_teknisi_aktif !== null) {
-                return false;
+                return null;
             }
 
             $laporanTerkunci->update([
@@ -58,18 +58,16 @@ class RepairService
                 'id_teknisi_aktif' => $userId,
             ]);
 
-            RiwayatPerbaikan::create([
+            return RiwayatPerbaikan::create([
                 'id_laporan_kerusakan' =>
                     $laporanTerkunci->id_laporan_kerusakan,
                 'id_user' => $userId,
                 'status_pekerjaan' => 'pending',
                 'waktu_mulai' => now(),
             ]);
-
-            return true;
         });
 
-        if ($berhasil) {
+        if ($riwayat) {
             $laporan = $laporan->fresh();
 
             AuditLogger::write(
@@ -80,10 +78,35 @@ class RepairService
                 $laporan->toArray()
             );
 
+            $namaTeknisi = User::find($userId)?->nama_user ?? 'teknisi';
+
+            $this->notifyPelapor(
+                $laporan,
+                $userId,
+                "Laporan {$laporan->nomor_tiket} telah diambil oleh {$namaTeknisi} untuk ditangani.",
+                'taken:' . $riwayat->id_riwayat
+            );
+
             event(new LaporanUpdated($laporan, 'taken'));
         }
 
-        return $berhasil;
+        return $riwayat !== null;
+    }
+
+    /**
+     * Kabari pelapor, kecuali ia sendiri yang melakukan tindakan tersebut.
+     */
+    private function notifyPelapor(
+        LaporanKerusakan $laporan,
+        int $pelakuId,
+        string $pesan,
+        string $eventKey
+    ): void {
+        $pelapor = User::find($laporan->id_user);
+
+        if ($pelapor && (int) $pelapor->id_user !== $pelakuId) {
+            $this->notifier->notify($pelapor, $laporan, $pesan, $eventKey);
+        }
     }
 
     /**
@@ -109,12 +132,15 @@ class RepairService
             ? 'menunggu_verifikasi_selesai'
             : $statusPekerjaan;
 
+        $statusSebelumnya = null;
+
         $riwayat = DB::transaction(function () use (
             $laporan,
             $data,
             $userId,
             $newReportStatus,
-            $statusPekerjaan
+            $statusPekerjaan,
+            &$statusSebelumnya
         ) {
             $laporanTerkunci = LaporanKerusakan::whereKey(
                 $laporan->getKey()
@@ -169,6 +195,8 @@ class RepairService
                 );
             }
 
+            $statusSebelumnya = $laporanTerkunci->status_laporan;
+
             $perubahan = [
                 'status_laporan' => $newReportStatus,
             ];
@@ -209,6 +237,20 @@ class RepairService
                 $laporan,
                 "Perbaikan laporan {$laporan->nomor_tiket} telah selesai dan menunggu verifikasi akhir.",
                 'repair_selesai:' . $riwayat->id_riwayat
+            );
+        }
+
+        // Hanya saat status benar-benar berpindah, agar pembaruan catatan pada
+        // tahap yang sama tidak mengirim kabar berulang.
+        if (
+            $newReportStatus === 'menunggu_sparepart'
+            && $statusSebelumnya !== 'menunggu_sparepart'
+        ) {
+            $this->notifyPelapor(
+                $laporan,
+                $userId,
+                "Perbaikan laporan {$laporan->nomor_tiket} tertunda karena menunggu sparepart.",
+                'sparepart:' . $riwayat->id_riwayat
             );
         }
 

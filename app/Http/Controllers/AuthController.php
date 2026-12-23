@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\Notifications\PushDeviceService;
 use App\Support\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -371,6 +372,8 @@ class AuthController extends Controller
 
         $request->session()->regenerate();
 
+        app(PushDeviceService::class)->releaseOthers($request, $user);
+
         AuditLogger::write(
             'Login berhasil',
             'auth',
@@ -430,6 +433,8 @@ class AuthController extends Controller
             ],
             $userId
         );
+
+        app(PushDeviceService::class)->releaseFor($request, $request->user());
 
         Auth::logout();
 

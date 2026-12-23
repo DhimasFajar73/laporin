@@ -343,7 +343,7 @@ Tailwind default yang dipakai:
 1. Dashboard
 2. Jadwal Saya (selalu tampil untuk semua user login)
 3. Check In (`operator.checkin`)
-4. Data Mesin per Jam (`operator.machine_data`)
+4. Data Mesin per Jam (`operator.machine_data`), Penggunaan Mesin (`operator.machine_data`)
 5. Menu CEO (khusus role `ceo`): Laporan & Analitik, Riwayat Laporan
 6. Buat Laporan (`laporan.create`)
 7. Riwayat Laporan (`laporan.history`, disembunyikan untuk `leader_area`)

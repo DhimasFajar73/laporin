@@ -389,10 +389,11 @@ Operator                 Leader Area              Teknisi                 Leader
 | FR-NOT-01 | Notifikasi in-app | P0 | Ada | Disimpan di tabel `notifications` (channel database). |
 | FR-NOT-02 | Dropdown topbar | P1 | Ada | Maksimal 10 item terbaru, penanda belum dibaca, tautan ke semua notifikasi. |
 | FR-NOT-03 | Halaman notifikasi | P1 | Ada | Filter semua/belum/sudah, pagination, tandai semua dibaca. |
-| FR-NOT-04 | Tautan ke detail laporan | P0 | Ada | Setiap notifikasi membawa `laporan_id` dan URL. |
+| FR-NOT-04 | Tautan ke detail laporan | P0 | Ada | Tautan dibentuk dari `laporan_id` saat dibuka dan menandai notifikasi dibaca. Jika laporan tidak lagi dapat diakses, pengguna diarahkan ke halaman notifikasi dengan penjelasan. |
 | FR-NOT-05 | Realtime toast | P2 | Ada | Event broadcast memunculkan toast dan menyegarkan statistik dashboard. |
 | FR-NOT-06 | Notifikasi email/WhatsApp | P2 | **Belum** | Hanya channel database. |
 | FR-NOT-07 | Pengiriman andal | P1 | **Sebagian** | Notification mengimplementasikan `ShouldQueue`; keberhasilan bergantung pada konfigurasi queue. |
+| FR-NOT-08 | Notifikasi perkembangan laporan | P1 | Ada | Pelapor diberi tahu saat laporan diambil teknisi dan saat menunggu sparepart. Teknisi penanggung jawab diberi tahu saat urgensi berubah dan saat verifikasi akhir disetujui. |
 
 ### 5.11 Audit Log
 
@@ -671,6 +672,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | `jadwal_rotasi_shift`, `anggota_jadwal_rotasi`, `riwayat_shift_personel` | Rotasi dan riwayat shift. |
 | `sesi_shift_operator` | Sesi check in/out operator: shift, tanggal, waktu shift dibekukan, batas check out, status, jenis check out. |
 | `data_mesin_per_jam` | Data produksi/reject/kondisi per mesin per slot jam dalam satu sesi operator. |
+| `riwayat_perubahan_produksi` | Nilai sebelum dan sesudah setiap perubahan data mesin per jam. |
 
 ### 10.2 Integrasi
 

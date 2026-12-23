@@ -186,18 +186,18 @@ class VerificationService
             );
         }
 
-        if ($newStatus === 'perbaikan_ulang') {
-            // Data lama dapat memiliki id_teknisi_aktif NULL.
-            $teknisi = User::find($laporan->responsibleTechnicianId());
+        // Data lama dapat memiliki id_teknisi_aktif NULL.
+        $teknisi = User::find($laporan->responsibleTechnicianId());
 
-            if ($teknisi) {
-                $this->notifier->notify(
-                    $teknisi,
-                    $laporan,
-                    'Laporan ' . $laporan->nomor_tiket . ' dikembalikan untuk perbaikan ulang.',
-                    'verifikasi_akhir:' . $verifikasi->id_verifikasi
-                );
-            }
+        if ($teknisi) {
+            $this->notifier->notify(
+                $teknisi,
+                $laporan,
+                $disetujui
+                    ? 'Hasil perbaikan laporan ' . $laporan->nomor_tiket . ' telah disetujui Leader. Laporan dinyatakan selesai.'
+                    : 'Laporan ' . $laporan->nomor_tiket . ' dikembalikan untuk perbaikan ulang.',
+                'verifikasi_akhir:' . $verifikasi->id_verifikasi
+            );
         }
 
         event(new LaporanUpdated($laporan, 'leader_final_verification'));

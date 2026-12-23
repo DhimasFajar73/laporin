@@ -10,15 +10,18 @@ use App\Models\LineProduksi;
 use App\Models\User;
 use App\Services\Laporan\RepairService;
 use App\Services\Laporan\VerificationService;
+use App\Services\Notifications\LaporanNotifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class LeaderLaporanController extends Controller
 {
     public function __construct(
         protected VerificationService $verificationService,
-        protected RepairService $repairService
+        protected RepairService $repairService,
+        protected LaporanNotifier $notifier
     ) {}
 
     /*
@@ -638,7 +641,7 @@ class LeaderLaporanController extends Controller
 
         $before = $laporan->toArray();
 
-        DB::transaction(function () use ($laporan, $data) {
+        $urgensiBerubah = DB::transaction(function () use ($laporan, $data) {
             $laporanTerkunci = LaporanKerusakan::whereKey(
                 $laporan->getKey()
             )
@@ -648,6 +651,8 @@ class LeaderLaporanController extends Controller
             $laporanTerkunci->update([
                 'tingkat_urgensi' => $data['tingkat_urgensi'],
             ]);
+
+            return $laporanTerkunci->wasChanged('tingkat_urgensi');
         });
 
         $laporan = $laporan->fresh();
@@ -660,6 +665,10 @@ class LeaderLaporanController extends Controller
             $laporan->toArray()
         );
 
+        if ($urgensiBerubah) {
+            $this->notifyUrgencyChanged($laporan);
+        }
+
         event(
             new \App\Events\LaporanUpdated(
                 $laporan,
@@ -671,6 +680,28 @@ class LeaderLaporanController extends Controller
             'success',
             'Tingkat urgensi laporan berhasil diperbarui.'
         );
+    }
+
+    /**
+     * Kabari teknisi yang sedang mengerjakan. Laporan yang belum diambil atau
+     * pekerjaannya sudah selesai tidak memerlukan pemberitahuan ini.
+     */
+    private function notifyUrgencyChanged(LaporanKerusakan $laporan): void
+    {
+        if (!in_array($laporan->status_laporan, $this->handoverAllowedStatuses(), true)) {
+            return;
+        }
+
+        $teknisi = User::find($laporan->responsibleTechnicianId());
+
+        if ($teknisi) {
+            $this->notifier->notify(
+                $teknisi,
+                $laporan,
+                "Tingkat urgensi laporan {$laporan->nomor_tiket} diubah menjadi {$laporan->urgencyLabel()}.",
+                'urgensi:' . Str::ulid()
+            );
+        }
     }
 
     /*
