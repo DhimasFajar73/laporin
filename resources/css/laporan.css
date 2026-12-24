@@ -391,7 +391,8 @@ fieldset.l-field { border: 0; padding: 0; }
     .lap .d-stat { min-height: 0; padding: 16px; }
     .lap .d-stat:last-child { grid-column: auto; min-height: 0; }
     .lap .d-stat .d-ic { width: 36px; height: 36px; border-radius: 12px; }
-    .lap .d-stat strong { margin-top: 10px; font-size: 28px; }
+    .lap .d-stat-top { margin-bottom: 10px; }
+    .lap .d-stat strong { font-size: 28px; }
     .lap .d-stat small { display: none; }
     .l-steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 22px; }
     .l-steps li { display: block; height: 6px; min-height: 0; padding: 0; border-radius: 6px; background: #334155; }

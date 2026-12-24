@@ -8,6 +8,7 @@ import { initChat } from './chat';
 import { initShell } from './shell';
 import { initDashboard } from './dashboard';
 import { initLaporan } from './laporan';
+import { initKerja } from './kerja';
 
 window.Pusher = Pusher;
 
@@ -17,6 +18,7 @@ const meta = document.querySelector('meta[name="csrf-token"]');
 initShell();
 initDashboard();
 initLaporan();
+initKerja();
 
 window.Echo = new Echo({
     broadcaster: 'reverb',

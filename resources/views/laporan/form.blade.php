@@ -131,9 +131,4 @@
     </div>
 </form>
 
-{{-- Ikon untuk elemen yang dibuat skrip. --}}
-<template id="ikon-laporan">
-    @foreach(['magnifying-glass' => 'regular', 'caret-right' => 'regular', 'check' => 'regular', 'check-circle' => 'fill', 'trash' => 'regular', 'file-pdf' => 'duotone', 'clock-counter-clockwise' => 'regular'] as $ikon => $tebal)
-        <x-ph :name="$ikon" :weight="$tebal" data-ikon="{{ $ikon }}" />
-    @endforeach
-</template>
+<x-laporan.ikon-skrip :ikon="['magnifying-glass' => 'regular', 'caret-right' => 'regular', 'check' => 'regular', 'check-circle' => 'fill', 'trash' => 'regular', 'file-pdf' => 'duotone', 'clock-counter-clockwise' => 'regular']" />

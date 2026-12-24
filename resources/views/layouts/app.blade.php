@@ -246,7 +246,7 @@
         @endif
 
         {{-- ERROR VALIDATION TOAST --}}
-        @if($errors->any())
+        @if($errors->any() || session('error'))
             <div x-data="{ show: true }"
                  x-show="show"
                  x-init="setTimeout(() => show = false, 7000)"
@@ -263,7 +263,7 @@
                 <div class="flex-1 min-w-0 pt-0.5">
                     <p class="text-sm font-bold text-slate-900">Terjadi Kesalahan</p>
                     <ul class="list-disc list-inside space-y-1 mt-1 text-sm text-slate-600 leading-relaxed">
-                        @foreach($errors->all() as $error)
+                        @foreach(array_filter([session('error'), ...$errors->all()]) as $error)
                             <li>{{ $error }}</li>
                         @endforeach
                     </ul>

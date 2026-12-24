@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 
 class Formatter
@@ -10,6 +11,36 @@ class Formatter
     public static function tanggal(?Carbon $waktu, bool $tahun = true): string
     {
         return $waktu?->copy()->locale('id')->isoFormat($tahun ? 'D MMM YYYY, HH:mm' : 'D MMM, HH:mm') ?? '-';
+    }
+
+    /** Nama shift dengan awalan "Shift", tanpa mengulang bila sudah ada. */
+    public static function shift(?string $nama): string
+    {
+        $nama = trim((string) $nama);
+
+        return preg_match('/^shift\b/i', $nama) ? $nama : 'Shift ' . ($nama ?: '-');
+    }
+
+    /** Sisa waktu dibulatkan ke atas, misalnya "3 jam 12 menit". */
+    public static function sisaWaktu(CarbonInterface $sampai): string
+    {
+        $menit = max(0, (int) ceil(now()->diffInSeconds($sampai) / 60));
+
+        return $menit >= 60
+            ? intdiv($menit, 60) . ' jam ' . ($menit % 60) . ' menit'
+            : "{$menit} menit";
+    }
+
+    /** Angka dengan titik ribuan, misalnya "1.300". */
+    public static function angka(int|float $nilai): string
+    {
+        return number_format($nilai, 0, ',', '.');
+    }
+
+    /** Persentase paling banyak dua angka desimal, misalnya "2,5%". */
+    public static function persen(float $nilai): string
+    {
+        return str_replace('.', ',', (string) round($nilai, 2)) . '%';
     }
 
     /**
@@ -67,21 +98,25 @@ class Formatter
                 'label' => 'Baik',
                 'class' => 'bg-green-50 text-green-700',
                 'dot' => 'bg-green-500',
+                'hex' => '#22c55e',
             ],
             'rusak_ringan' => [
                 'label' => 'Rusak Ringan',
                 'class' => 'bg-amber-50 text-amber-700',
                 'dot' => 'bg-amber-500',
+                'hex' => '#f59e0b',
             ],
             'rusak_berat' => [
                 'label' => 'Rusak Berat',
                 'class' => 'bg-red-50 text-red-700',
                 'dot' => 'bg-red-500',
+                'hex' => '#ef4444',
             ],
             'maintenance' => [
                 'label' => 'Maintenance',
                 'class' => 'bg-indigo-50 text-indigo-700',
                 'dot' => 'bg-indigo-500',
+                'hex' => '#6366f1',
             ],
             default => [
                 'label' => $kondisi ?? '-',

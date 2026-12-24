@@ -65,24 +65,35 @@ class OperatorCheckInController extends Controller
             ? null
             : $service->checkInSchedule($user);
 
-        $sesiShiftIni = $jadwalCheckIn
-            ? $service->sessionForSchedule($user, $jadwalCheckIn)
+        // Shift yang sedang dibahas halaman ini. Check in-nya bisa saja sudah
+        // ditutup, tetapi sesi yang selesai tetap perlu ditampilkan.
+        $jadwalIni = $jadwalCheckIn ?? $jadwalAktif;
+
+        $sesiShiftIni = !$sesiAktif && $jadwalIni
+            ? $service->sessionForSchedule($user, $jadwalIni)
             : null;
 
-        $jadwalHariIni = $service->todaySchedule($user);
+        $sesiShiftIni?->load([
+            'mesin' => fn ($q) => $q->withTrashed(),
+            'dataMesin',
+        ]);
 
-        $jadwalBerikutnya = $service->upcomingSchedule($user);
+        $jadwalBerikutnya = $service->upcomingSchedule(
+            $user,
+            $jadwalIni ? $jadwalIni['batas_check_out_at']->addSecond() : null
+        );
 
         $riwayat = SesiShiftOperator::query()
-            ->with(['shift', 'mesin'])
-            ->where('id_user', $user->id_user)
+            ->with([
+                'shift',
+                // Mesin yang sudah diarsipkan tetap punya riwayat sesi.
+                'mesin' => fn ($q) => $q->withTrashed(),
+            ])
+            ->milik((int) $user->id_user)
+            ->where('status', SesiShiftOperator::STATUS_SELESAI)
             ->latest('check_in_at')
             ->paginate(8)
             ->withQueryString();
-
-        $totalSesi = SesiShiftOperator::query()
-            ->where('id_user', $user->id_user)
-            ->count();
 
         $mesinOptions = Mesin::query()
             ->with('line')
@@ -97,11 +108,10 @@ class OperatorCheckInController extends Controller
             'sesiAktif',
             'jadwalAktif',
             'jadwalCheckIn',
+            'jadwalIni',
             'sesiShiftIni',
-            'jadwalHariIni',
             'jadwalBerikutnya',
             'riwayat',
-            'totalSesi',
             'mesinOptions',
             'mesinTerpilihId',
             'qrTokenTerpilih',

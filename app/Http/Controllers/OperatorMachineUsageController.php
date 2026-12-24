@@ -33,11 +33,17 @@ class OperatorMachineUsageController extends Controller
             ->withSum('dataMesin as total_reject', 'jumlah_reject')
             ->orderByDesc('check_in_at')
             ->orderByDesc('id_sesi')
-            ->paginate(10);
+            ->paginate(10)
+            ->appends(['tab' => 'lalu']);
 
         return view('operator.machine-usage.index', [
             'sesi' => $sesiAktif,
             'riwayat' => $riwayat,
+            'tab' => match (true) {
+                in_array($request->query('tab'), ['ini', 'lalu'], true) => $request->query('tab'),
+                $request->has('page') => 'lalu',
+                default => $sesiAktif || $riwayat->isEmpty() ? 'ini' : 'lalu',
+            },
             ...($sesiAktif ? $this->hasilSesi($sesiAktif, $service) : []),
         ]);
     }

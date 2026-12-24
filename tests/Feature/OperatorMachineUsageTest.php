@@ -80,7 +80,7 @@ class OperatorMachineUsageTest extends TestCase
             ->assertOk()
             ->assertSee('Belum ada mesin yang dipakai')
             ->assertSee('Belum ada sesi yang selesai.')
-            ->assertDontSee('Check Out Sekarang');
+            ->assertDontSee(route('operator.checkin.checkout'));
     }
 
     public function test_active_session_shows_real_totals_and_check_out_closes_it(): void
@@ -100,14 +100,14 @@ class OperatorMachineUsageTest extends TestCase
             ])
             ->assertSee('Mesin Bubut A')
             ->assertSee('Belum dimulai')
-            ->assertSee('Check Out Sekarang');
+            ->assertSee(route('operator.checkin.checkout'));
 
         $this->actingAs($this->operator)->post(route('operator.checkin.checkout'));
 
         $this->actingAs($this->operator)
             ->get(route('operator.machine-usage.index'))
             ->assertSee('Belum ada mesin yang dipakai')
-            ->assertSee('Detail');
+            ->assertSee(route('operator.machine-usage.show', $sesi));
     }
 
     public function test_every_edit_keeps_old_and_new_values_and_no_op_is_ignored(): void
@@ -137,8 +137,8 @@ class OperatorMachineUsageTest extends TestCase
         $this->actingAs($this->operator)
             ->get(route('operator.machine-usage.show', $sesi))
             ->assertOk()
-            ->assertSee('Riwayat Perubahan Data')
-            ->assertSee('1,300');
+            ->assertSee('Perubahan data')
+            ->assertSee('Produksi: 1.234 menjadi 1.300');
     }
 
     public function test_history_keeps_archived_machine_and_finished_session_is_read_only(): void

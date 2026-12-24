@@ -332,21 +332,27 @@ class ShiftRotationController extends Controller
             ->where('status_aktif', true)
             ->get();
 
-        $shiftSekarang = [];
+        // Shift hari ini sampai enam hari berikutnya. Null berarti libur.
+        $minggu = [];
 
         foreach ($anggotaRotasi as $anggota) {
-            try {
-                $shiftSekarang[$anggota->id_anggota_rotasi] =
-                    $rotation->calculateForMember($anggota);
-            } catch (\Throwable $e) {
-                $shiftSekarang[$anggota->id_anggota_rotasi] = null;
+            for ($i = 0; $i < 7; $i++) {
+                $tanggal = today()->addDays($i);
+
+                try {
+                    $shift = $rotation->calculateForMember($anggota, $tanggal);
+                } catch (\Throwable $e) {
+                    $shift = null;
+                }
+
+                $minggu[$anggota->id_anggota_rotasi][] = compact('tanggal', 'shift');
             }
         }
 
         return view('master.shift-rotation.jadwal-saya', compact(
             'user',
             'anggotaRotasi',
-            'shiftSekarang'
+            'minggu'
         ));
     }
 

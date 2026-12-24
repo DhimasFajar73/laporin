@@ -2,16 +2,16 @@
 /* LAPORAN KERUSAKAN: filter, formulir bertahap, konfirmasi,    */
 /* draf, dan keadaan jaringan. Gaya ada di css/laporan.css.     */
 /* ============================================================ */
-const $ = (selector, root = document) => root.querySelector(selector);
-const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+export const $ = (selector, root = document) => root.querySelector(selector);
+export const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 const ESCAPE = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (char) => ESCAPE[char]);
-const icon = (name) => $('#ikon-laporan')?.content.querySelector(`[data-ikon="${name}"]`)?.outerHTML ?? '';
+export const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (char) => ESCAPE[char]);
+export const icon = (name) => $('#ikon-laporan')?.content.querySelector(`[data-ikon="${name}"]`)?.outerHTML ?? '';
 
 const CLOSE = '<svg class="ph" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round" aria-hidden="true"><path d="M200 56 56 200M200 200 56 56"/></svg>';
 
-function toast(title, message) {
+export function toast(title, message) {
     const root = document.getElementById('toast-root');
     if (!root) return;
 
@@ -25,7 +25,7 @@ function toast(title, message) {
 /* ---------- Panel dan dialog konfirmasi ---------- */
 let panel = null;
 
-function openPanel(title, body, footer = '', tall = false) {
+export function openPanel(title, body, footer = '', tall = false) {
     if (!panel) {
         panel = document.createElement('dialog');
         panel.setAttribute('aria-labelledby', 'judul-panel');
@@ -41,6 +41,28 @@ function openPanel(title, body, footer = '', tall = false) {
     if (!panel.open) panel.showModal();
 
     return panel;
+}
+
+/* ---------- Mesin: kotak kode, pilihan, dan daftar per line ---------- */
+const machinePlace = (option) => [option.dataset.line, option.dataset.gedung].filter(Boolean).join(', ');
+const machineTile = (option) => `<span class="d-ic l-code ${esc(option.dataset.nada)}" aria-hidden="true">${esc(option.dataset.awalan)}</span>`;
+
+export const chosenMachine = (option) => `<div class="l-chosen">${machineTile(option)}<span><b>${esc(option.dataset.nama)}</b><small>${esc([option.dataset.kode, machinePlace(option)].filter(Boolean).join(', '))}</small></span><button type="button" class="l-btn sm" data-buka-mesin>Ganti</button></div>`;
+
+export const matchMachines = (options, query) => options.filter((option) => `${option.dataset.kode} ${option.dataset.nama} ${machinePlace(option)}`.toLowerCase().includes(query.trim().toLowerCase()));
+
+export function machineGroups(options, current, caption) {
+    const groups = options.reduce((map, option) => map.set(machinePlace(option), [...(map.get(machinePlace(option)) ?? []), option]), new Map());
+
+    return [...groups.values()].map((items) => {
+        const rows = [...items.filter((option) => !option.disabled), ...items.filter((option) => option.disabled)].map((option) => {
+            const chosen = option.value === current;
+
+            return `<button type="button" data-mesin="${esc(option.value)}" ${option.disabled ? 'disabled' : ''} ${chosen ? 'aria-current="true"' : ''}>${machineTile(option)}<span><b>${esc(option.dataset.nama)}</b><small>${option.disabled ? 'Masih ada laporan aktif' : esc(option.dataset.kode)}</small></span>${chosen ? icon('check-circle') : ''}</button>`;
+        });
+
+        return `<section class="l-mgroup"><h3>${esc(items[0].dataset.line || 'Tanpa line')}<span>${esc([items[0].dataset.gedung, caption?.(items)].filter(Boolean).join(', '))}</span></h3><div>${rows.join('')}</div></section>`;
+    }).join('');
 }
 
 function confirmDialog({ title, body, button, danger = false }) {
@@ -142,12 +164,6 @@ function initList() {
 
     document.addEventListener('change', (event) => {
         if (event.target.dataset.panel) setFilters({ [event.target.dataset.panel]: event.target.value });
-
-        const pager = event.target.closest('form[data-halaman]');
-        if (pager) {
-            event.target.value = Math.min(Math.max(1, Math.round(Number(event.target.value)) || 1), Number(event.target.max));
-            pager.submit();
-        }
     });
 
     document.addEventListener('live-search:updated', () => {
@@ -172,8 +188,9 @@ function initList() {
 function setError(form, name, message) {
     const el = $(`[data-galat="${name}"]`, form);
     if (el) el.textContent = message;
-    $$(`.l-in[name="${name}"]`, form).forEach((input) => input.toggleAttribute('aria-invalid', false));
-    if (message) $(`.l-in[name="${name}"]`, form)?.setAttribute('aria-invalid', 'true');
+    const inputs = $$(`:is(.l-in, .k-num input)[name="${name}"]`, form);
+    inputs.forEach((input) => input.toggleAttribute('aria-invalid', false));
+    if (message) inputs[0]?.setAttribute('aria-invalid', 'true');
 }
 
 /** Tampilkan pesan untuk [nama, pesan, elemen fokus]; true bila semua kosong. */
@@ -191,6 +208,9 @@ function report(form, checks) {
 }
 
 const text = (form, name) => form.elements[name]?.value.trim() ?? '';
+
+// Batasnya sama dengan aturan di OperatorMachineDataController.
+const invalidCount = (value) => !/^\d+$/.test(value) || Number(value) > 1000000;
 
 const RULES = {
     ambil: (form) => [['password', form.elements.password.value ? '' : 'Masukkan password akun Anda.']],
@@ -212,6 +232,19 @@ const RULES = {
         ['id_teknisi_baru', text(form, 'id_teknisi_baru') ? '' : 'Pilih teknisi pengganti.'],
         ['alasan', text(form, 'alasan') ? '' : 'Tulis alasan pengalihan.'],
     ],
+    checkin: (form) => [['id_mesin', text(form, 'id_mesin') ? '' : 'Pilih mesin dulu.', $('[data-buka-mesin]', form)]],
+    checkout: () => [],
+    'data-mesin': (form) => {
+        const production = text(form, 'jumlah_produksi');
+        const reject = form.elements.jumlah_reject;
+        if (production && !reject.value && !reject.validity.badInput) reject.value = 0;
+
+        return [
+            ['jumlah_produksi', invalidCount(production) ? 'Isi jumlah produksi dengan angka bulat. Tulis 0 jika tidak ada.' : ''],
+            ['jumlah_reject', production && invalidCount(reject.value) ? 'Isi reject dengan angka bulat, 0 atau lebih.'
+                : Number(reject.value) > Number(production) ? 'Reject tidak boleh lebih dari produksi.' : ''],
+        ];
+    },
 };
 
 const CONFIRMATIONS = {
@@ -228,13 +261,18 @@ const CONFIRMATIONS = {
         body: `${form.elements.id_teknisi_baru.selectedOptions[0].text} akan menggantikan ${form.dataset.lama} sebagai penanggung jawab.`,
         button: 'Alihkan',
     }),
+    checkout: (form) => ({
+        title: 'Check out sekarang?',
+        body: `${Number(form.dataset.belum) ? `${form.dataset.belum} jam belum diisi. ` : ''}Setelah check out, data mesin shift ini tidak bisa diisi atau diubah lagi.`,
+        button: 'Check out',
+    }),
 };
 
 function setSending(form, sending) {
     form.toggleAttribute('data-mengirim', sending);
     $$('button[type="submit"]', form).forEach((button) => {
-        button.dataset.teks ??= button.textContent;
-        button.textContent = sending ? 'Mengirim' : button.dataset.teks;
+        button.dataset.isi ??= button.innerHTML;
+        button.innerHTML = sending ? 'Mengirim' : button.dataset.isi;
         if (sending) button.setAttribute('aria-busy', 'true');
         else button.removeAttribute('aria-busy');
     });
@@ -333,14 +371,12 @@ function initReportForm() {
     let files = [];
 
     const selected = () => (machine.value ? machine.selectedOptions[0] : null);
-    const place = (option) => [option.dataset.line, option.dataset.gedung].filter(Boolean).join(', ');
-    const tile = (option) => `<span class="d-ic l-code ${esc(option.dataset.nada)}" aria-hidden="true">${esc(option.dataset.awalan)}</span>`;
 
     /* Mesin */
     const renderMachine = () => {
         const option = selected();
         picker.innerHTML = option
-            ? `<div class="l-chosen">${tile(option)}<span><b>${esc(option.dataset.nama)}</b><small>${esc([option.dataset.kode, place(option)].filter(Boolean).join(', '))}</small></span><button type="button" class="l-btn sm" data-buka-mesin>Ganti</button></div>`
+            ? chosenMachine(option)
             : `<button type="button" class="l-choose" data-buka-mesin>${icon('magnifying-glass')}<span><b>Pilih mesin</b><small>Cari kode, nama, atau line</small></span>${icon('caret-right')}</button>`;
     };
 
@@ -358,22 +394,11 @@ function initReportForm() {
         const line = $('[data-mesin-line]', panel);
 
         const render = () => {
-            const query = search.value.trim().toLowerCase();
-            const found = machines.filter((option) => (!query || `${option.dataset.kode} ${option.dataset.nama} ${place(option)}`.toLowerCase().includes(query))
-                && (!building.value || option.dataset.gedung === building.value)
+            const found = matchMachines(machines, search.value).filter((option) => (!building.value || option.dataset.gedung === building.value)
                 && (!line.value || option.dataset.line === line.value));
-            const groups = Map.groupBy ? Map.groupBy(found, place) : found.reduce((map, option) => map.set(place(option), [...(map.get(place(option)) ?? []), option]), new Map());
+            const caption = (items) => `${items.filter((option) => !option.disabled).length} dari ${items.length} bisa dipilih`;
 
-            $('[data-daftar-mesin]', panel).innerHTML = [...groups].map(([name, items]) => {
-                const free = items.filter((option) => !option.disabled);
-                const rows = [...free, ...items.filter((option) => option.disabled)].map((option) => {
-                    const current = option.value === machine.value;
-
-                    return `<button type="button" data-mesin="${esc(option.value)}" ${option.disabled ? 'disabled' : ''} ${current ? 'aria-current="true"' : ''}>${tile(option)}<span><b>${esc(option.dataset.nama)}</b><small>${option.disabled ? 'Masih ada laporan aktif' : esc(option.dataset.kode)}</small></span>${current ? icon('check-circle') : ''}</button>`;
-                });
-
-                return `<section class="l-mgroup"><h3>${esc(items[0].dataset.line ?? 'Tanpa line')}<span>${esc([items[0].dataset.gedung, `${free.length} dari ${items.length} bisa dipilih`].filter(Boolean).join(', '))}</span></h3><div>${rows.join('')}</div></section>`;
-            }).join('') || (machines.length
+            $('[data-daftar-mesin]', panel).innerHTML = machineGroups(found, machine.value, caption) || (machines.length
                 ? '<div class="l-empty"><b>Mesin tidak ditemukan</b>Periksa kode mesin atau ganti gedung dan line.</div>'
                 : '<div class="l-empty"><b>Belum ada mesin</b>Anda belum ditempatkan di line yang memiliki mesin. Hubungi admin.</div>');
         };
@@ -568,6 +593,17 @@ function initNetwork(page) {
     sync();
 }
 
+/** Nomor halaman yang diketik langsung dibuka, dibatasi ke halaman yang ada. */
+function initPager() {
+    document.addEventListener('change', (event) => {
+        const pager = event.target.closest('form[data-halaman]');
+        if (!pager) return;
+
+        event.target.value = Math.min(Math.max(1, Math.round(Number(event.target.value)) || 1), Number(event.target.max));
+        pager.submit();
+    });
+}
+
 export function initLaporan() {
     const page = $('.lap');
     if (!page) return;
@@ -578,6 +614,7 @@ export function initLaporan() {
     }
 
     initNetwork(page);
+    initPager();
     initList();
     initForms();
     initReportForm();

@@ -673,6 +673,23 @@ class OperatorShiftService
     }
 
     /**
+     * Jumlah jam yang sudah lewat tetapi belum ada datanya.
+     */
+    public function emptyHourCount(
+        SesiShiftOperator $sesi,
+        ?CarbonInterface $at = null
+    ): int {
+        $at = $this->now($at);
+
+        $terisi = $sesi->dataMesin()->pluck('jam_ke')->all();
+
+        return collect($this->hourSlots($sesi))
+            ->filter(fn (array $slot) => $slot['selesai']->lessThanOrEqualTo($at)
+                && !in_array($slot['jam_ke'], $terisi, true))
+            ->count();
+    }
+
+    /**
      * Mengambil satu slot jam dan memastikan slot sudah boleh diisi.
      */
     public function slotForHour(

@@ -1,4 +1,4 @@
-@props(['laporan'])
+@props(['laporan', 'satuan' => 'laporan'])
 
 @php
     $kini = $laporan->currentPage();
@@ -6,7 +6,7 @@
 @endphp
 
 <div class="l-foot">
-    <span>{{ $laporan->firstItem() }} sampai {{ $laporan->lastItem() }} dari {{ $laporan->total() }} laporan</span>
+    <span>{{ $laporan->firstItem() }} sampai {{ $laporan->lastItem() }} dari {{ $laporan->total() }} {{ $satuan }}</span>
     @if($akhir > 1)
         <nav class="l-page" aria-label="Halaman">
             @if($kini > 1)

@@ -421,7 +421,7 @@ Isi navbar bawah adalah Dashboard, paling banyak tiga menu terpenting, lalu tomb
 - Deskripsi `text-slate-500`.
 - Slot kanan untuk filter tanggal, jam, atau tombol utama.
 
-**Varian warna blob:** biru/emerald (umum), indigo/emerald/amber (Jadwal Saya), ungu (dashboard tertentu).
+**Varian warna blob:** biru/emerald (umum), ungu (dashboard tertentu). Dashboard, halaman laporan, dan halaman kerja Operator tidak memakai hero ini.
 
 ### 7.2 Kartu statistik
 
@@ -576,14 +576,13 @@ Alert validasi dapat berisi daftar error. Alert lockout login memiliki timer hit
 
 ### 7.11.1 Kartu sesi operator
 
-- Kartu status utama memakai gradien warna shift (fallback `#6366f1`) dengan teks putih.
-- Menampilkan nama shift, rentang jam, tanggal shift, dan batas check out otomatis.
-- Batas check out dilengkapi hitung mundur (`data-countdown`) yang diperbarui tiap detik.
-- Status memakai badge: **Aktif** (emerald), **Siap Check In** (indigo), **Sesi Ditutup** (slate), **Belum Ada Jadwal** (slate).
-- Sebelum check in, kartu menampilkan dropdown **Mesin Tanggung Jawab** yang hanya berisi mesin pada line penempatan aktif operator; bila kosong, tampil alert amber yang mengarahkan ke Data Entry.
-- Tombol utama check in memakai `slate-900`; check out manual memakai `rose-600` dengan dialog konfirmasi.
-- Ringkasan sesi memakai tiga kartu kecil: check in, durasi, dan toleransi.
-- Tabel riwayat memakai `.table-standard` dengan kolom mesin dan badge jenis check out (manual/otomatis), serta pagination go-to-page seperti halaman mesin.
+Komponen `<x-kerja.sesi>`, dipakai di Check In, Data Mesin, dan Penggunaan Mesin.
+
+- Kartu gelap `slate-900` berisi nama mesin, kode dan line, shift (titik memakai kolom `warna` shift), serta sisa waktu. Setelah shift selesai, sisa waktu berwarna `amber-300` dan menghitung ke penutupan otomatis.
+- **Strip jam** (`<x-kerja.jam>`): satu kotak per jam shift. `brand-300` sudah diisi dan memuat angka produksi, garis amber berarti terlewat, abu-abu dengan garis progres berarti sedang berjalan. Keterangan warna selalu tampil di bawahnya. Di ponsel empat kolom.
+- Di Data Mesin, kotak yang sudah mulai menjadi tautan ke isian jam itu; jam terpilih diberi garis luar putih.
+- Halaman memuat ulang sendiri saat jam berikutnya mulai, kecuali ada isian yang belum disimpan atau dialog yang terbuka.
+- Tombol: isi data mesin (`brand-300`) dan check out (`slate-800`). Konfirmasi check out menyebut jumlah jam yang belum diisi.
 
 ### 7.12 Avatar
 
@@ -642,7 +641,7 @@ Komponen `x-avatar`:
 
 ### 7.17 Dialog konfirmasi
 
-Halaman laporan memakai `<dialog>` bergaya aplikasi (`resources/js/laporan.js`) untuk verifikasi dan pengalihan teknisi. Isinya menyebut akibat tindakan. Halaman lain masih memakai `window.confirm()` native untuk:
+Halaman laporan dan halaman kerja Operator memakai `<dialog>` bergaya aplikasi (`resources/js/laporan.js`) untuk verifikasi, pengalihan teknisi, dan check out. Isinya menyebut akibat tindakan. Halaman lain masih memakai `window.confirm()` native untuk:
 
 - Regenerasi QR.
 - Arsipkan/pulihkan mesin.
@@ -748,7 +747,7 @@ Yang perlu diperhatikan:
 
 ### 10.1 Gaya bahasa
 
-- Bahasa Indonesia, sapaan “Anda” pada UI formal dan “kamu” pada beberapa halaman personal (Jadwal Saya).
+- Bahasa Indonesia, sapaan “Anda”. Sebagian halaman yang belum didesain ulang masih memakai “kamu”.
 - Kalimat pendek, langsung, dan berorientasi aksi.
 - Hindari istilah teknis internal di UI pengguna.
 - Nama status ditampilkan dalam Title Case (contoh: “Menunggu Verifikasi Leader”).
@@ -919,20 +918,27 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 
 ### 11.15 Jadwal Saya
 
-- Hero dengan jam realtime.
-- Empty state jika belum terdaftar rotasi.
-- Kartu per grup rotasi: nama jadwal, interval, tanggal mulai, status aktif.
-- Shift hari ini, statistik 7 hari, timeline visual.
+- Kartu gelap shift hari ini beserta pergantian atau libur berikutnya, dan kartu grup rotasi (interval, tanggal mulai, hari libur, status).
+- Tujuh hari ke depan sebagai tujuh kotak; di ponsel menjadi daftar. Hari ini berlatar gelap.
+- Bila pengguna berada di beberapa grup, susunan ini diulang per grup.
+- Keadaan khusus: belum punya jadwal, jadwal nonaktif, akun nonaktif.
 - Warna shift mengikuti kolom `warna` shift.
 
 ### 11.15.1 Operator — Check In & Data Mesin
 
-- Halaman **Check In** memakai hero gradien shift, kartu status sesi, ringkasan jendela check in, dan tabel riwayat.
-- Form check in berisi satu dropdown mesin; shift tidak dapat dipilih manual karena diambil dari rotasi.
-- Mesin yang sudah dipilih terkunci pada sesi dan ditampilkan di kartu sesi aktif, halaman data mesin, serta riwayat.
-- Halaman **Data Mesin** menampilkan kartu mesin sesi, form input jam slot, ringkasan produksi/reject, dan tabel data per jam.
-- Form input tidak lagi memuat dropdown mesin; mesin mengikuti sesi check in.
-- Slot yang belum dimulai ditandai nonaktif pada pilihan jam.
+- **Check In** menampilkan satu keadaan: siap check in, sesi berjalan, shift sudah ditutup, batas check in terlewat, atau belum ada shift. Di sampingnya selalu ada shift berikutnya, di bawahnya riwayat sesi.
+- Mesin dipilih lewat panel daftar mesin di line penempatan atau dengan memindai QR. Token QR hanya berlaku untuk mesin yang dipindai dan dikosongkan bila mesin diganti manual.
+- Shift tidak dapat dipilih karena diambil dari rotasi. Mesin terkunci pada sesi setelah check in.
+- **Data Mesin** membuka jam paling awal yang masih kosong. Mengisi dan mengubah data memakai formulir yang sama; rute edit membuka halaman ini dengan jam terkait terpilih.
+- Angka produksi dan reject memakai isian besar dengan tombol kurang dan tambah (`.k-num`). Hasil baik dan reject rate dihitung langsung.
+- Kondisi rusak ringan atau rusak berat memunculkan tautan ke Buat Laporan dengan mesin yang sudah terpilih.
+- **Penggunaan Mesin** memakai tab Sesi ini dan Sesi sebelumnya; detail sesi memuat ringkasan, hasil per jam, dan perubahan data.
+
+### 11.15.2 Leader — Hasil Produksi
+
+- Pintasan periode (Hari ini, Kemarin, 7 hari, 30 hari), rentang tanggal, dan line.
+- Empat kartu angka, grafik per jam atau per hari, grafik per mesin, lalu rincian mesin dan operator.
+- Warna grafik: hasil baik `#3b82f6`, reject `#ef4444`.
 
 ### 11.16 CEO — Laporan & Analitik
 
@@ -987,6 +993,7 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 | Landing | `resources/views/landing.blade.php` |
 | Login | `resources/views/auth/login.blade.php` |
 | Halaman laporan | `resources/views/laporan/*`, `resources/views/components/laporan/*`, `resources/css/laporan.css`, `resources/js/laporan.js` |
+| Halaman kerja Operator, jadwal, dan hasil produksi | `resources/views/operator/*`, `resources/views/master/shift-rotation/jadwal-saya.blade.php`, `resources/views/leader/produksi/*`, `resources/views/components/kerja/*`, `resources/css/kerja.css`, `resources/js/kerja.js` |
 | Tab, filter, dan tahap laporan | `app/Support/DaftarLaporan.php`, `app/Support/TahapLaporan.php` |
 | Halaman leader | `resources/views/leader/*` |
 | Halaman teknisi | `resources/views/teknisi/*` |
@@ -1017,12 +1024,12 @@ Bagian ini penting agar perubahan berikutnya tidak menambah variasi baru.
 4. **Dashboard memakai satu view dinamis.** `DashboardController` selalu mengembalikan `dashboard.dynamic`; tidak ada view dashboard terpisah per role. Variasi tampilan ditangani oleh kondisi permission dan flag `isLeader` di dalam view tersebut. View dashboard lama sudah dihapus saat perapian.
 5. **Halaman error 403 memakai class legacy.** Tampilannya berbeda dari halaman kerja modern. Kandidat untuk diseragamkan.
 6. **Pagination belum konsisten.** Daftar laporan dan notifikasi sudah menampilkan navigasi halaman; periksa halaman daftar lain yang memakai `paginate()`.
-7. **Dua gaya konfirmasi.** Halaman laporan memakai `<dialog>`; halaman lain masih `window.confirm()` sampai didesain ulang.
+7. **Dua gaya konfirmasi.** Halaman laporan dan halaman kerja Operator memakai `<dialog>`; halaman lain masih `window.confirm()` sampai didesain ulang.
 8. **Judul halaman memakai dua pola.** Sebagian halaman memakai header (`@yield('heading')`), sebagian menyembunyikan header dan memakai hero sendiri (`hide_header`). Pastikan halaman baru memilih salah satu dengan sadar.
 9. **`data-split` menyembunyikan judul sebelum GSAP siap.** Jika GSAP gagal dimuat (CDN diblokir), judul bisa tetap tersembunyi. Perlu fallback `visibility` berbasis `no-js` atau timeout.
 10. **Ketergantungan CDN.** Alpine, Lucide, GSAP, Lenis, font Inter, dan library QR/scanner dimuat dari CDN. Ikon kerangka dan dashboard sudah tersimpan di proyek. Untuk lingkungan pabrik dengan internet terbatas, pertimbangkan bundling lokal.
 11. **Aksesibilitas grafik.** Donat dashboard sudah disertai legenda angka, tetapi grafik lain belum memiliki deskripsi tekstual alternatif; tambahkan ringkasan atau tabel data jika grafik menjadi sumber informasi utama.
-12. **Dua gaya dan dua set ikon.** Kerangka, dashboard, dan halaman laporan memakai gaya baru dengan Phosphor; halaman lain masih bergaya lama dengan Lucide sampai didesain ulang.
+12. **Dua gaya dan dua set ikon.** Kerangka, dashboard, halaman laporan, dan halaman kerja Operator (termasuk Jadwal Saya dan Hasil Produksi) memakai gaya baru dengan Phosphor; halaman lain masih bergaya lama dengan Lucide sampai didesain ulang.
 13. **Kontras teks sekunder.** `slate-400` pada latar putih sebaiknya dibatasi untuk metadata, bukan paragraf penting.
 
 ---

@@ -16,55 +16,72 @@ use RuntimeException;
 
 class OperatorMachineDataController extends Controller
 {
+    private const SUDAH_DIISI = 'Jam ini sudah diisi. Data yang tersimpan ditampilkan di formulir, ubah di sini bila perlu.';
+
     public function index(
         Request $request,
         OperatorShiftService $service
     ) {
-        $user = $request->user();
+        return $this->halaman($request, $service, $request->integer('jam'));
+    }
 
+    /**
+     * Mengubah data memakai halaman yang sama dengan jam terkait terpilih.
+     */
+    public function edit(
+        Request $request,
+        DataMesinPerJam $dataMesin,
+        OperatorShiftService $service
+    ) {
+        $this->pastikanMilikSesi(
+            $dataMesin,
+            $this->activeSession($request, $service),
+            $request->user()
+        );
+
+        return $this->halaman($request, $service, (int) $dataMesin->jam_ke);
+    }
+
+    private function halaman(
+        Request $request,
+        OperatorShiftService $service,
+        int $jamDiminta
+    ) {
         $sesi = $this->activeSession($request, $service);
 
-        $sesi->loadMissing('mesin.line');
-
-        $mesin = $sesi->mesin;
+        $sesi->loadMissing(['shift', 'mesin.line', 'dataMesin']);
 
         abort_unless(
-            $mesin !== null,
+            $sesi->mesin !== null,
             409,
             'Mesin pada sesi shift ini tidak ditemukan. Hubungi Data Entry.'
         );
 
-        $slots = $service->hourSlots($sesi);
+        $dataPerJam = $sesi->dataMesin->sortBy('jam_ke')->keyBy('jam_ke');
 
-        $slotSekarang = null;
+        // Hanya jam yang sudah mulai yang bisa diisi.
+        $slots = collect($service->hourSlots($sesi));
 
-        foreach ($slots as $slot) {
-            if ($slot['mulai']->lessThanOrEqualTo(now())) {
-                $slotSekarang = $slot;
-            }
-        }
+        $terbuka = $slots
+            ->filter(fn (array $slot) => $slot['mulai']->lessThanOrEqualTo(now()))
+            ->keyBy('jam_ke');
 
-        $records = DataMesinPerJam::query()
-            ->with(['mesin', 'line'])
-            ->where('id_sesi', $sesi->id_sesi)
-            ->orderBy('slot_mulai_at')
-            ->orderBy('id_mesin')
-            ->get();
+        // Isian yang gagal divalidasi kembali ke jam yang sama.
+        $jamDiminta = (int) $request->old('jam_ke', $jamDiminta);
 
-        $ringkasan = $this->ringkasan($records);
+        $slot = $terbuka->get($jamDiminta)
+            ?? $terbuka->first(fn (array $slot) => !$dataPerJam->has($slot['jam_ke']))
+            ?? $terbuka->last();
 
-        $kondisiOptions = config('laporin.machine_conditions', []);
-
-        return view('operator.machine-data.index', compact(
-            'user',
-            'sesi',
-            'mesin',
-            'slots',
-            'slotSekarang',
-            'records',
-            'ringkasan',
-            'kondisiOptions'
-        ));
+        return view('operator.machine-data.index', [
+            'sesi' => $sesi,
+            'slot' => $slot,
+            'dipilih' => $slot !== null && $slot['jam_ke'] === $jamDiminta,
+            'jumlahJam' => $slots->count(),
+            'dataPerJam' => $dataPerJam,
+            'record' => $slot ? $dataPerJam->get($slot['jam_ke']) : null,
+            'ringkasan' => $this->ringkasan($dataPerJam),
+        ]);
     }
 
     public function store(
@@ -138,12 +155,12 @@ class OperatorMachineDataController extends Controller
             return back()
                 ->withInput()
                 ->withErrors([
-                    'jam_ke' => 'Data mesin untuk jam tersebut sudah diisi. Gunakan tombol edit pada tabel.',
+                    'jam_ke' => self::SUDAH_DIISI,
                 ]);
         }
 
         try {
-            $record = DB::transaction(function () use (
+            DB::transaction(function () use (
                 $data,
                 $sesi,
                 $mesin,
@@ -173,14 +190,12 @@ class OperatorMachineDataController extends Controller
                     $this->auditPayload($record),
                     $user->id_user
                 );
-
-                return $record;
             });
         } catch (QueryException $e) {
             return back()
                 ->withInput()
                 ->withErrors([
-                    'jam_ke' => 'Data mesin untuk jam tersebut sudah diisi. Muat ulang halaman lalu gunakan tombol edit.',
+                    'jam_ke' => self::SUDAH_DIISI,
                 ]);
         }
 
@@ -188,46 +203,9 @@ class OperatorMachineDataController extends Controller
             ->route('operator.machine-data.index')
             ->with(
                 'success',
-                'Data mesin '
-                . $mesin->nama_mesin
-                . ' jam ke-'
-                . $record->jam_ke
-                . ' berhasil disimpan.'
+                'Data jam ' . $slot['mulai']->format('H:i') . ' disimpan.'
+                . $this->sisaKosong($service, $sesi)
             );
-    }
-
-    public function edit(
-        Request $request,
-        DataMesinPerJam $dataMesin,
-        OperatorShiftService $service
-    ) {
-        $user = $request->user();
-
-        $sesi = $this->activeSession($request, $service);
-
-        $this->pastikanMilikSesi($dataMesin, $sesi, $user);
-
-        $dataMesin->load(['mesin', 'line']);
-
-        $slots = $service->hourSlots($sesi);
-
-        $slotRecord = null;
-
-        foreach ($slots as $slot) {
-            if ((int) $slot['jam_ke'] === (int) $dataMesin->jam_ke) {
-                $slotRecord = $slot;
-                break;
-            }
-        }
-
-        $kondisiOptions = config('laporin.machine_conditions', []);
-
-        return view('operator.machine-data.edit', compact(
-            'sesi',
-            'dataMesin',
-            'slotRecord',
-            'kondisiOptions'
-        ));
     }
 
     public function update(
@@ -328,9 +306,19 @@ class OperatorMachineDataController extends Controller
             ->with(
                 'success',
                 $berubah
-                    ? 'Data mesin per jam berhasil diperbarui.'
+                    ? 'Data jam ' . $dataMesin->slot_mulai_at->format('H:i') . ' diperbarui.'
+                        . $this->sisaKosong($service, $sesi)
                     : 'Tidak ada perubahan pada data mesin.'
             );
+    }
+
+    private function sisaKosong(
+        OperatorShiftService $service,
+        SesiShiftOperator $sesi
+    ): string {
+        $kosong = $service->emptyHourCount($sesi);
+
+        return $kosong > 0 ? " {$kosong} jam masih kosong." : '';
     }
 
     protected function activeSession(
