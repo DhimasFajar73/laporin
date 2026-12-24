@@ -42,6 +42,22 @@ class RedesignMesinTest extends TestCase
         $this->assertSame(1, (int) $response->viewData('jumlahKondisi')['rusak_berat']);
     }
 
+    public function test_condition_tab_is_available_in_filter_panel_and_as_chip(): void
+    {
+        $this->actingAs($this->support)
+            ->get(route('mesin.index', ['kondisi' => 'baik']))
+            ->assertOk()
+            ->assertSee('<select name="kondisi" hidden aria-label="Kondisi mesin"  data-filter data-bawaan="" >', false)
+            ->assertSee('aria-label="Hapus filter Kondisi mesin: Baik"', false);
+
+        // Periode pendek, jadi tetap berupa tab dan tidak masuk panel.
+        $this->actingAs($this->support)
+            ->get(route('mesin.riwayat', ['periode' => 7]))
+            ->assertOk()
+            ->assertSee('class="l-tabs tetap"', false)
+            ->assertDontSee('Hapus filter Periode');
+    }
+
     public function test_manage_page_lists_three_latest_valid_damages(): void
     {
         $operator = $this->makeUser('Operator');

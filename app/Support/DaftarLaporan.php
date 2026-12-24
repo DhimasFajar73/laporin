@@ -94,7 +94,7 @@ class DaftarLaporan
         return $tab;
     }
 
-    /** Tab periode dalam hari; $pilihan berisi hari => label. */
+    /** Tab periode dalam hari; $pilihan berisi hari => label. Cukup pendek untuk tetap tampil di ponsel. */
     public static function periode(int $aktif, array $pilihan, int $bawaan): array
     {
         return [
@@ -102,6 +102,7 @@ class DaftarLaporan
             'label' => 'Periode',
             'aktif' => (string) $aktif,
             'bawaan' => (string) $bawaan,
+            'tetap' => true,
             'opsi' => array_map(fn ($hari, $label) => ['nilai' => $hari, 'label' => $label], array_keys($pilihan), $pilihan),
         ];
     }

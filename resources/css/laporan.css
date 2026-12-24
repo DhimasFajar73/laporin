@@ -230,7 +230,11 @@ fieldset.l-field { border: 0; padding: 0; }
 .l-active:not(:empty) { margin: -4px 0 18px; }
 .l-active a { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 10px 0 14px; border-radius: 999px; background: #ecfccb; color: #365314; font-size: 13px; font-weight: 600; cursor: pointer; }
 .l-active a:hover { background: #d9f99d; }
+.l-active button { min-height: 34px; padding: 0 14px; border-radius: 999px; background: #e2e8f0; color: #334155; font-size: 13px; font-weight: 600; cursor: pointer; }
 .l-active svg.ph { width: 14px; height: 14px; }
+@media (min-width: 1200px) {
+    .l-active .dari-tab, .l-active:not(:has(a:not(.dari-tab))) { display: none; }
+}
 .l-active .all { padding: 0 8px; background: none; color: #475569; }
 .l-sheet { width: min(620px, calc(100vw - 32px)); max-width: none; max-height: min(760px, calc(100dvh - 48px)); margin: auto; padding: 0; border-radius: 28px; background: #fff; color: #0f172a; font-size: 14px; overflow: hidden; }
 .l-sheet[open] { display: flex; flex-direction: column; }
@@ -245,11 +249,17 @@ fieldset.l-field { border: 0; padding: 0; }
 .l-sheet fieldset { border: 0; padding: 0; }
 .l-sheet fieldset + fieldset { margin-top: 22px; }
 .l-sheet legend { margin-bottom: 10px; font-weight: 600; }
-.l-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Dua kolom sama lebar; bila jumlahnya ganjil, pilihan "Semua" (pertama atau terakhir) selebar panel. */
+.l-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.l-chips:not(.semua-akhir) label:first-child:nth-last-child(odd), .l-chips.semua-akhir label:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .l-chips label { position: relative; cursor: pointer; }
 .l-chips input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.l-chips span { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 16px; border-radius: 999px; background: #f1f5f9; color: #334155; font-weight: 500; }
-.l-chips i { width: 9px; height: 9px; border-radius: 50%; }
+.l-chips span { display: flex; align-items: center; gap: 8px; height: 100%; min-height: 44px; padding: 12px 14px; border-radius: 14px; line-height: 20px; background: #f1f5f9; color: #334155; font-weight: 500; }
+.l-chips i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.l-chips span:has(small) { align-items: baseline; }
+.l-chips span:has(small) i { align-self: center; }
+.l-chips small { margin-left: auto; color: #64748b; font-size: 13px; font-variant-numeric: tabular-nums; }
+.l-chips label :checked + span small { color: #bef264; }
 .l-chips label:hover span { background: #e2e8f0; }
 .l-chips label :checked + span, .l-chips label:hover :checked + span { background: #0f172a; color: #fff; }
 .l-chips :focus-visible + span { outline: 2px solid #0f172a; outline-offset: 2px; }
@@ -320,7 +330,9 @@ fieldset.l-field { border: 0; padding: 0; }
     .l-list .l-ftoggle { display: inline-flex; width: auto; padding: 0 16px; background: #fff; }
     .l-ftoggle em { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: #bef264; font-size: 12px; font-style: normal; font-weight: 700; }
     .l-ftoggle em[hidden] { display: none; }
-    .l-list .l-tabs { background: #e2e8f0; }
+    /* Pilihan tab pindah ke panel Filter; hanya tab pendek (.tetap) yang tetap tampil. */
+    .l-list .l-tabs:not(.tetap), .l-list .l-bar:not(:has(.tetap, .push > *)) { display: none; }
+    .l-list .l-tabs.tetap { background: #e2e8f0; }
     .l-list .push .l-btn:not(.dark) { background: #fff; }
     .l-list .l-empty { border-radius: 24px; background: #fff; }
     .l-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
@@ -344,7 +356,7 @@ fieldset.l-field { border: 0; padding: 0; }
 }
 
 @media (max-width: 1023px) {
-    .l-bar .cta { display: none; }
+    .l-bar .cta, .l-list .l-bar:not(:has(.tetap, .push > :not(.cta))) { display: none; }
     .l-sheet { width: 100%; max-height: 88dvh; margin: auto 0 0; border-radius: 28px 28px 0 0; animation: up .25s ease-out; }
     .l-sheet.tall { height: 88dvh; }
     @keyframes up {
@@ -376,9 +388,8 @@ fieldset.l-field { border: 0; padding: 0; }
 }
 
 @media (max-width: 639px) {
-    .l-list .l-tabs { flex: none; width: calc(100% + 28px); margin: 0 -14px; padding: 0 14px; border-radius: 0; background: none; gap: 8px; }
-    .l-list .l-tabs a { line-height: 40px; border-radius: 999px; background: #fff; }
-    .l-list .l-tabs a[aria-current] { background: #0f172a; }
+    .l-tabs.tetap { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+    .l-tabs.tetap a { justify-content: center; padding: 0 6px; }
     .l-list .l-ftoggle { width: 44px; padding: 0; position: relative; }
     .l-ftoggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; }
     .l-ftoggle em { position: absolute; top: -6px; right: -6px; }

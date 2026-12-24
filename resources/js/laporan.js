@@ -103,13 +103,26 @@ function setFilters(changes) {
     last?.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-const defaultFilters = () => Object.fromEntries($$('[data-filter]', filterForm()).map((select) => [select.name, select.dataset.bawaan]));
+// Selama tab terlihat (desktop), "Hapus semua" hanya mengosongkan filter, bukan tab.
+const tabsShown = () => Boolean($('.l-daftar .l-tabs')?.offsetParent);
+const defaultFilters = () => Object.fromEntries($$('[data-filter]', filterForm()).filter((select) => !select.hidden || !tabsShown()).map((select) => [select.name, select.dataset.bawaan]));
+
+// Lebih dari ini, pilihan di panel menjadi dropdown agar panel tidak panjang.
+const MAX_CHIPS = 8;
 
 function openFilterPanel() {
     const groups = $$('[data-filter]', filterForm()).map((select) => {
-        const chips = [...select.options].map((option) => `<label><input type="radio" name="panel-${esc(select.name)}" data-panel="${esc(select.name)}" value="${esc(option.value)}" ${option.selected ? 'checked' : ''}><span>${option.dataset.warna ? `<i style="background:${esc(option.dataset.warna)}"></i>` : ''}${esc(option.text)}</span></label>`);
+        const label = esc(select.getAttribute('aria-label'));
 
-        return `<fieldset><legend>${esc(select.getAttribute('aria-label'))}</legend><div class="l-chips">${chips.join('')}</div></fieldset>`;
+        if (select.options.length > MAX_CHIPS) {
+            const options = [...select.options].map((option) => `<option value="${esc(option.value)}" ${option.selected ? 'selected' : ''}>${esc(option.text)}</option>`);
+
+            return `<fieldset><legend>${label}</legend><select class="l-in" data-panel="${esc(select.name)}" aria-label="${label}">${options.join('')}</select></fieldset>`;
+        }
+
+        const chips = [...select.options].map((option) => `<label><input type="radio" name="panel-${esc(select.name)}" data-panel="${esc(select.name)}" value="${esc(option.value)}" ${option.selected ? 'checked' : ''}><span>${option.dataset.warna ? `<i style="background:${esc(option.dataset.warna)}"></i>` : ''}${esc(option.text)}${option.dataset.jumlah ? `<small>${esc(option.dataset.jumlah)}</small>` : ''}</span></label>`);
+
+        return `<fieldset><legend>${label}</legend><div class="l-chips${select.options[select.options.length - 1].text === 'Semua' ? ' semua-akhir' : ''}">${chips.join('')}</div></fieldset>`;
     });
 
     openPanel('Filter', groups.join(''), '<button type="button" class="l-btn" data-panel-hapus>Hapus</button><button type="button" class="l-btn dark" data-tutup data-panel-jumlah></button>');
@@ -122,6 +135,13 @@ function updatePanelCount() {
 
     const { total, satuan = 'laporan' } = $('.l-daftar').dataset;
     button.textContent = Number(total) ? `Tampilkan ${total} ${satuan}` : 'Tidak ada yang cocok';
+
+    // Jumlah per tab ikut berubah saat filter lain diganti.
+    $$('input[data-panel]', panel).forEach((radio) => {
+        const count = $('small', radio.nextElementSibling);
+        const option = count && [...(filterForm()?.elements[radio.dataset.panel]?.options ?? [])].find(({ value }) => value === radio.value);
+        if (option) count.textContent = option.dataset.jumlah;
+    });
 }
 
 function revealActiveTab() {
@@ -151,7 +171,10 @@ function initList() {
             openFilterPanel();
         } else if (event.target.closest('[data-panel-hapus]')) {
             const defaults = defaultFilters();
-            $$('[data-panel]', panel).forEach((radio) => { radio.checked = radio.value === defaults[radio.dataset.panel]; });
+            $$('[data-panel]', panel).forEach((field) => {
+                if (field.type === 'radio') field.checked = field.value === defaults[field.dataset.panel];
+                else field.value = defaults[field.dataset.panel];
+            });
             setFilters(defaults);
         } else {
             const row = event.target.closest('.l-daftar [data-href]');

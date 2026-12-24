@@ -27,7 +27,7 @@
 
     <section class="l-card m-gap">
         <div class="l-bar">
-            <nav class="l-tabs" aria-label="Periode">
+            <nav class="l-tabs tetap" aria-label="Periode">
                 @foreach($pilihanPeriode as $hari => $label)
                     <a href="{{ route('mesin.riwayat.show', ['mesin' => $mesin, 'periode' => $hari]) }}" @if($periode === $hari) aria-current="true" @endif>{{ $label }}</a>
                 @endforeach

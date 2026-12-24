@@ -394,8 +394,8 @@ Isi navbar bawah adalah Dashboard, paling banyak tiga menu terpenting, lalu tomb
 
 **Daftar laporan** (Operator, Leader, Teknisi, CEO) memakai komponen `<x-laporan.daftar>`:
 
-- Tab tahap dengan jumlah laporan, lalu pencarian dan filter. Tab aktif `slate-900` berteks putih dengan jumlah berwarna lime, sama di semua ukuran layar.
-- Mulai 1200 px berupa tabel; di bawahnya berupa kartu, dan filter dibuka lewat panel dari bawah. Filter aktif tampil sebagai chip yang bisa dihapus.
+- Tab tahap dengan jumlah laporan, lalu pencarian dan filter. Tab aktif `slate-900` berteks putih dengan jumlah berwarna lime. Di bawah 1200 px tab disembunyikan: pilihan dan jumlahnya pindah ke panel Filter, tanpa geser kanan kiri. Pilihan pendek seperti periode (kelas `.tetap`) tetap tampil dan dibagi rata selebar layar.
+- Mulai 1200 px berupa tabel; di bawahnya berupa kartu, dan filter dibuka lewat panel dari bawah. Filter aktif tampil sebagai chip yang bisa dihapus. Di panel, pilihan disusun dua kolom sama lebar dengan jumlah rata kanan; lebih dari 8 pilihan menjadi dropdown.
 - Di bawah 1440 px kolom pelengkap (kelas `.opt`) disembunyikan agar tabel tidak meluber.
 - Jika pemuatan lebih dari 350 ms, kerangka baris menggantikan isi daftar.
 
