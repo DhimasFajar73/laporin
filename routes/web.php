@@ -743,10 +743,6 @@ Route::middleware(['auth', 'access'])->group(function () {
                 ->name('shifts.store')
                 ->middleware('access:shift.create');
 
-            Route::get('/shifts/{shift}/edit', [ShiftController::class, 'edit'])
-                ->name('shifts.edit')
-                ->middleware('access:shift.update');
-
             Route::put('/shifts/{shift}', [ShiftController::class, 'update'])
                 ->name('shifts.update')
                 ->middleware('access:shift.update');
@@ -770,6 +766,14 @@ Route::middleware(['auth', 'access'])->group(function () {
                 ->name('shift-rotation.store')
                 ->middleware('access:shift_rotation.create');
 
+            Route::get('/shift-rotation/create', [ShiftRotationController::class, 'create'])
+                ->name('shift-rotation.create')
+                ->middleware('access:shift_rotation.create');
+
+            Route::get('/shift-rotation/{jadwal}/edit', [ShiftRotationController::class, 'edit'])
+                ->name('shift-rotation.edit')
+                ->middleware('access:shift_rotation.update');
+
             Route::put('/shift-rotation/{jadwal}', [ShiftRotationController::class, 'update'])
                 ->name('shift-rotation.update')
                 ->middleware('access:shift_rotation.update');
@@ -783,7 +787,7 @@ Route::middleware(['auth', 'access'])->group(function () {
                 'anggota',
             ])
                 ->name('shift-rotation.anggota')
-                ->middleware('access:shift_rotation.assign');
+                ->middleware('access:shift_rotation.read');
 
             Route::post('/shift-rotation/{jadwal}/anggota', [
                 ShiftRotationController::class,

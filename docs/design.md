@@ -637,7 +637,7 @@ Komponen `x-avatar`:
 
 ### 7.17 Dialog konfirmasi
 
-Halaman laporan, halaman kerja Operator, halaman mesin, dan halaman user memakai `<dialog>` bergaya aplikasi (`resources/js/laporan.js`) untuk verifikasi, pengalihan teknisi, check out, ganti QR, serta arsip mesin. Isinya menyebut akibat tindakan. Halaman lain masih memakai `window.confirm()` native untuk:
+Halaman laporan, halaman kerja Operator, halaman mesin, halaman user, dan halaman jadwal memakai `<dialog>` bergaya aplikasi (`resources/js/laporan.js`) untuk verifikasi, pengalihan teknisi, check out, ganti QR, serta arsip mesin. Isinya menyebut akibat tindakan. Halaman lain masih memakai `window.confirm()` native untuk:
 
 - Hapus foto profil.
 
@@ -894,9 +894,12 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 - **Arsip User:** menu sendiri, dengan pencarian, filter role, dan tombol Kembalikan.
 - **Pengaturan NIK:** awalan dan jumlah angka, dengan pratinjau tiga NIK berikutnya saat diketik.
 - **Role & Hak Akses:** daftar role, form nama/deskripsi, pilihan profil dan permission, counter token, serta penanda terkunci untuk role milik akun yang sedang login.
-- **Gedung/Line/Shift:** daftar dan form CRUD.
-- **Rotasi Shift:** daftar jadwal, form interval/hari libur/urutan shift/tanggal mulai/status, anggota.
-- **Kalender Jadwal:** 7 hari ke depan, filter jadwal.
+- **Gedung/Line:** daftar dan form CRUD.
+- **Shift:** satu halaman; tambah dan ubah lewat panel. Tiap shift digambar sebagai pita 24 jam dengan garis jam sekarang; shift malam terbelah di pukul 00:00. Warnanya delapan pilihan atau bebas lewat **Pilih sendiri**. Shift yang dipakai grup aktif tidak bisa dinonaktifkan; yang dipakai grup mana pun atau sudah punya riwayat tidak bisa dihapus.
+- **Rotasi Shift:** kartu per grup berisi shift hari ini, pergantian berikutnya, dan satu putaran penuh (`<x-jadwal.siklus>`). Operator yang belum punya jadwal disebut di atasnya karena tidak bisa check in.
+- **Satu grup:** anggota, empat minggu ke depan, dan hapus grup. Anggota mengikuti giliran grup sejak tanggal mulai ikutnya. Satu orang hanya boleh ada di satu grup aktif.
+- **Buat grup / Ubah jadwal:** urutan shift, pola kerja dan libur, dan hari pertama giliran, dengan pratinjau 28 hari. Bila giliran anggota hari ini ikut berubah, peringatan merah muncul dan simpan meminta konfirmasi.
+- **Kalender Jadwal:** grup per tujuh hari, bisa digeser per minggu. Memilih hari menampilkan siapa yang masuk di tiap shift; mencari orang menampilkan jadwal orang itu.
 - **Audit Log:** filter search/aksi/tabel/user/tanggal, tabel, detail before/after, export CSV.
 
 ### 11.13 Notifikasi
@@ -999,6 +1002,7 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 | Halaman teknisi | `resources/views/teknisi/*` |
 | Halaman mesin dan QR | `resources/views/mesin/*`, `resources/views/qr/*`, `resources/views/components/mesin/*`, `resources/css/mesin.css`, `resources/js/mesin.js`, `resources/js/pemindai.js` |
 | Halaman user dan Pengaturan NIK | `resources/views/master/users/*`, `resources/views/master/pengaturan-nik/*`, `resources/views/components/user/*`, `resources/css/users.css`, `resources/js/users.js` |
+| Shift, rotasi, dan kalender jadwal | `resources/views/master/{shifts,shift-rotation,kalender-jadwal}/*`, `resources/views/components/jadwal/*`, `resources/css/jadwal.css`, `resources/js/jadwal.js`, `app/Support/GiliranGrup.php`, `app/Services/ShiftRotationService.php` |
 | Tab, pencarian, dan filter daftar | `resources/views/components/laporan/saringan.blade.php` |
 | Master data | `resources/views/master/*` |
 | CEO | `resources/views/ceo/*` |
@@ -1025,12 +1029,12 @@ Bagian ini penting agar perubahan berikutnya tidak menambah variasi baru.
 4. **Dashboard memakai satu view dinamis.** `DashboardController` selalu mengembalikan `dashboard.dynamic`; tidak ada view dashboard terpisah per role. Variasi tampilan ditangani oleh kondisi permission dan flag `isLeader` di dalam view tersebut. View dashboard lama sudah dihapus saat perapian.
 5. **Halaman error 403 memakai class legacy.** Tampilannya berbeda dari halaman kerja modern. Kandidat untuk diseragamkan.
 6. **Pagination belum konsisten.** Daftar laporan dan notifikasi sudah menampilkan navigasi halaman; periksa halaman daftar lain yang memakai `paginate()`.
-7. **Dua gaya konfirmasi.** Halaman laporan, halaman kerja Operator, halaman mesin, dan halaman user memakai `<dialog>`; halaman lain masih `window.confirm()` sampai didesain ulang.
+7. **Dua gaya konfirmasi.** Halaman laporan, halaman kerja Operator, halaman mesin, halaman user, dan halaman jadwal memakai `<dialog>`; halaman lain masih `window.confirm()` sampai didesain ulang.
 8. **Judul halaman memakai dua pola.** Sebagian halaman memakai header (`@yield('heading')`), sebagian menyembunyikan header dan memakai hero sendiri (`hide_header`). Pastikan halaman baru memilih salah satu dengan sadar.
 9. **`data-split` menyembunyikan judul sebelum GSAP siap.** Jika GSAP gagal dimuat (CDN diblokir), judul bisa tetap tersembunyi. Perlu fallback `visibility` berbasis `no-js` atau timeout.
 10. **Ketergantungan CDN.** Alpine, Lucide, GSAP, Lenis, font Inter, dan library QR/scanner dimuat dari CDN. Ikon kerangka dan dashboard sudah tersimpan di proyek. Untuk lingkungan pabrik dengan internet terbatas, pertimbangkan bundling lokal.
 11. **Aksesibilitas grafik.** Donat dashboard sudah disertai legenda angka, tetapi grafik lain belum memiliki deskripsi tekstual alternatif; tambahkan ringkasan atau tabel data jika grafik menjadi sumber informasi utama.
-12. **Dua gaya dan dua set ikon.** Kerangka, dashboard, halaman laporan, halaman kerja Operator (termasuk Jadwal Saya dan Hasil Produksi), halaman mesin dan QR, serta halaman user dan Pengaturan NIK memakai gaya baru dengan Phosphor; halaman lain masih bergaya lama dengan Lucide sampai didesain ulang.
+12. **Dua gaya dan dua set ikon.** Kerangka, dashboard, halaman laporan, halaman kerja Operator (termasuk Jadwal Saya dan Hasil Produksi), halaman mesin dan QR, halaman user dan Pengaturan NIK, serta halaman shift dan jadwal memakai gaya baru dengan Phosphor; halaman lain masih bergaya lama dengan Lucide sampai didesain ulang.
 13. **Kontras teks sekunder.** `slate-400` pada latar putih sebaiknya dibatasi untuk metadata, bukan paragraf penting.
 
 ---

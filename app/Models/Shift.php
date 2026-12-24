@@ -83,4 +83,40 @@ class Shift extends Model
             'id_shift'
         );
     }
+
+    public function riwayatPersonel(): HasMany
+    {
+        return $this->hasMany(
+            RiwayatShiftPersonel::class,
+            'id_shift',
+            'id_shift'
+        );
+    }
+
+    /** Warna untuk tampilan; shift lama bisa belum punya warna. */
+    public function warnaTampil(): string
+    {
+        return $this->warna ?: '#6366f1';
+    }
+
+    /** Nama tanpa awalan "Shift", untuk tempat yang sempit. */
+    public function namaPendek(): string
+    {
+        return preg_replace('/^shift\s+/i', '', $this->nama_shift);
+    }
+
+    /** Jam mulai dan selesai tanpa detik, misalnya "06:00 sampai 14:00". */
+    public function rentangJam(string $pemisah = ' sampai '): string
+    {
+        return substr($this->jam_mulai, 0, 5) . $pemisah . substr($this->jam_selesai, 0, 5);
+    }
+
+    /** Lama shift dalam kata, misalnya "8 jam 30 menit". */
+    public function lama(): string
+    {
+        $menit = fn ($jam) => (int) substr($jam, 0, 2) * 60 + (int) substr($jam, 3, 2);
+        $lama = ($menit($this->jam_selesai) - $menit($this->jam_mulai) + 1440) % 1440;
+
+        return intdiv($lama, 60) . ' jam' . ($lama % 60 ? ' ' . $lama % 60 . ' menit' : '');
+    }
 }

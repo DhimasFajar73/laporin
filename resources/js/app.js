@@ -11,6 +11,7 @@ import { initLaporan } from './laporan';
 import { initKerja } from './kerja';
 import { initMesin } from './mesin';
 import { initUsers } from './users';
+import { initJadwal } from './jadwal';
 
 window.Pusher = Pusher;
 
@@ -22,6 +23,8 @@ initDashboard();
 initLaporan();
 initKerja();
 initMesin();
+// Sebelum initUsers(), yang bisa langsung membuka panel.
+initJadwal();
 initUsers();
 
 window.Echo = new Echo({

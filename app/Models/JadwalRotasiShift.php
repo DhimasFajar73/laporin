@@ -53,6 +53,25 @@ class JadwalRotasiShift extends Model
         );
     }
 
+    /** Anggota yang masih ikut dan akunnya aktif. */
+    public function anggotaAktif(): HasMany
+    {
+        return $this->anggota()
+            ->where('status_aktif', true)
+            ->whereHas('user', fn ($query) => $query->where('status_aktif', true));
+    }
+
+    /** ID shift menurut urutan gilirannya. */
+    public function idShift(): array
+    {
+        return array_map('intval', array_values($this->urutan_shift ?? []));
+    }
+
+    public function memakai(Shift $shift): bool
+    {
+        return in_array($shift->id_shift, $this->idShift(), true);
+    }
+
     public function riwayatShift(): HasMany
     {
         return $this->hasMany(

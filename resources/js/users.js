@@ -206,9 +206,11 @@ function describePlacement(form) {
 
 function showPanel(template) {
     const [body, footer] = template.content.children;
-    const panel = openPanel(template.dataset.judul, body.outerHTML, footer.innerHTML);
+    const panel = openPanel(template.dataset.judul, body.outerHTML, footer.innerHTML, 'tinggi' in template.dataset);
     const form = $('[data-periksa="tempat"]', panel);
     if (form) describePlacement(form);
+    // Isi panel halaman lain disiapkan di berkasnya sendiri, misalnya js/jadwal.js.
+    panel.dispatchEvent(new Event('panel:dibuka', { bubbles: true }));
 }
 
 async function copy(button) {
