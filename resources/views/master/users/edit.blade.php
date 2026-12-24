@@ -1,555 +1,165 @@
 @extends('layouts.app')
 
-@section('title', 'Kelola User')
-@section('heading', 'Kelola User')
-@section('hide_header', '1')
+@php
+    use App\Support\Formatter;
+    use App\Support\Penempatan;
+
+    $hari = fn ($tanggal) => $tanggal?->locale('id')->isoFormat('D MMM YYYY');
+    $sebutan = "{$user->nama_user} ({$user->nik})";
+    $bertugas = $user->isActive();
+    $kini = $penempatan->filter(fn ($p) => Penempatan::keadaan($p) === 'kini')->values();
+    $nanti = $penempatan->filter(fn ($p) => Penempatan::keadaan($p) === 'nanti')->last();
+    $akunSendiri = $user->id_user === auth()->id();
+@endphp
+
+@section('title', $user->nama_user)
+@section('heading', 'Users')
+@section('subheading', 'Kelola akun dan penempatan')
 @section('bare_content', '1')
 
 @section('content')
+<div class="lap">
+    <x-laporan.kembali :url="route('master.users.index')" ke="daftar user" />
 
-@php
-    $card = 'overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-sm';
-    $lb   = 'mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-500';
-    $ro   = 'w-full cursor-not-allowed rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700';
-    $in   = 'w-full rounded-2xl border border-slate-200 bg-white py-3 text-sm text-slate-900 transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-slate-900';
-    $ico  = 'pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400';
-    $err  = 'mt-1.5 text-xs text-red-600';
-    $clearBtn = 'absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-500';
-    $cardHead = 'border-b border-slate-100 p-4 sm:p-6';
-    $cardFoot = 'flex flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-6';
-    $btnDark  = 'inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-slate-900/10 transition hover:-translate-y-0.5 hover:bg-slate-800';
-    $btnGhost = 'inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100';
-
-    // Hanya role CEO yang dikunci.
-    // Role Data Entry dapat diubah.
-    $hakAksesTokens = array_filter(
-        array_map(
-            fn ($token) => strtolower(trim($token)),
-            explode('|', (string) ($user->role?->hak_akses ?? ''))
-        )
-    );
-
-    $namaRoleSekarang = strtolower(trim((string) ($user->role?->nama_role ?? '')));
-
-    $isCeo = in_array('ceo', $hakAksesTokens, true)
-        || in_array($namaRoleSekarang, ['ceo', 'ceo/supervisor'], true)
-        || str_contains($namaRoleSekarang, 'ceo');
-
-    $canEditRole = !$isCeo;
-
-    $statusAktif = (bool) old('status_aktif', $user->status_aktif);
-@endphp
-
-
-<div class="space-y-4 sm:space-y-5 lg:space-y-6">
-
-    {{-- ============ HERO ============ --}}
-    <section class="relative overflow-hidden rounded-3xl border border-slate-200/70 bg-gradient-to-br from-white via-slate-50 to-blue-50/60 p-5 shadow-sm sm:p-8 lg:p-10">
-        <div data-parallax="-40" class="pointer-events-none absolute -top-16 -right-10 h-56 w-56 rounded-full bg-blue-200/50 blur-3xl sm:h-72 sm:w-72"></div>
-        <div data-parallax="30" class="pointer-events-none absolute -bottom-20 left-1/3 h-56 w-56 rounded-full bg-emerald-200/40 blur-3xl sm:h-72 sm:w-72"></div>
-
-        <div class="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-            <div class="max-w-2xl">
-                <a href="{{ route('master.users.index') }}" data-reveal
-                   class="glass-chip inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 py-1.5 pl-1.5 pr-4 text-xs font-medium text-slate-600 transition hover:bg-white hover:text-slate-900">
-                    <span class="flex h-7 w-7 items-center justify-center rounded-full bg-slate-900"><i data-lucide="arrow-left" class="h-3.5 w-3.5 text-white"></i></span>
-                    Kembali ke daftar user
-                </a>
-
-                <h2 data-split class="mt-4 text-2xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
-                    Kelola User
-                </h2>
-                <p data-reveal class="mt-3 text-sm text-slate-500 sm:text-base">
-                    Kelola data administrasi pengguna. Data pribadi user hanya dapat diubah oleh user yang bersangkutan.
-                </p>
-            </div>
-
-            {{-- Ringkasan user yang dikelola --}}
-            <div data-reveal class="glass-chip flex items-center gap-3 self-start rounded-3xl border border-white/80 bg-white/70 p-3 pr-5 shadow-sm lg:self-auto">
-                <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-lg font-bold text-brand-300">{{ strtoupper(substr($user->nama_user ?? '?', 0, 1)) }}</span>
-                <div class="min-w-0 leading-tight">
-                    <p class="truncate text-sm font-bold text-slate-900">{{ $user->nama_user }}</p>
-                    <p class="truncate text-xs text-slate-500">{{ $user->nik }} · {{ $user->role?->nama_role ?? 'Belum ada role' }}</p>
-                    <span class="mt-1 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold {{ $user->status_aktif ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700' }}">
-                        <span class="h-1.5 w-1.5 rounded-full {{ $user->status_aktif ? 'bg-emerald-500' : 'bg-red-500' }}"></span>
-                        {{ $user->status_aktif ? 'Aktif' : 'Nonaktif' }}
-                    </span>
-                </div>
-            </div>
+    <section class="l-hero u-hero">
+        <div class="l-hero-tags">
+            <x-status-tag :badge="Formatter::statusUserBadge($user->status_aktif)" />
+            <x-status-tag :badge="Formatter::roleBadge($user->role?->nama_role ?? 'Belum ada role')" />
         </div>
+        <h2>{{ $user->nama_user }}</h2>
+        <dl>
+            <div><dt>NIK</dt><dd>{{ $user->nik }}</dd></div>
+            <div><dt>Telepon</dt><dd>{{ $user->nomor_telepon ?: 'Belum diisi' }}</dd></div>
+            <div class="lebar"><dt>Email</dt><dd>{{ $user->email ?: 'Belum diisi' }}</dd></div>
+            <div class="lebar"><dt>Lahir</dt><dd>{{ implode(', ', array_filter([$user->kota_lahir, $hari($user->tanggal_lahir)])) ?: 'Belum diisi' }}</dd></div>
+        </dl>
+        <p class="kecil">Data di atas hanya bisa diubah oleh {{ Str::before($user->nama_user, ' ') }} sendiri lewat halaman Profil. NIK tidak bisa diubah.</p>
     </section>
 
-    {{-- Catatan: Alert success & errors sudah ditangani global di layouts/app.blade.php --}}
+    <div class="l-two">
+        <div class="u-col">
+            @if($jenis)
+                <section class="l-card">
+                    <div class="l-head"><h2>Penempatan line</h2></div>
 
-    {{-- ============================================ --}}
-    {{-- CARD: DATA USER (READ-ONLY)                   --}}
-    {{-- ============================================ --}}
-    <section data-reveal class="{{ $card }}">
+                    <div @class(['u-kini', 'mati' => !$bertugas, 'kosong' => $bertugas && $kini->isEmpty()])>
+                        <span class="d-ic"><x-ph name="map-pin" weight="duotone" /></span>
+                        <span>
+                            @if(!$bertugas)
+                                <b>Tidak ditempatkan</b><small>Aktifkan user dulu untuk menempatkannya di line.</small>
+                            @elseif($kini->isNotEmpty())
+                                <b>{{ $kini->map(fn ($p) => $p->line?->nama_line_produksi ?? '-')->implode(', ') }}</b>
+                                <small>{{ $kini[0]->line?->gedung?->nama_gedung ?? 'Tanpa gedung' }}, sejak {{ $hari($kini[0]->tanggal_bergabung) }}</small>
+                            @else
+                                <b>Belum ada di line mana pun</b>
+                                <small>
+                                    @if($nanti)
+                                        Mulai {{ $hari($nanti->tanggal_bergabung) }} di {{ $nanti->line?->nama_line_produksi ?? '-' }}.
+                                    @elseif($jenis === 'operator')
+                                        Belum bisa check in sebelum ditempatkan.
+                                    @else
+                                        Tentukan line tempat user ini bertugas.
+                                    @endif
+                                </small>
+                            @endif
+                        </span>
+                        @if($bertugas)
+                            <button type="button" class="l-btn dark" data-buka-panel="panel-tempat" aria-haspopup="dialog">
+                                <x-ph :name="$kini->isEmpty() ? 'plus' : 'swap'" />{{ $kini->isEmpty() ? 'Tempatkan di line' : 'Pindahkan line' }}
+                            </button>
+                        @endif
+                    </div>
 
-        <div class="{{ $cardHead }}">
-            <div class="flex items-center gap-3">
-                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-900">
-                    <i data-lucide="user" class="h-5 w-5 text-brand-300"></i>
-                </div>
-                <div>
-                    <h3 data-split class="text-lg font-bold text-slate-900 sm:text-xl">Data User</h3>
-                    <p class="mt-0.5 text-xs text-slate-500">Data berikut hanya dapat dilihat oleh Data Entry.</p>
-                </div>
-            </div>
-        </div>
-
-        <div class="p-4 sm:p-6">
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5">
-
-                {{-- NIK --}}
-                <div>
-                    <label class="{{ $lb }}">NIK</label>
-                    <input type="text" value="{{ $user->nik }}" readonly class="{{ $ro }}">
-                </div>
-
-                {{-- NAMA --}}
-                <div>
-                    <label class="{{ $lb }}">Nama User</label>
-                    <input type="text" value="{{ $user->nama_user }}" readonly class="{{ $ro }}">
-                </div>
-
-                {{-- EMAIL --}}
-                <div>
-                    <label class="{{ $lb }}">Email</label>
-                    <input type="text" value="{{ $user->email ?: '-' }}" readonly class="{{ $ro }}">
-                </div>
-
-                {{-- TELEPON --}}
-                <div>
-                    <label class="{{ $lb }}">Nomor Telepon</label>
-                    <input type="text" value="{{ $user->nomor_telepon ?: '-' }}" readonly class="{{ $ro }}">
-                </div>
-
-                {{-- ROLE --}}
-                <div>
-                    <label class="{{ $lb }}">Role</label>
-
-                    @if($canEditRole)
-                        <div class="relative">
-                            <i data-lucide="key-round" class="{{ $ico }} z-10"></i>
-                            <select name="id_role"
-                                    id="id_role"
-                                    form="administration-form"
-                                    required
-                                    class="{{ $in }} appearance-none pl-11 pr-11">
-                                <option value="">-- Pilih Role --</option>
-                                @foreach($roles as $role)
-                                    <option value="{{ $role->id_role }}"
-                                            {{ (string) old('id_role', $user->id_role) === (string) $role->id_role ? 'selected' : '' }}>
-                                        {{ $role->nama_role }}
-                                    </option>
+                    @if($penempatan->isNotEmpty())
+                        <div class="u-jejak">
+                            <h3>Riwayat</h3>
+                            <ul>
+                                @foreach($penempatan as $p)
+                                    @php
+                                        $keadaan = Penempatan::keadaan($p);
+                                        $line = $p->line?->nama_line_produksi ?? '-';
+                                    @endphp
+                                    <li class="{{ $keadaan }}">
+                                        <i></i>
+                                        <div>
+                                            <b>{{ $line }}</b>
+                                            @if($keadaan === 'kini')<em>Sekarang</em>@elseif($keadaan === 'nanti')<em>Terjadwal</em>@endif
+                                            <small>
+                                                @if($keadaan === 'nanti')
+                                                    Mulai {{ $hari($p->tanggal_bergabung) }}
+                                                @elseif($keadaan === 'batal')
+                                                    Batal sebelum mulai, {{ $hari($p->tanggal_bergabung) }}
+                                                @else
+                                                    {{ $hari($p->tanggal_bergabung) }} sampai {{ $hari($p->tanggal_berakhir) ?? 'sekarang' }}@if($p->tanggal_bergabung), {{ Penempatan::lama($p->tanggal_bergabung, $p->tanggal_berakhir) }}@endif
+                                                @endif
+                                            </small>
+                                        </div>
+                                        <form method="POST" action="{{ route('master.users.penempatan.destroy', [$user, $p->id]) }}" data-periksa="hapus-tempat" data-nama="{{ $user->nama_user }}" data-line="{{ $line }}">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="l-x" aria-label="Hapus penempatan {{ $line }}" title="Hapus penempatan"><x-ph name="trash" /></button>
+                                        </form>
+                                    </li>
                                 @endforeach
-                            </select>
-                            <i data-lucide="chevron-down" class="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+                            </ul>
                         </div>
-
-                        @if($user->id_role === null)
-                            <p class="mt-1.5 flex items-start gap-1.5 text-xs text-amber-600">
-                                <i data-lucide="info" class="mt-0.5 h-3.5 w-3.5 shrink-0"></i>
-                                <span>User ini belum memiliki role. Data Entry dapat memberikan role melalui halaman ini.</span>
-                            </p>
-                        @else
-                            <p class="mt-1.5 flex items-start gap-1.5 text-xs text-amber-600">
-                                <i data-lucide="info" class="mt-0.5 h-3.5 w-3.5 shrink-0"></i>
-                                <span>Role dapat diubah melalui halaman ini.</span>
-                            </p>
-                        @endif
-                    @else
-                        <input type="text" value="{{ $user->role?->nama_role ?? '-' }}" readonly class="{{ $ro }}">
-                        <p class="mt-1.5 flex items-start gap-1.5 text-xs text-slate-400">
-                            <i data-lucide="lock" class="mt-0.5 h-3.5 w-3.5 shrink-0"></i>
-                            <span>Role <strong>{{ $user->role?->nama_role }}</strong> tidak dapat diubah.</span>
-                        </p>
                     @endif
+                </section>
 
-                    @error('id_role')
-                        <p class="{{ $err }}">{{ $message }}</p>
-                    @enderror
+                @if($bertugas)
+                    @include('master.users.partials.panel-tempat')
+                @endif
+            @endif
+
+            <form method="POST" action="{{ route('master.users.update', $user) }}" class="l-card" data-periksa="kerja" data-nama="{{ $user->nama_user }}" data-aktif="{{ (int) $user->status_aktif }}">
+                @csrf
+                @method('PUT')
+                <div class="l-head"><h2>Role dan masa kerja</h2></div>
+                <div class="l-field">
+                    <label class="l-label" for="id_role">Role</label>
+                    <div class="u-ik">
+                        <x-ph name="shield-check" />
+                        <select class="l-in" name="id_role" id="id_role" @disabled($roleTerkunci) aria-describedby="galat-id_role" @error('id_role') aria-invalid="true" @enderror>
+                            @unless($user->id_role)<option value="">Pilih role</option>@endunless
+                            @foreach($roles as $role)
+                                <option value="{{ $role->id_role }}" @selected((string) old('id_role', $user->id_role) === (string) $role->id_role)>{{ $role->nama_role }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @if($roleTerkunci)<p class="l-help">Role CEO tidak bisa diubah.</p>@endif
+                    <x-laporan.galat untuk="id_role" />
                 </div>
+                <x-user.masa-kerja :user="$user" />
+                <div class="l-actions"><button type="submit" class="l-btn dark m-save">Simpan perubahan</button></div>
+            </form>
+        </div>
 
-                {{-- TANGGAL LAHIR --}}
-                <div>
-                    <label class="{{ $lb }}">Tanggal Lahir</label>
-                    <input type="text"
-                           value="{{ $user->tanggal_lahir ? $user->tanggal_lahir->format('d-m-Y') : '-' }}"
-                           readonly class="{{ $ro }}">
-                </div>
+        <div class="u-col">
+            <form method="POST" action="{{ route('master.users.reset-password', $user) }}" class="l-card" id="reset-password" data-periksa="reset-sandi" data-nama="{{ $user->nama_user }}" autocomplete="off">
+                @csrf
+                <div class="l-head"><div><h2>Reset password</h2><p>Untuk user yang lupa password. Ia akan diminta membuat password sendiri saat login.</p></div></div>
+                <x-user.sandi nama="password_baru" label="Password baru" />
+                <div class="l-actions"><button type="submit" class="l-btn dark m-save">Reset password</button></div>
+            </form>
 
-                {{-- KOTA LAHIR --}}
-                <div>
-                    <label class="{{ $lb }}">Kota Lahir</label>
-                    <input type="text" value="{{ $user->kota_lahir ?: '-' }}" readonly class="{{ $ro }}">
-                </div>
-
-                {{-- STATUS (READ-ONLY di Card Data User) --}}
-                <div>
-                    <label class="{{ $lb }}">Status User</label>
-                    <div class="pt-1">
-                        @if($user->status_aktif)
-                            <span class="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-700">
-                                <span class="h-1.5 w-1.5 rounded-full bg-green-500"></span>
-                                Aktif
-                            </span>
+            <section class="l-card m-bahaya">
+                <form method="POST" action="{{ route('master.users.destroy', $user) }}" data-periksa="arsip-user" data-nama="{{ $sebutan }}">
+                    @csrf
+                    @method('DELETE')
+                    <b>Arsipkan user</b>
+                    <p>
+                        @if($akunSendiri)
+                            Anda tidak bisa mengarsipkan akun sendiri.
+                        @elseif($user->status_aktif)
+                            Hanya untuk user nonaktif. Ubah statusnya ke Nonaktif lebih dulu.
                         @else
-                            <span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700">
-                                <span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>
-                                Nonaktif
-                            </span>
+                            User hilang dari daftar, tetapi datanya tetap tersimpan dan bisa dikembalikan dari Arsip User.
                         @endif
-                    </div>
-                </div>
-
-            </div>
-        </div>
-
-        <div class="flex justify-end border-t border-slate-100 bg-slate-50 px-4 py-4 sm:px-6">
-            <button type="submit" form="administration-form" class="{{ $btnDark }} w-full sm:w-auto">
-                <i data-lucide="save" class="h-4 w-4"></i>
-                <span>Simpan Data User</span>
-            </button>
-        </div>
-    </section>
-
-
-    {{-- ============================================ --}}
-    {{-- CARD: DATA ADMINISTRASI                       --}}
-    {{-- ============================================ --}}
-    <form id="administration-form"
-          method="POST"
-          action="{{ route('master.users.update', $user) }}"
-          data-reveal
-          class="{{ $card }}">
-
-        @csrf
-        @method('PUT')
-
-        <div class="{{ $cardHead }}">
-            <div class="flex items-center gap-3">
-                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-100">
-                    <i data-lucide="briefcase" class="h-5 w-5 text-blue-600"></i>
-                </div>
-                <div>
-                    <h3 data-split class="text-lg font-bold text-slate-900 sm:text-xl">Data Administrasi</h3>
-                    <p class="mt-0.5 text-xs text-slate-500">
-                        Data Entry dapat mengubah role, tanggal masuk, tanggal keluar, dan status akun.
                     </p>
-                </div>
-            </div>
+                    <button type="submit" class="l-btn" @disabled($akunSendiri || $user->status_aktif)><x-ph name="archive" />Arsipkan</button>
+                </form>
+            </section>
         </div>
-
-        <div class="p-4 sm:p-6">
-
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5">
-
-                {{-- TANGGAL MASUK --}}
-                <div>
-                    <label for="tanggal_join" class="{{ $lb }}">Tanggal Masuk</label>
-                    <div class="relative">
-                        <i data-lucide="calendar-days" class="{{ $ico }}"></i>
-                        <input type="date"
-                               name="tanggal_join"
-                               id="tanggal_join"
-                               value="{{ old('tanggal_join', optional($user->tanggal_join)->format('Y-m-d')) }}"
-                               class="{{ $in }} pl-11 pr-11">
-                        {{-- Tombol Clear (X) Tanggal Masuk --}}
-                        <button type="button"
-                                onclick="document.getElementById('tanggal_join').value = ''"
-                                class="{{ $clearBtn }}"
-                                title="Hapus Tanggal Masuk">
-                            <i data-lucide="x" class="h-4 w-4"></i>
-                        </button>
-                    </div>
-                    @error('tanggal_join')
-                        <p class="{{ $err }}">{{ $message }}</p>
-                    @enderror
-                </div>
-
-                {{-- TANGGAL KELUAR --}}
-                <div>
-                    <label for="tanggal_berakhir_join" class="{{ $lb }}">Tanggal Keluar</label>
-                    <div class="relative">
-                        <i data-lucide="calendar-x" class="{{ $ico }}"></i>
-                        <input type="date"
-                               name="tanggal_berakhir_join"
-                               id="tanggal_berakhir_join"
-                               value="{{ old('tanggal_berakhir_join', optional($user->tanggal_berakhir_join)->format('Y-m-d')) }}"
-                               min="{{ optional($user->tanggal_join)->format('Y-m-d') }}"
-                               class="{{ $in }} pl-11 pr-11">
-
-                        {{-- Tombol Clear (X) Tanggal Keluar --}}
-                        <button type="button"
-                                onclick="document.getElementById('tanggal_berakhir_join').value = ''"
-                                class="{{ $clearBtn }}"
-                                title="Hapus Tanggal Keluar">
-                            <i data-lucide="x" class="h-4 w-4"></i>
-                        </button>
-                    </div>
-                    <p class="mt-1.5 text-[11px] text-slate-500">*Kosongkan jika user masih aktif bekerja.</p>
-                    @error('tanggal_berakhir_join')
-                        <p class="{{ $err }}">{{ $message }}</p>
-                    @enderror
-                </div>
-
-
-                {{-- STATUS AKUN (TOGGLE) --}}
-                <div class="md:col-span-2">
-                    <label class="{{ $lb }}">Status Akun</label>
-
-                    <label class="flex cursor-pointer items-start gap-4 rounded-3xl border-2 p-4 transition sm:p-5
-                                  {{ $statusAktif ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-slate-50' }}"
-                           id="status-wrapper">
-
-                        {{-- Hidden: kirim 0 kalau tidak dicentang --}}
-                        <input type="hidden" name="status_aktif" value="0">
-
-                        {{-- Toggle switch (checkbox) --}}
-                        <input type="checkbox"
-                               name="status_aktif"
-                               id="status_aktif"
-                               value="1"
-                               class="peer sr-only"
-                               {{ $statusAktif ? 'checked' : '' }}>
-
-                        {{-- Visual toggle --}}
-                        <span class="relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center justify-center rounded-full
-                                     bg-slate-300 transition-colors peer-checked:bg-emerald-500
-                                     after:content-[''] after:absolute after:top-0.5 after:left-0.5
-                                     after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow-sm
-                                     after:transition-transform peer-checked:after:translate-x-5"></span>
-
-                        <div class="min-w-0 flex-1">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span class="font-semibold text-slate-900" id="status-label">
-                                    {{ $statusAktif ? 'Aktif' : 'Nonaktif' }}
-                                </span>
-                                <span class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold
-                                             {{ $statusAktif ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}"
-                                      id="status-badge">
-                                    <span class="h-1.5 w-1.5 rounded-full {{ $statusAktif ? 'bg-emerald-500' : 'bg-slate-400' }}"></span>
-                                    <span id="status-badge-text">{{ $statusAktif ? 'Dapat Login' : 'Tidak Dapat Login' }}</span>
-                                </span>
-                            </div>
-                            <p class="mt-1.5 text-xs text-slate-500">
-                                User <strong>aktif</strong> dapat login dan menggunakan sistem.
-                                User <strong>nonaktif</strong> tidak dapat login.
-                            </p>
-                        </div>
-                    </label>
-
-                    @error('status_aktif')
-                        <p class="{{ $err }}">{{ $message }}</p>
-                    @enderror
-                </div>
-
-
-                {{-- ALASAN NONAKTIF (muncul saat nonaktif) --}}
-                <div class="md:col-span-2 {{ $statusAktif ? 'hidden' : '' }}" id="alasan-wrapper">
-                    <label for="alasan_nonaktif" class="{{ $lb }}">
-                        Alasan Nonaktif <span class="text-red-500">*</span>
-                    </label>
-                    <div class="relative">
-                        <i data-lucide="file-text" class="pointer-events-none absolute left-4 top-4 h-4 w-4 text-slate-400"></i>
-                        <textarea
-                            name="alasan_nonaktif"
-                            id="alasan_nonaktif"
-                            rows="3"
-                            maxlength="500"
-                            placeholder="Contoh: User resign, cuti panjang, kontrak berakhir, dll."
-                            class="w-full resize-none rounded-2xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-900 transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-red-500">{{ old('alasan_nonaktif', $user->alasan_nonaktif) }}</textarea>
-                    </div>
-                    <p class="mt-1.5 text-xs text-slate-400">Wajib diisi jika user dinonaktifkan.</p>
-                    @error('alasan_nonaktif')
-                        <p class="{{ $err }}">{{ $message }}</p>
-                    @enderror
-                </div>
-
-            </div>
-        </div>
-
-        <div class="{{ $cardFoot }}">
-            <a href="{{ route('master.users.index') }}" class="{{ $btnGhost }}">
-                <i data-lucide="x" class="h-4 w-4"></i>
-                <span>Kembali</span>
-            </a>
-
-            <button type="submit" class="{{ $btnDark }}">
-                <i data-lucide="save" class="h-4 w-4"></i>
-                <span>Simpan Administrasi</span>
-            </button>
-        </div>
-    </form>
-
-
-    {{-- ============================================ --}}
-    {{-- CARD: PENEMPATAN LINE                         --}}
-    {{-- ============================================ --}}
-    @if($penempatanType)
-        @include('master.users.partials.penempatan')
-    @endif
-
-
-    {{-- ============================================ --}}
-    {{-- CARD: RESET PASSWORD                          --}}
-    {{-- ============================================ --}}
-    <section data-reveal id="reset-password" class="{{ $card }} scroll-mt-24">
-
-        <div class="{{ $cardHead }}">
-            <div class="flex items-center gap-3">
-                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-red-100">
-                    <i data-lucide="key-round" class="h-5 w-5 text-red-600"></i>
-                </div>
-                <div>
-                    <h3 data-split class="text-lg font-bold text-slate-900 sm:text-xl">Reset Password</h3>
-                    <p class="mt-0.5 text-xs text-slate-500">
-                        Gunakan fitur ini apabila user lupa password. Setelah password direset, user akan diminta mengganti password saat login berikutnya.
-                    </p>
-                </div>
-            </div>
-        </div>
-
-        <form method="POST" action="{{ route('master.users.reset-password', $user) }}">
-            @csrf
-
-            <div class="p-4 sm:p-6">
-                <div class="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5">
-
-                    {{-- PASSWORD BARU --}}
-                    <div>
-                        <label for="password_baru" class="{{ $lb }}">Password Baru</label>
-                        <div class="relative">
-                            <i data-lucide="lock" class="{{ $ico }}"></i>
-                            <input type="password"
-                                   name="password_baru"
-                                   id="password_baru"
-                                   minlength="8"
-                                   maxlength="72"
-                                   autocomplete="new-password"
-                                   required
-                                   class="{{ $in }} pl-11 pr-4">
-                        </div>
-                        @error('password_baru')
-                            <p class="{{ $err }}">{{ $message }}</p>
-                        @enderror
-                        @include('partials.password-requirements', ['field' => 'password_baru'])
-                    </div>
-
-                    {{-- KONFIRMASI --}}
-                    <div>
-                        <label for="password_baru_confirmation" class="{{ $lb }}">Konfirmasi Password</label>
-                        <div class="relative">
-                            <i data-lucide="lock" class="{{ $ico }}"></i>
-                            <input type="password"
-                                   name="password_baru_confirmation"
-                                   id="password_baru_confirmation"
-                                   minlength="8"
-                                   maxlength="72"
-                                   autocomplete="new-password"
-                                   required
-                                   class="{{ $in }} pl-11 pr-4">
-                        </div>
-                    </div>
-
-                </div>
-            </div>
-
-            <div class="flex flex-col-reverse gap-2 border-t border-red-100 bg-red-50/50 px-4 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-6">
-                <button type="submit"
-                        onclick="return confirm('Yakin ingin mereset password user ini?');"
-                        class="inline-flex items-center justify-center gap-2 rounded-2xl bg-red-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-red-600/20 transition hover:-translate-y-0.5 hover:bg-red-700">
-                    <i data-lucide="refresh-cw" class="h-4 w-4"></i>
-                    <span>Reset Password</span>
-                </button>
-            </div>
-        </form>
-    </section>
-
+    </div>
 </div>
 @endsection
-
-
-@push('scripts')
-    @include('partials.motion')
-
-    {{-- Toggle Status Akun & Alasan Nonaktif + logika tanggal --}}
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            // ============================================
-            // Toggle Status Akun
-            // ============================================
-            const checkbox     = document.getElementById('status_aktif');
-            const wrapper      = document.getElementById('status-wrapper');
-            const label        = document.getElementById('status-label');
-            const badge        = document.getElementById('status-badge');
-            const badgeTxt     = document.getElementById('status-badge-text');
-            const alasanWrap   = document.getElementById('alasan-wrapper');
-            const alasanInput  = document.getElementById('alasan_nonaktif');
-
-            if (checkbox) {
-                const updateUI = function () {
-                    const active = checkbox.checked;
-
-                    wrapper.classList.toggle('border-emerald-200', active);
-                    wrapper.classList.toggle('bg-emerald-50', active);
-                    wrapper.classList.toggle('border-slate-200', !active);
-                    wrapper.classList.toggle('bg-slate-50', !active);
-
-                    label.textContent = active ? 'Aktif' : 'Nonaktif';
-                    badgeTxt.textContent = active ? 'Dapat Login' : 'Tidak Dapat Login';
-
-                    badge.classList.toggle('bg-emerald-100', active);
-                    badge.classList.toggle('text-emerald-700', active);
-                    badge.classList.toggle('bg-slate-200', !active);
-                    badge.classList.toggle('text-slate-600', !active);
-
-                    const dot = badge.querySelector('span');
-                    if (dot) {
-                        dot.classList.toggle('bg-emerald-500', active);
-                        dot.classList.toggle('bg-slate-400', !active);
-                    }
-
-                    if (alasanWrap) {
-                        alasanWrap.classList.toggle('hidden', active);
-                    }
-                    if (alasanInput) {
-                        alasanInput.required = !active;
-                    }
-
-                    // tinggi halaman berubah -> hitung ulang posisi trigger animasi
-                    if (window.ScrollTrigger) ScrollTrigger.refresh();
-                };
-
-                checkbox.addEventListener('change', updateUI);
-                updateUI();
-            }
-
-            // ============================================
-            // Logika Tanggal: Min Date Tanggal Keluar
-            // ============================================
-            const tanggalJoin = document.getElementById('tanggal_join');
-            const tanggalKeluar = document.getElementById('tanggal_berakhir_join');
-
-            if (tanggalJoin && tanggalKeluar) {
-                // Saat tanggal masuk berubah, update min tanggal keluar
-                tanggalJoin.addEventListener('change', function () {
-                    // Jika tanggal masuk dikosongkan (via tombol X atau hapus manual)
-                    if (!this.value) {
-                        tanggalKeluar.removeAttribute('min');
-                        return; // Hentikan eksekusi, jangan reset tanggal keluar
-                    }
-
-                    tanggalKeluar.min = this.value;
-
-                    // Jika tanggal keluar sebelumnya lebih kecil dari tanggal masuk baru, reset
-                    if (tanggalKeluar.value && tanggalKeluar.value < this.value) {
-                        tanggalKeluar.value = '';
-                    }
-                });
-            }
-        });
-    </script>
-@endpush

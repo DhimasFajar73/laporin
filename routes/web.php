@@ -28,6 +28,7 @@ use App\Http\Controllers\TeknisiLaporanController;
 use App\Http\Controllers\TelegramController;
 use App\Http\Controllers\TelegramWebhookController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\UserImportController;
 use App\Http\Controllers\WebPushController;
 use App\Http\Controllers\ShiftRotationController;
 use Illuminate\Support\Facades\Route;
@@ -549,8 +550,22 @@ Route::middleware(['auth', 'access'])->group(function () {
                 ->name('users.export')
                 ->middleware('access:user.read');
 
-            Route::post('/users/import', [UserController::class, 'importExcel'])
+            // Import Excel, termasuk melengkapi baris yang gagal.
+            Route::get('/users/import', [UserImportController::class, 'create'])
+                ->name('users.import.create')
+                ->middleware('access:user.update');
+
+            Route::post('/users/import', [UserImportController::class, 'store'])
                 ->name('users.import')
+                ->middleware('access:user.update');
+
+            Route::post('/users/import/lengkapi', [UserImportController::class, 'lengkapi'])
+                ->name('users.import.lengkapi')
+                ->middleware('access:user.update');
+
+            Route::delete('/users/import/{tertunda}', [UserImportController::class, 'destroy'])
+                ->whereNumber('tertunda')
+                ->name('users.import.destroy')
                 ->middleware('access:user.update');
 
             Route::post('/users/temporary-passwords/clear', [UserController::class, 'clearTemporaryPasswords'])
@@ -606,6 +621,10 @@ Route::middleware(['auth', 'access'])->group(function () {
 
             Route::get('/pengaturan-nik', [PengaturanNikController::class, 'index'])
                 ->name('pengaturan-nik.index')
+                ->middleware('access:user.update');
+
+            Route::get('/pengaturan-nik/pratinjau', [PengaturanNikController::class, 'pratinjau'])
+                ->name('pengaturan-nik.pratinjau')
                 ->middleware('access:user.update');
 
             Route::put('/pengaturan-nik', [PengaturanNikController::class, 'update'])

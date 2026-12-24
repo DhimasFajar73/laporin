@@ -91,6 +91,8 @@ class Navigation
         $machineActive = request()->routeIs('mesin.*')
             && !request()->routeIs('mesin.arsip', 'mesin.riwayat', 'mesin.riwayat.*');
 
+        $usersActive = request()->routeIs('master.users.*') && !request()->routeIs('master.users.arsip');
+
         // [boleh tampil, key, label, ikon, route tujuan, route aktif]
         return [
             [null, [
@@ -120,7 +122,8 @@ class Navigation
                 [$can('mesin.read'), 'machine-archive', 'Arsip Mesin', 'archive', 'mesin.arsip', 'mesin.arsip'],
             ]],
             ['Master Data', [
-                [$can('user.read'), 'users', 'Users', 'users-three', 'master.users.index', 'master.users.*'],
+                [$can('user.read'), 'users', 'Users', 'users-three', 'master.users.index', $usersActive],
+                [$can('user.read'), 'user-archive', 'Arsip User', 'archive', 'master.users.arsip', 'master.users.arsip'],
                 [$can('user.update'), 'nik', 'Pengaturan NIK', 'sliders-horizontal', 'master.pengaturan-nik.index', 'master.pengaturan-nik.*'],
                 [$can('role.read'), 'roles', 'Role & Hak Akses', 'key', 'master.roles.index', 'master.roles.*'],
                 [$can('gedung.read'), 'buildings', 'Gedung', 'buildings', 'master.gedung.index', 'master.gedung.*'],

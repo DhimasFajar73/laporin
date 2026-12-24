@@ -65,7 +65,7 @@ export function machineGroups(options, current, caption) {
     }).join('');
 }
 
-function confirmDialog({ title, body, button, danger = false }) {
+export function confirmDialog({ title, body, button, danger = false }) {
     return new Promise((resolve) => {
         const dialog = document.createElement('dialog');
         dialog.className = 'l-dialog';
@@ -230,12 +230,13 @@ function report(form, checks) {
     return false;
 }
 
-const text = (form, name) => form.elements[name]?.value.trim() ?? '';
+export const text = (form, name) => form.elements[name]?.value.trim() ?? '';
 
 // Batasnya sama dengan aturan di OperatorMachineDataController.
 const invalidCount = (value) => !/^\d+$/.test(value) || Number(value) > 1000000;
 
-const RULES = {
+// Halaman lain menambahkan aturan dan konfirmasinya sendiri (js/users.js).
+export const RULES = {
     mesin: (form) => [
         ['kode_mesin', text(form, 'kode_mesin') ? '' : 'Kode mesin wajib diisi.'],
         ['nama_mesin', text(form, 'nama_mesin') ? '' : 'Nama mesin wajib diisi.'],
@@ -275,7 +276,8 @@ const RULES = {
     },
 };
 
-const CONFIRMATIONS = {
+/** Isi dialog per jenis form; null berarti langsung dikirim. */
+export const CONFIRMATIONS = {
     'ganti-qr': (form) => ({
         title: 'Buat QR baru?',
         body: `Stiker lama di ${form.dataset.nama} langsung tidak berlaku. Siapkan untuk mencetak dan menempel stiker baru.`,
@@ -350,7 +352,8 @@ function initForms() {
         event.preventDefault();
         if (form.hasAttribute('data-mengirim')) return;
         if (!(kind === 'laporan' ? form.periksaLaporan() : report(form, RULES[kind]?.(form) ?? []))) return;
-        if (CONFIRMATIONS[kind] && !(await confirmDialog(CONFIRMATIONS[kind](form)))) return;
+        const confirmation = CONFIRMATIONS[kind]?.(form);
+        if (confirmation && !(await confirmDialog(confirmation))) return;
 
         setSending(form, true);
         if (!(await serverReachable())) {

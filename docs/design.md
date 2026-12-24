@@ -358,7 +358,7 @@ Seluruh menu didefinisikan di `App\Support\Navigation` dan disaring menurut perm
 | Operator | Check In (`operator.checkin`), Data Mesin dan Penggunaan Mesin (`operator.machine_data`) |
 | Laporan | Laporan & Analitik dan Riwayat Laporan (khusus role `ceo`); Buat Laporan (`laporan.create`); Verifikasi, Riwayat Verifikasi, Pengalihan Teknisi, Hasil Produksi (`laporan.verify`); Antrean Teknisi (`laporan.queue`); Riwayat Laporan (`laporan.history`, disembunyikan untuk `leader_area`) |
 | Mesin | Mesin, Riwayat Kerusakan, Arsip Mesin (`mesin.read`) |
-| Master Data | Users, Pengaturan NIK, Role & Hak Akses, Gedung, Line Produksi, Shift, Rotasi Shift, Kalender Jadwal |
+| Master Data | Users, Arsip User, Pengaturan NIK, Role & Hak Akses, Gedung, Line Produksi, Shift, Rotasi Shift, Kalender Jadwal |
 | Sistem & Keamanan | Audit Log (`audit.read`) |
 
 Tombol **Keluar** berada di dasar sidebar. Profil dibuka dari header.
@@ -521,10 +521,10 @@ Hints 12 px slate-500
 
 ### 7.7 Tabel
 
-Daftar laporan tidak memakai `.table-standard`, melainkan `.l-table` di `resources/css/laporan.css` (lihat 6.3).
+Daftar laporan, mesin, dan user tidak memakai `.table-standard`, melainkan `.l-table` di `resources/css/laporan.css` (lihat 6.3).
 
 - Pembungkus `overflow-x-auto`; pada mobile tabel boleh `min-w-[800px]`.
-- Semua tabel data memakai kelas `.table-standard` (didefinisikan di `resources/css/app.css`) sebagai standar tunggal, mengacu pada tabel **Master Users**.
+- Tabel di halaman yang belum didesain ulang memakai kelas `.table-standard` (didefinisikan di `resources/css/app.css`).
 - Header: latar `slate-50/80`, teks 10 px uppercase `slate-500`, `tracking-wider`, padding `py-3 px-4`; sel pertama/terakhir `px-6`.
 - Baris: garis pemisah `slate-100` antar baris, hover `bg-slate-50/70`.
 - Sel: 14 px, padding `py-3.5 px-4`, `whitespace-nowrap` untuk kolom pendek.
@@ -617,7 +617,7 @@ Komponen `x-avatar`:
 ### 7.15 Pagination
 
 - Halaman notifikasi memakai pagination bawaan Laravel (`$notifications->links()`), sehingga tampil dengan gaya Tailwind default.
-- Sebagian besar halaman daftar memakai pagination kustom: tombol sebelumnya/berikutnya dan input lompat halaman; Master Users memakai deretan nomor halaman.
+- Sebagian besar halaman daftar memakai pagination kustom: tombol sebelumnya/berikutnya dan input lompat halaman. Navigasi disembunyikan jika hanya ada satu halaman.
 - Partial lama `pagination.simple` (tombol `‹`/`›`) sudah tidak dipakai dan dihapus saat perapian.
 
 ### 7.16 Panel QR dan scanner
@@ -637,7 +637,7 @@ Komponen `x-avatar`:
 
 ### 7.17 Dialog konfirmasi
 
-Halaman laporan, halaman kerja Operator, dan halaman mesin memakai `<dialog>` bergaya aplikasi (`resources/js/laporan.js`) untuk verifikasi, pengalihan teknisi, check out, ganti QR, serta arsip mesin. Isinya menyebut akibat tindakan. Halaman lain masih memakai `window.confirm()` native untuk:
+Halaman laporan, halaman kerja Operator, halaman mesin, dan halaman user memakai `<dialog>` bergaya aplikasi (`resources/js/laporan.js`) untuk verifikasi, pengalihan teknisi, check out, ganti QR, serta arsip mesin. Isinya menyebut akibat tindakan. Halaman lain masih memakai `window.confirm()` native untuk:
 
 - Hapus foto profil.
 
@@ -887,8 +887,12 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 
 ### 11.12 Master Data
 
-- **Users:** filter search/role/status, tabel user, tambah/edit, reset password, import/export, arsip, penempatan.
-- **Pengaturan NIK:** prefix dan jumlah digit, preview NIK.
+- **Users:** tab Semua, Aktif, Belum ditempatkan, dan Nonaktif dengan jumlahnya, pencarian, dan filter role. Line sekarang tampil di daftar; user aktif yang belum punya line ditandai. Export mengikuti filter yang sedang dipakai.
+- **Tambah user:** NIK otomatis atau diisi sendiri. Password memakai bar syarat (`<x-user.sandi>`) dari merah ke hijau. Setelah disimpan, halaman user itu terbuka supaya bisa langsung ditempatkan.
+- **Satu user:** data pribadi (hanya dibaca), penempatan dan riwayatnya, role dan masa kerja, reset password, arsip. Tempatkan dan Pindahkan line memakai panel yang menjelaskan akibatnya sebelum disimpan. Hapus penempatan hanya untuk salah input dan selalu bertanya dulu.
+- **Import Excel:** cukup kolom Nama dan Role. Baris yang benar langsung masuk; baris yang kosong atau salah disimpan (terenkripsi) dan dilengkapi di halaman yang sama tanpa import ulang. Hanya pengimpornya yang bisa melihat baris itu.
+- **Arsip User:** menu sendiri, dengan pencarian, filter role, dan tombol Kembalikan.
+- **Pengaturan NIK:** awalan dan jumlah angka, dengan pratinjau tiga NIK berikutnya saat diketik.
 - **Role & Hak Akses:** daftar role, form nama/deskripsi, pilihan profil dan permission, counter token, serta penanda terkunci untuk role milik akun yang sedang login.
 - **Gedung/Line/Shift:** daftar dan form CRUD.
 - **Rotasi Shift:** daftar jadwal, form interval/hari libur/urutan shift/tanggal mulai/status, anggota.
@@ -994,6 +998,7 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 | Halaman leader | `resources/views/leader/*` |
 | Halaman teknisi | `resources/views/teknisi/*` |
 | Halaman mesin dan QR | `resources/views/mesin/*`, `resources/views/qr/*`, `resources/views/components/mesin/*`, `resources/css/mesin.css`, `resources/js/mesin.js`, `resources/js/pemindai.js` |
+| Halaman user dan Pengaturan NIK | `resources/views/master/users/*`, `resources/views/master/pengaturan-nik/*`, `resources/views/components/user/*`, `resources/css/users.css`, `resources/js/users.js` |
 | Tab, pencarian, dan filter daftar | `resources/views/components/laporan/saringan.blade.php` |
 | Master data | `resources/views/master/*` |
 | CEO | `resources/views/ceo/*` |
@@ -1020,12 +1025,12 @@ Bagian ini penting agar perubahan berikutnya tidak menambah variasi baru.
 4. **Dashboard memakai satu view dinamis.** `DashboardController` selalu mengembalikan `dashboard.dynamic`; tidak ada view dashboard terpisah per role. Variasi tampilan ditangani oleh kondisi permission dan flag `isLeader` di dalam view tersebut. View dashboard lama sudah dihapus saat perapian.
 5. **Halaman error 403 memakai class legacy.** Tampilannya berbeda dari halaman kerja modern. Kandidat untuk diseragamkan.
 6. **Pagination belum konsisten.** Daftar laporan dan notifikasi sudah menampilkan navigasi halaman; periksa halaman daftar lain yang memakai `paginate()`.
-7. **Dua gaya konfirmasi.** Halaman laporan, halaman kerja Operator, dan halaman mesin memakai `<dialog>`; halaman lain masih `window.confirm()` sampai didesain ulang.
+7. **Dua gaya konfirmasi.** Halaman laporan, halaman kerja Operator, halaman mesin, dan halaman user memakai `<dialog>`; halaman lain masih `window.confirm()` sampai didesain ulang.
 8. **Judul halaman memakai dua pola.** Sebagian halaman memakai header (`@yield('heading')`), sebagian menyembunyikan header dan memakai hero sendiri (`hide_header`). Pastikan halaman baru memilih salah satu dengan sadar.
 9. **`data-split` menyembunyikan judul sebelum GSAP siap.** Jika GSAP gagal dimuat (CDN diblokir), judul bisa tetap tersembunyi. Perlu fallback `visibility` berbasis `no-js` atau timeout.
 10. **Ketergantungan CDN.** Alpine, Lucide, GSAP, Lenis, font Inter, dan library QR/scanner dimuat dari CDN. Ikon kerangka dan dashboard sudah tersimpan di proyek. Untuk lingkungan pabrik dengan internet terbatas, pertimbangkan bundling lokal.
 11. **Aksesibilitas grafik.** Donat dashboard sudah disertai legenda angka, tetapi grafik lain belum memiliki deskripsi tekstual alternatif; tambahkan ringkasan atau tabel data jika grafik menjadi sumber informasi utama.
-12. **Dua gaya dan dua set ikon.** Kerangka, dashboard, halaman laporan, halaman kerja Operator (termasuk Jadwal Saya dan Hasil Produksi), serta halaman mesin dan QR memakai gaya baru dengan Phosphor; halaman lain masih bergaya lama dengan Lucide sampai didesain ulang.
+12. **Dua gaya dan dua set ikon.** Kerangka, dashboard, halaman laporan, halaman kerja Operator (termasuk Jadwal Saya dan Hasil Produksi), halaman mesin dan QR, serta halaman user dan Pengaturan NIK memakai gaya baru dengan Phosphor; halaman lain masih bergaya lama dengan Lucide sampai didesain ulang.
 13. **Kontras teks sekunder.** `slate-400` pada latar putih sebaiknya dibatasi untuk metadata, bukan paragraf penting.
 
 ---

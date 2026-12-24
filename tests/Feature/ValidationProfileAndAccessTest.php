@@ -148,7 +148,7 @@ class ValidationProfileAndAccessTest extends TestCase
 
         $email = 'operator.baru@example.test';
 
-        $this->actingAs($this->dataEntry)
+        $response = $this->actingAs($this->dataEntry)
             ->post(route('master.users.store'), [
                 'nama_user' => 'Operator Baru',
                 'id_role' => $operatorRole->id_role,
@@ -158,10 +158,10 @@ class ValidationProfileAndAccessTest extends TestCase
                 'password_confirmation' => 'PasswordKuat9',
                 'status_aktif' => '1',
             ])
-            ->assertRedirect(route('master.users.index'))
             ->assertSessionHas('success');
 
         $created = User::where('email', $email)->firstOrFail();
+        $response->assertRedirect(route('master.users.edit', $created));
         $this->assertTrue(Hash::check('PasswordKuat9', $created->password));
         $this->assertSame('+62 812-3456-7890', $created->nomor_telepon);
 

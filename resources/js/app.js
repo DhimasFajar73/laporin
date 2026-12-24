@@ -10,6 +10,7 @@ import { initDashboard } from './dashboard';
 import { initLaporan } from './laporan';
 import { initKerja } from './kerja';
 import { initMesin } from './mesin';
+import { initUsers } from './users';
 
 window.Pusher = Pusher;
 
@@ -21,6 +22,7 @@ initDashboard();
 initLaporan();
 initKerja();
 initMesin();
+initUsers();
 
 window.Echo = new Echo({
     broadcaster: 'reverb',

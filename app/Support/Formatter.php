@@ -211,4 +211,12 @@ class Formatter
 
         return ['label' => $role ?? '-', 'class' => $class, 'dot' => $dot, 'hex' => $hex];
     }
+
+    /** Warna badge untuk status akun pengguna. */
+    public static function statusUserBadge(bool $aktif): array
+    {
+        return $aktif
+            ? ['label' => 'Aktif', 'class' => 'bg-[#d1fae5] text-[#065f46]', 'dot' => 'bg-[#10b981]', 'hex' => '#10b981']
+            : ['label' => 'Nonaktif', 'class' => 'bg-[#e2e8f0] text-[#334155]', 'dot' => 'bg-[#64748b]', 'hex' => '#64748b'];
+    }
 }

@@ -274,35 +274,6 @@
             </div>
         @endif
 
-        {{-- IMPORT ERRORS TOAST --}}
-        @if(session('import_errors'))
-            <div x-data="{ show: true }"
-                 x-show="show"
-                 x-init="setTimeout(() => show = false, 10000)"
-                 x-transition:enter="transition ease-out duration-300"
-                 x-transition:enter-start="opacity-0 -translate-y-4"
-                 x-transition:enter-end="opacity-100 translate-y-0"
-                 x-transition:leave="transition ease-in duration-200"
-                 x-transition:leave-start="opacity-100 translate-y-0"
-                 x-transition:leave-end="opacity-0 -translate-y-4"
-                 class="pointer-events-auto w-full flex items-start gap-3 rounded-2xl bg-white p-4 shadow-lg border border-red-100">
-                <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-100">
-                    <i data-lucide="alert-circle" class="w-5 h-5 text-red-600"></i>
-                </div>
-                <div class="flex-1 min-w-0 pt-0.5">
-                    <p class="text-sm font-bold text-slate-900">Beberapa data gagal diimpor</p>
-                    <ul class="list-disc list-inside space-y-1 mt-1 text-sm text-slate-600 leading-relaxed max-h-40 overflow-y-auto custom-scrollbar">
-                        @foreach(session('import_errors') as $importError)
-                            <li>{{ is_array($importError) ? implode(' ', $importError) : $importError }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-                <button @click="show = false" class="shrink-0 text-slate-400 hover:text-slate-600 transition">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
-            </div>
-        @endif
-
     </div>
 
 

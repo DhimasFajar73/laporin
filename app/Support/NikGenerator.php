@@ -22,6 +22,15 @@ class NikGenerator
         ?string $prefix = null,
         ?int $jumlahDigit = null
     ): string {
+        return self::berikutnya(1, $prefix, $jumlahDigit)[0];
+    }
+
+    /** Beberapa NIK berikutnya secara berurutan, untuk pratinjau. */
+    public static function berikutnya(
+        int $jumlah,
+        ?string $prefix = null,
+        ?int $jumlahDigit = null
+    ): array {
         /*
         |--------------------------------------------------------------------------
         | AMBIL PENGATURAN PERUSAHAAN
@@ -145,25 +154,23 @@ class NikGenerator
         |
         */
 
-        do {
+        $hasil = [];
+
+        while (count($hasil) < $jumlah) {
             $maxNumber++;
 
-            $newNik = $prefix . str_pad(
+            $newNik = strtoupper($prefix . str_pad(
                 (string) $maxNumber,
                 $jumlahDigit,
                 '0',
                 STR_PAD_LEFT
-            );
+            ));
 
-        } while (
-            User::withTrashed()
-                ->whereRaw(
-                    'UPPER(nik) = ?',
-                    [strtoupper($newNik)]
-                )
-                ->exists()
-        );
+            if (!User::withTrashed()->whereRaw('UPPER(nik) = ?', [$newNik])->exists()) {
+                $hasil[] = $newNik;
+            }
+        }
 
-        return strtoupper($newNik);
+        return $hasil;
     }
 }

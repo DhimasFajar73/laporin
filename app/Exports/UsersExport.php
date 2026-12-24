@@ -2,7 +2,6 @@
 
 namespace App\Exports;
 
-use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -30,167 +29,14 @@ class UsersExport implements
     WithStyles,
     WithEvents
 {
-    protected string $search;
-
-    protected $roleId;
-
-    protected $status;
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | Constructor
-    |--------------------------------------------------------------------------
-    */
-
-    public function __construct(
-        string $search = '',
-        $roleId = null,
-        $status = null
-    ) {
-        $this->search =
-            trim($search);
-
-        $this->roleId =
-            $roleId;
-
-        $this->status =
-            $status;
+    /** Query dari App\Support\DaftarUser, sama dengan daftar yang tampil. */
+    public function __construct(private Builder $daftar)
+    {
     }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | Query
-    |--------------------------------------------------------------------------
-    */
 
     public function query(): Builder
     {
-        return User::withTrashed()
-            ->with('role')
-
-            /*
-            |--------------------------------------------------------------------------
-            | Search
-            |--------------------------------------------------------------------------
-            */
-
-            ->when(
-                $this->search !== '',
-                function ($query) {
-
-                    $search =
-                        $this->search;
-
-                    $query->where(
-                        function ($q) use ($search) {
-
-                            $q->where(
-                                'nik',
-                                'like',
-                                "%{$search}%"
-                            )
-
-                            ->orWhere(
-                                'nama_user',
-                                'like',
-                                "%{$search}%"
-                            )
-
-                            ->orWhere(
-                                'email',
-                                'like',
-                                "%{$search}%"
-                            )
-
-                            ->orWhere(
-                                'nomor_telepon',
-                                'like',
-                                "%{$search}%"
-                            )
-
-                            ->orWhere(
-                                'kota_lahir',
-                                'like',
-                                "%{$search}%"
-                            )
-
-                            ->orWhereHas(
-                                'role',
-                                function ($roleQuery) use ($search) {
-
-                                    $roleQuery->where(
-                                        'nama_role',
-                                        'like',
-                                        "%{$search}%"
-                                    );
-                                }
-                            );
-                        }
-                    );
-                }
-            )
-
-            /*
-            |--------------------------------------------------------------------------
-            | Filter Role
-            |--------------------------------------------------------------------------
-            */
-
-            ->when(
-                $this->roleId !== null &&
-                $this->roleId !== '',
-                function ($query) {
-
-                    $query->where(
-                        'id_role',
-                        $this->roleId
-                    );
-                }
-            )
-
-            /*
-            |--------------------------------------------------------------------------
-            | Filter Status
-            |--------------------------------------------------------------------------
-            */
-
-            ->when(
-                $this->status === 'aktif',
-                function ($query) {
-
-                    $query->where(
-                        'status_aktif',
-                        true
-                    );
-                }
-            )
-
-            ->when(
-                $this->status === 'nonaktif',
-                function ($query) {
-
-                    $query->where(
-                        'status_aktif',
-                        false
-                    );
-                }
-            )
-
-            /*
-            |--------------------------------------------------------------------------
-            | Urutan
-            |--------------------------------------------------------------------------
-            */
-
-            ->orderByDesc(
-                'status_aktif'
-            )
-
-            ->orderBy(
-                'nama_user'
-            );
+        return $this->daftar;
     }
 
 
