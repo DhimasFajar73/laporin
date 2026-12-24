@@ -284,7 +284,8 @@ class RepairAndVerificationWorkflowTest extends TestCase
         $this->actingAs($otherTeknisi)
             ->get(route('teknisi.laporan.index'))
             ->assertOk()
-            ->assertDontSee($ticket);
+            // Nomor tiket boleh ada di notifikasi header, tetapi tidak di daftar.
+            ->assertViewHas('laporan', fn ($daftar) => !$daftar->contains('nomor_tiket', $ticket));
 
         $this->actingAs($otherTeknisi)
             ->post(route('teknisi.laporan.update', $laporan), [
@@ -486,7 +487,8 @@ class RepairAndVerificationWorkflowTest extends TestCase
         $this->actingAs($this->teknisi)
             ->get(route('teknisi.laporan.index'))
             ->assertOk()
-            ->assertDontSee($ticket);
+            // Nomor tiket boleh ada di notifikasi header, tetapi tidak di daftar.
+            ->assertViewHas('laporan', fn ($daftar) => !$daftar->contains('nomor_tiket', $ticket));
 
         // Teknisi tidak dapat mengubah laporan yang sudah selesai.
         $this->actingAs($this->teknisi)

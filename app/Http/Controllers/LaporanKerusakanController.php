@@ -12,6 +12,7 @@ use App\Models\Mesin;
 use App\Models\User;
 use App\Services\Notifications\LaporanNotifier;
 use App\Support\AuditLogger;
+use App\Support\DaftarLaporan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -92,6 +93,8 @@ class LaporanKerusakanController extends Controller
             $query->where('id_user', $user->id_user)->latest('tanggal_lapor');
         }
 
+        $total = (clone $query)->count();
+
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
@@ -116,9 +119,17 @@ class LaporanKerusakanController extends Controller
             $query->where('tingkat_urgensi', $request->urgency);
         }
 
+        $isTeknisi = $role === 'teknisi';
+        $kelompok = $isTeknisi ? DaftarLaporan::TAHAP_TEKNISI : DaftarLaporan::TAHAP;
+        $jumlah = LaporanKerusakan::jumlahPerStatus($query);
+
+        if (is_string($request->tahap) && isset($kelompok[$request->tahap])) {
+            $query->whereIn('status_laporan', $kelompok[$request->tahap]);
+        }
+
         $laporan = $query->paginate(12)->withQueryString();
 
-        return view('laporan.index', compact('laporan'));
+        return view('laporan.index', compact('laporan', 'total', 'jumlah', 'kelompok', 'isTeknisi'));
     }
 
     public function create(Request $request)
@@ -248,7 +259,7 @@ class LaporanKerusakanController extends Controller
         return redirect()->route('laporan.index')->with(
             'success',
             'Laporan berhasil dikirim. Nomor tiket: ' . $laporan->nomor_tiket
-        );
+        )->with('laporan_terkirim', true);
     }
 
     public function show(LaporanKerusakan $laporan)
@@ -257,10 +268,13 @@ class LaporanKerusakanController extends Controller
 
         $laporan->load([
             'user',
-            'mesin.line.gedung',
-            'line',
+            'mesin',
+            'line.gedung',
+            'teknisiAktif',
             'verifikasi.leader',
             'riwayatPerbaikan.teknisi',
+            'pengalihanTeknisi.teknisiBaru',
+            'pengalihanTeknisi.leader',
             'lampiran.uploader',
         ]);
 
@@ -313,7 +327,7 @@ class LaporanKerusakanController extends Controller
         abort_unless((int) $laporan->id_user === (int) auth()->user()->id_user, 403);
         abort_unless($laporan->status_laporan === 'ditolak_leader', 403);
 
-        $laporan->load('lampiran');
+        $laporan->load(['lampiran', 'verifikasi.leader']);
 
         $mesin = $this->machinesQuery()->orderBy('nama_mesin')->get();
         $lines = $this->linesQuery()->orderBy('nama_line_produksi')->get();

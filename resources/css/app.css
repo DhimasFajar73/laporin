@@ -4,6 +4,7 @@
 @import "tailwindcss";
 @import "./shell.css";
 @import "./dashboard.css";
+@import "./laporan.css";
 
 
 /* ============================================================ */
@@ -79,23 +80,28 @@
 /* ============================================================ */
 @layer components {
     /* ---------- TOAST (realtime dari Echo) ---------- */
-    .toast-root {
+    /* Satu tumpukan untuk semua notifikasi: tengah atas, di ruang kosong header. */
+    .toast-stack {
         position: fixed;
+        z-index: 110;
         top: 1rem;
         right: 1rem;
-        left: 1rem;              /* mobile: full width dengan margin */
-        z-index: 9999;
+        left: 1rem;
         display: flex;
         flex-direction: column;
         gap: 0.5rem;
+        max-width: 400px;
+        margin-inline: auto;
         pointer-events: none;
-        max-width: 380px;
-        margin-left: auto;       /* dorong container ke kanan */
     }
 
-    @media (min-width: 640px) {
-        .toast-root { left: auto; }  /* desktop: hanya kanan */
+    .toast-root {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
     }
+
+    .toast-root:empty { display: none; }
 
     .toast-root > * {
         pointer-events: auto;

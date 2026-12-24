@@ -93,13 +93,7 @@ class LeaderLaporanController extends Controller
 
     private function handoverAllowedStatuses(): array
     {
-        return [
-            'diambil_teknisi',
-            'dalam_pengecekan',
-            'menunggu_sparepart',
-            'sedang_diperbaiki',
-            'perbaikan_ulang',
-        ];
+        return LaporanKerusakan::STATUS_DIKERJAKAN;
     }
 
     /*
@@ -203,6 +197,9 @@ class LeaderLaporanController extends Controller
             );
         }
 
+        // Jumlah pada tab dihitung sebelum tab status dipilih.
+        $jumlah = LaporanKerusakan::jumlahPerStatus($query);
+
         // Filter status.
         if ($request->filled('status')) {
             $query->where(
@@ -264,7 +261,17 @@ class LeaderLaporanController extends Controller
 
         $lines = LineProduksi::orderBy('kode_line')->get();
 
+        // Laporan pada halaman ini yang boleh diverifikasi Leader yang masuk.
+        $menunggu = LaporanKerusakan::menungguVerifikasiOleh(auth()->user());
+        $bisaDiverifikasi = (clone $menunggu)
+            ->whereKey($laporan->getCollection()->modelKeys())
+            ->pluck('id_laporan_kerusakan')
+            ->all();
+
         return view('leader.index', [
+            'jumlah' => $jumlah,
+            'jumlahMenunggu' => $menunggu->count(),
+            'bisaDiverifikasi' => $bisaDiverifikasi,
             'laporan' => $laporan,
             'assignedLineIds' => $assignedLineIds,
             'gedungs' => $gedungs,
@@ -305,6 +312,8 @@ class LeaderLaporanController extends Controller
                 $this->handoverAllowedStatuses()
             )
             ->whereNotNull('id_teknisi_aktif');
+
+        $total = (clone $query)->count();
 
         // Pencarian laporan, mesin, pelapor, dan teknisi.
         if ($request->filled('search')) {
@@ -401,7 +410,8 @@ class LeaderLaporanController extends Controller
             'laporan',
             'gedungs',
             'lines',
-            'statuses'
+            'statuses',
+            'total'
         ));
     }
 
@@ -745,6 +755,8 @@ class LeaderLaporanController extends Controller
                 );
             });
 
+        $total = (clone $query)->count();
+
         // Pencarian.
         if ($request->filled('search')) {
             $search = $request->input('search');
@@ -797,14 +809,6 @@ class LeaderLaporanController extends Controller
             );
         }
 
-        // Filter status.
-        if ($request->filled('status')) {
-            $query->where(
-                'status_laporan',
-                $request->input('status')
-            );
-        }
-
         // Filter jenis verifikasi.
         if ($request->filled('jenis')) {
             $jenisInput = $request->input('jenis');
@@ -834,6 +838,17 @@ class LeaderLaporanController extends Controller
             });
         }
 
+        // Jumlah pada tab dihitung sebelum tab status dipilih.
+        $jumlah = LaporanKerusakan::jumlahPerStatus($query);
+
+        // Filter status.
+        if ($request->filled('status')) {
+            $query->where(
+                'status_laporan',
+                $request->input('status')
+            );
+        }
+
         $this->prioritizeAssignedLines($query);
 
         $laporan = $query
@@ -846,6 +861,8 @@ class LeaderLaporanController extends Controller
         $lines = LineProduksi::orderBy('kode_line')->get();
 
         return view('leader.history', [
+            'total' => $total,
+            'jumlah' => $jumlah,
             'laporan' => $laporan,
             'assignedLineIds' => $assignedLineIds,
             'gedungs' => $gedungs,

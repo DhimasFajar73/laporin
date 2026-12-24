@@ -6,6 +6,7 @@ use App\Http\Requests\Teknisi\UpdateRepairRequest;
 use App\Models\Gedung;
 use App\Models\LaporanKerusakan;
 use App\Models\LineProduksi;
+use App\Models\Shift;
 use App\Models\TeknisiLine;
 use App\Services\Laporan\RepairService;
 use Illuminate\Http\Request;
@@ -119,6 +120,9 @@ class TeknisiLaporanController extends Controller
             $query->where('id_line_produksi', $request->line);
         }
 
+        // Jumlah pada tab dihitung sebelum tab dipilih.
+        $jumlah = LaporanKerusakan::jumlahPerStatus($query);
+
         if ($request->filled('status')) {
             if ($request->status === 'antrean') {
                 $query->where('status_laporan', 'disetujui_leader');
@@ -160,8 +164,20 @@ class TeknisiLaporanController extends Controller
         $gedungs = Gedung::orderBy('nama_gedung')->get();
         $lines = LineProduksi::orderBy('kode_line')->get();
 
+        // Shift saat laporan dibuat, dicocokkan dengan jam pada tanggal lapor.
+        $shiftAktif = Shift::where('status_aktif', true)->get();
+        $shifts = $laporan->getCollection()->mapWithKeys(fn ($item) => [
+            $item->id_laporan_kerusakan => $item->tanggal_lapor
+                ? $shiftAktif->first(fn ($shift) => $shift->mencakup($item->tanggal_lapor->format('H:i:s')))
+                : null,
+        ]);
+        $siapDiambil = LaporanKerusakan::siapDiambil()->count();
+
         return view('teknisi.index', compact(
             'laporan',
+            'jumlah',
+            'shifts',
+            'siapDiambil',
             'gedungs',
             'lines',
             'myLineIds'

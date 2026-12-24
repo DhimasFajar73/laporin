@@ -6,6 +6,26 @@ use Illuminate\Support\Carbon;
 
 class Formatter
 {
+    /** Tanggal dan jam, misalnya "24 Des 2026, 09:10". */
+    public static function tanggal(?Carbon $waktu, bool $tahun = true): string
+    {
+        return $waktu?->copy()->locale('id')->isoFormat($tahun ? 'D MMM YYYY, HH:mm' : 'D MMM, HH:mm') ?? '-';
+    }
+
+    /**
+     * Kotak kode mesin: awalan kode ("CNC-04" menjadi "CNC") dan warna yang
+     * selalu sama untuk mesin pada line yang sama.
+     */
+    public static function kodeMesin(?string $kode, ?int $idLine): array
+    {
+        $warna = ['blue', 'indigo', 'amber', 'sky', 'green', 'violet'];
+
+        return [
+            'label' => mb_strtoupper(mb_substr(explode('-', $kode ?: '?')[0], 0, 4)),
+            'nada' => $warna[(int) $idLine % count($warna)],
+        ];
+    }
+
     /**
      * Format durasi dari menit ke "Xj Ym".
      */
@@ -81,26 +101,31 @@ class Formatter
                 'label' => 'Kritis',
                 'class' => 'bg-red-50 text-red-700 border-red-200',
                 'dot' => 'bg-red-500',
+                'hex' => '#ef4444',
             ],
             'tinggi' => [
                 'label' => 'Tinggi',
                 'class' => 'bg-orange-50 text-orange-700 border-orange-200',
                 'dot' => 'bg-orange-500',
+                'hex' => '#f97316',
             ],
             'sedang' => [
                 'label' => 'Sedang',
                 'class' => 'bg-amber-50 text-amber-700 border-amber-200',
                 'dot' => 'bg-amber-500',
+                'hex' => '#f59e0b',
             ],
             'rendah' => [
                 'label' => 'Rendah',
                 'class' => 'bg-green-50 text-green-700 border-green-200',
                 'dot' => 'bg-green-500',
+                'hex' => '#22c55e',
             ],
             default => [
                 'label' => $urgensi ?? '-',
                 'class' => 'bg-slate-100 text-slate-700 border-slate-200',
                 'dot' => 'bg-slate-400',
+                'hex' => '#94a3b8',
             ],
         };
     }

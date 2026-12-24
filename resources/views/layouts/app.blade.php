@@ -187,13 +187,13 @@
     @endauth
 
 
-    {{-- Wadah popup "Update Laporan" realtime, diisi oleh resources/js/app.js --}}
-    <div id="toast-root" class="toast-root" role="status" aria-live="polite"></div>
+    {{-- ============================================ --}}
+    {{-- NOTIFIKASI MELAYANG (tengah atas)            --}}
+    {{-- ============================================ --}}
+    <div class="toast-stack">
 
-    {{-- ============================================ --}}
-    {{-- FLOATING TOAST NOTIFICATIONS (TOP-RIGHT)     --}}
-    {{-- ============================================ --}}
-    <div class="fixed {{ View::hasSection('hide_header') ? 'top-4' : 'top-20' }} right-3 left-3 sm:left-auto z-[110] flex flex-col items-end gap-3 pointer-events-none sm:max-w-md w-auto">
+        {{-- Popup "Update Laporan" realtime, diisi oleh resources/js/app.js --}}
+        <div id="toast-root" class="toast-root" role="status" aria-live="polite"></div>
 
         {{-- SUCCESS TOAST --}}
         @if(session('success'))
@@ -201,11 +201,11 @@
                  x-show="show"
                  x-init="setTimeout(() => show = false, 4000)"
                  x-transition:enter="transition ease-out duration-300"
-                 x-transition:enter-start="opacity-0 -translate-y-4 sm:-translate-y-0 sm:translate-x-8"
-                 x-transition:enter-end="opacity-100 translate-y-0 sm:translate-x-0"
+                 x-transition:enter-start="opacity-0 -translate-y-4"
+                 x-transition:enter-end="opacity-100 translate-y-0"
                  x-transition:leave="transition ease-in duration-200"
-                 x-transition:leave-start="opacity-100 translate-y-0 sm:translate-x-0"
-                 x-transition:leave-end="opacity-0 -translate-y-4 sm:-translate-y-0 sm:translate-x-8"
+                 x-transition:leave-start="opacity-100 translate-y-0"
+                 x-transition:leave-end="opacity-0 -translate-y-4"
                  class="pointer-events-auto w-full flex items-start gap-3 rounded-2xl bg-white p-4 shadow-lg border border-emerald-100">
                 <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100">
                     <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600"></i>
@@ -226,11 +226,11 @@
                  x-show="show"
                  x-init="setTimeout(() => show = false, 5000)"
                  x-transition:enter="transition ease-out duration-300"
-                 x-transition:enter-start="opacity-0 -translate-y-4 sm:-translate-y-0 sm:translate-x-8"
-                 x-transition:enter-end="opacity-100 translate-y-0 sm:translate-x-0"
+                 x-transition:enter-start="opacity-0 -translate-y-4"
+                 x-transition:enter-end="opacity-100 translate-y-0"
                  x-transition:leave="transition ease-in duration-200"
-                 x-transition:leave-start="opacity-100 translate-y-0 sm:translate-x-0"
-                 x-transition:leave-end="opacity-0 -translate-y-4 sm:-translate-y-0 sm:translate-x-8"
+                 x-transition:leave-start="opacity-100 translate-y-0"
+                 x-transition:leave-end="opacity-0 -translate-y-4"
                  class="pointer-events-auto w-full flex items-start gap-3 rounded-2xl bg-white p-4 shadow-lg border border-amber-100">
                 <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-100">
                     <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600"></i>
@@ -251,11 +251,11 @@
                  x-show="show"
                  x-init="setTimeout(() => show = false, 7000)"
                  x-transition:enter="transition ease-out duration-300"
-                 x-transition:enter-start="opacity-0 -translate-y-4 sm:-translate-y-0 sm:translate-x-8"
-                 x-transition:enter-end="opacity-100 translate-y-0 sm:translate-x-0"
+                 x-transition:enter-start="opacity-0 -translate-y-4"
+                 x-transition:enter-end="opacity-100 translate-y-0"
                  x-transition:leave="transition ease-in duration-200"
-                 x-transition:leave-start="opacity-100 translate-y-0 sm:translate-x-0"
-                 x-transition:leave-end="opacity-0 -translate-y-4 sm:-translate-y-0 sm:translate-x-8"
+                 x-transition:leave-start="opacity-100 translate-y-0"
+                 x-transition:leave-end="opacity-0 -translate-y-4"
                  class="pointer-events-auto w-full flex items-start gap-3 rounded-2xl bg-white p-4 shadow-lg border border-red-100">
                 <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-100">
                     <i data-lucide="alert-circle" class="w-5 h-5 text-red-600"></i>
@@ -280,11 +280,11 @@
                  x-show="show"
                  x-init="setTimeout(() => show = false, 10000)"
                  x-transition:enter="transition ease-out duration-300"
-                 x-transition:enter-start="opacity-0 -translate-y-4 sm:-translate-y-0 sm:translate-x-8"
-                 x-transition:enter-end="opacity-100 translate-y-0 sm:translate-x-0"
+                 x-transition:enter-start="opacity-0 -translate-y-4"
+                 x-transition:enter-end="opacity-100 translate-y-0"
                  x-transition:leave="transition ease-in duration-200"
-                 x-transition:leave-start="opacity-100 translate-y-0 sm:translate-x-0"
-                 x-transition:leave-end="opacity-0 -translate-y-4 sm:-translate-y-0 sm:translate-x-8"
+                 x-transition:leave-start="opacity-100 translate-y-0"
+                 x-transition:leave-end="opacity-0 -translate-y-4"
                  class="pointer-events-auto w-full flex items-start gap-3 rounded-2xl bg-white p-4 shadow-lg border border-red-100">
                 <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-100">
                     <i data-lucide="alert-circle" class="w-5 h-5 text-red-600"></i>

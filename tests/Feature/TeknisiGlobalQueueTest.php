@@ -348,7 +348,8 @@ class TeknisiGlobalQueueTest extends TestCase
         $this->actingAs($this->teknisiLineB)
             ->get(route('teknisi.laporan.index'))
             ->assertOk()
-            ->assertDontSee($ticket);
+            // Nomor tiket boleh ada di notifikasi header, tetapi tidak di daftar.
+            ->assertViewHas('laporan', fn ($daftar) => !$daftar->contains('nomor_tiket', $ticket));
 
         $this->actingAs($this->teknisiLineB)
             ->post(route('teknisi.laporan.update', $reportB), [
@@ -619,7 +620,8 @@ class TeknisiGlobalQueueTest extends TestCase
         $this->actingAs($this->teknisiLineA)
             ->get(route('teknisi.laporan.index'))
             ->assertOk()
-            ->assertDontSee($ticket);
+            // Nomor tiket boleh ada di notifikasi header, tetapi tidak di daftar.
+            ->assertViewHas('laporan', fn ($daftar) => !$daftar->contains('nomor_tiket', $ticket));
 
         $this->actingAs($this->teknisiLineA)
             ->get(route('laporan.show', $reportB))
@@ -704,7 +706,8 @@ class TeknisiGlobalQueueTest extends TestCase
         $this->actingAs($this->teknisiLineA)
             ->get(route('teknisi.laporan.index'))
             ->assertOk()
-            ->assertDontSee($ticket);
+            // Nomor tiket boleh ada di notifikasi header, tetapi tidak di daftar.
+            ->assertViewHas('laporan', fn ($daftar) => !$daftar->contains('nomor_tiket', $ticket));
 
         $this->actingAs($this->teknisiLineA)
             ->get(route('laporan.show', $reportB))

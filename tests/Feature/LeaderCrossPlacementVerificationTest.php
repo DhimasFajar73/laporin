@@ -281,7 +281,8 @@ class LeaderCrossPlacementVerificationTest extends TestCase
         $this->actingAs($this->leaderB)
             ->get(route('leader.laporan.history'))
             ->assertOk()
-            ->assertDontSee($laporan->nomor_tiket);
+            // Nomor tiket boleh ada di notifikasi header, tetapi tidak di daftar.
+            ->assertViewHas('laporan', fn ($daftar) => $daftar->total() === 0);
 
         // Leader tanpa penempatan pada line laporan dan tanpa riwayat
         // verifikasi tetap tidak dapat membuka laporan di luar antrean awal.
@@ -492,7 +493,8 @@ class LeaderCrossPlacementVerificationTest extends TestCase
         $this->actingAs($this->leaderB)
             ->get(route('leader.laporan.history'))
             ->assertOk()
-            ->assertDontSee($ticket);
+            // Nomor tiket boleh ada di notifikasi header, tetapi tidak di daftar.
+            ->assertViewHas('laporan', fn ($daftar) => $daftar->total() === 0);
     }
 
     public function test_leader_without_verify_permission_and_inactive_leader_cannot_verify(): void

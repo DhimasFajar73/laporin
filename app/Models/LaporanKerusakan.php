@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Collection;
 
 class LaporanKerusakan extends Model
 {
@@ -229,6 +230,44 @@ class LaporanKerusakan extends Model
                 });
             }
         });
+    }
+
+    /** Status yang sedang dikerjakan teknisi, termasuk perbaikan ulang. */
+    public const STATUS_DIKERJAKAN = [
+        'diambil_teknisi',
+        'dalam_pengecekan',
+        'menunggu_sparepart',
+        'sedang_diperbaiki',
+        'perbaikan_ulang',
+    ];
+
+    /** Jumlah laporan per status dari query daftar, tanpa mengubah query itu. */
+    public static function jumlahPerStatus(Builder $query): Collection
+    {
+        return (clone $query)->reorder()->toBase()
+            ->select('status_laporan')
+            ->selectRaw('COUNT(*) as jumlah')
+            ->groupBy('status_laporan')
+            ->pluck('jumlah', 'status_laporan')
+            ->map(fn ($jumlah) => (int) $jumlah);
+    }
+
+    /**
+     * Menit dari laporan dibuat sampai perbaikan terakhir selesai. Memakai
+     * relasi riwayatPerbaikan yang sudah dimuat.
+     */
+    public function durasiPenyelesaian(): ?int
+    {
+        $selesai = $this->riwayatPerbaikan
+            ->where('status_pekerjaan', 'selesai')
+            ->sortByDesc('waktu_selesai')
+            ->first()?->waktu_selesai;
+
+        if ($this->status_laporan !== 'selesai' || !$selesai || !$this->tanggal_lapor) {
+            return null;
+        }
+
+        return (int) $this->tanggal_lapor->diffInMinutes($selesai);
     }
 
     public function statusLabel(): string

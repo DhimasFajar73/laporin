@@ -30,6 +30,24 @@ class Shift extends Model
         ];
     }
 
+    /**
+     * Apakah jam "HH:MM:SS" berada dalam shift ini, termasuk shift yang
+     * melewati tengah malam.
+     */
+    public function mencakup(string $jam): bool
+    {
+        if (!$this->jam_mulai || !$this->jam_selesai) {
+            return false;
+        }
+
+        $mulai = substr($this->jam_mulai, 0, 8);
+        $selesai = substr($this->jam_selesai, 0, 8);
+
+        return $mulai <= $selesai
+            ? $jam >= $mulai && $jam < $selesai
+            : $jam >= $mulai || $jam < $selesai;
+    }
+
     public function leaders(): HasMany
     {
         return $this->hasMany(

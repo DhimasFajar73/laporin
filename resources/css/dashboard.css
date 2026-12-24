@@ -75,13 +75,13 @@
 .d-donut b { font-size: 32px; font-weight: 700; line-height: 1.1; letter-spacing: -.03em; }
 .d-donut span { color: #64748b; font-size: 13px; }
 .d-legend { display: grid; gap: 9px; margin-top: 20px; }
-.d-legend li { display: flex; align-items: center; gap: 10px; color: #475569; }
-.d-legend i, .d-share p i { width: 10px; height: 10px; flex: none; border-radius: 50%; }
+.d-legend li { display: flex; align-items: baseline; gap: 10px; color: #475569; }
+.d-legend i, .d-share p i { align-self: center; width: 10px; height: 10px; flex: none; border-radius: 50%; }
 .d-legend b { margin-left: auto; color: #0f172a; font-weight: 600; }
 .d-legend small { width: 36px; color: #64748b; font-size: 13px; text-align: right; }
 .d-split { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: center; }
 .d-share { display: grid; gap: 14px; }
-.d-share p { display: flex; align-items: center; gap: 9px; margin-bottom: 6px; font-weight: 500; }
+.d-share p { display: flex; align-items: baseline; gap: 9px; margin-bottom: 6px; font-weight: 500; }
 .d-share p span { margin-left: auto; color: #64748b; font-size: 13px; font-weight: 400; white-space: nowrap; }
 .d-share p b { color: #0f172a; }
 .d-share div { height: 9px; overflow: hidden; border-radius: 9px; background: #f1f5f9; }

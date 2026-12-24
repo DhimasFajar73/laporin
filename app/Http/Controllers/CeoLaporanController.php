@@ -45,6 +45,7 @@ class CeoLaporanController extends Controller
         return view('ceo.laporan.index', array_merge($filters, [
             'laporan' => $laporan,
             'stats'   => $stats,
+            'jumlah'  => $this->jumlahPerPeriode($filters),
             'gedungs' => $gedungs,
             'lines'   => $lines,
         ]));
@@ -52,7 +53,9 @@ class CeoLaporanController extends Controller
 
     public function history(Request $request)
     {
-        $tahun    = $request->input('tahun', now()->year);
+        // "semua" membedakan pilihan Semua tahun dari filter yang belum diisi.
+        $tahun    = $request->input('tahun') ?: now()->year;
+        $status   = $request->input('status');
         $bulan    = $request->input('bulan');
         $idGedung = $request->input('id_gedung');
         $idLine   = $request->input('id_line_produksi');
@@ -61,7 +64,7 @@ class CeoLaporanController extends Controller
         $query = LaporanKerusakan::with(['user', 'mesin', 'line.gedung', 'verifikasi', 'riwayatPerbaikan'])
             ->whereIn('status_laporan', ['selesai', 'ditolak_leader']);
 
-        if (!empty($tahun)) {
+        if ($tahun !== 'semua') {
             $query->whereYear('tanggal_lapor', $tahun);
         }
         if (!empty($bulan)) {
@@ -99,6 +102,12 @@ class CeoLaporanController extends Controller
             'total_ditolak' => (clone $query)->where('status_laporan', 'ditolak_leader')->count(),
         ];
 
+        $jumlah = LaporanKerusakan::jumlahPerStatus($query);
+
+        if (in_array($status, ['selesai', 'ditolak_leader'], true)) {
+            $query->where('status_laporan', $status);
+        }
+
         $laporan = $query->latest('tanggal_lapor')
             ->paginate(15)
             ->withQueryString();
@@ -122,7 +131,7 @@ class CeoLaporanController extends Controller
 
         return view('ceo.laporan.history', compact(
             'laporan', 'stats', 'gedungs', 'lines', 'listTahun',
-            'tahun', 'bulan', 'idGedung', 'idLine', 'search'
+            'tahun', 'bulan', 'idGedung', 'idLine', 'search', 'status', 'jumlah'
         ));
     }
 
@@ -134,6 +143,9 @@ class CeoLaporanController extends Controller
             'line.gedung',
             'verifikasi.leader',
             'riwayatPerbaikan.teknisi',
+            'pengalihanTeknisi.teknisiBaru',
+            'pengalihanTeknisi.leader',
+            'teknisiAktif',
             'lampiran.uploader',
         ]);
 
@@ -179,6 +191,36 @@ class CeoLaporanController extends Controller
             'status'   => $request->input('status'),
             'urgensi'  => $request->input('urgensi'),
             'search'   => trim($request->input('search', '')),
+        ];
+    }
+
+    /** Jumlah laporan untuk setiap tab periode, dengan filter lain tetap berlaku. */
+    protected function jumlahPerPeriode(array $filters): array
+    {
+        $rentang = [
+            'hari'   => [now()->startOfDay(), now()->endOfDay()],
+            'minggu' => [now()->startOfWeek(), now()->endOfWeek()],
+            'bulan'  => [now()->startOfMonth(), now()->endOfMonth()],
+            'tahun'  => [now()->startOfYear(), now()->endOfYear()],
+        ];
+
+        $query = $this->buildQuery(['periode' => 'all'] + $filters)->toBase()->selectRaw('COUNT(*) as semua');
+
+        foreach ($rentang as $periode => $batas) {
+            $query->selectRaw(
+                "SUM(CASE WHEN tanggal_lapor BETWEEN ? AND ? THEN 1 ELSE 0 END) as {$periode}",
+                array_map(fn ($waktu) => $waktu->toDateTimeString(), $batas)
+            );
+        }
+
+        $hasil = $query->first();
+
+        return [
+            'hari'   => (int) $hasil->hari,
+            'minggu' => (int) $hasil->minggu,
+            'bulan'  => (int) $hasil->bulan,
+            'tahun'  => (int) $hasil->tahun,
+            'all'    => (int) $hasil->semua,
         ];
     }
 

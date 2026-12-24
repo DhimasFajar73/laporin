@@ -174,7 +174,7 @@ Sumber: `App\Support\Formatter::statusLaporanBadge()`. Setiap status punya satu 
 | `perbaikan_ulang` | Oranye | `#ffedd5` | `#9a3412` | `#f97316` |
 | `selesai` | Hijau | `#d1fae5` | `#065f46` | `#10b981` |
 
-Status baru wajib diberi warna yang belum dipakai; keunikan warna diperiksa oleh `RedesignDashboardTest`. Saat ini `Formatter` baru dipakai dashboard. Daftar dan detail laporan masih memakai warna lokal (lihat bagian 13 poin 2).
+Status baru wajib diberi warna yang belum dipakai; keunikan warna diperiksa oleh `RedesignDashboardTest`. Dashboard dan semua halaman laporan memakai `Formatter`.
 
 Warna role (`Formatter::roleBadge()`): Operator hijau, Leader Area amber, Teknisi biru, Maintenance Support ungu, Data Entry pink, CEO slate.
 
@@ -392,6 +392,13 @@ Isi navbar bawah adalah Dashboard, paling banyak tiga menu terpenting, lalu tomb
 4. Empty state.
 5. Pagination.
 
+**Daftar laporan** (Operator, Leader, Teknisi, CEO) memakai komponen `<x-laporan.daftar>`:
+
+- Tab tahap dengan jumlah laporan, lalu pencarian dan filter.
+- Mulai 1200 px berupa tabel; di bawahnya berupa kartu, dan filter dibuka lewat panel dari bawah. Filter aktif tampil sebagai chip yang bisa dihapus.
+- Di bawah 1440 px kolom pelengkap (kelas `.opt`) disembunyikan agar tabel tidak meluber.
+- Jika pemuatan lebih dari 350 ms, kerangka baris menggantikan isi daftar.
+
 ### 6.4 Pola halaman detail
 
 1. Hero tiket: nomor tiket `font-mono`, badge urgensi, badge status, tombol kembali.
@@ -501,7 +508,7 @@ Hints 12 px slate-500
 
 **Form laporan:**
 
-- Pilih mesin (searchable select), line otomatis mengikuti mesin.
+- Pilih mesin lewat panel dengan pencarian, gedung, dan line. Mesin yang masih punya laporan aktif tampil nonaktif beserta alasannya.
 - Deskripsi 10–2000 karakter dengan penghitung.
 - Urgensi berupa pilihan kartu/radio.
 - Lampiran maksimal 10 file, 5 MB per file, `jpg/jpeg/png/pdf/webp`.
@@ -513,6 +520,8 @@ Hints 12 px slate-500
 - Peringatan visual untuk status `pending` (lihat catatan implementasi).
 
 ### 7.7 Tabel
+
+Daftar laporan tidak memakai `.table-standard`, melainkan `.l-table` di `resources/css/laporan.css` (lihat 6.3).
 
 - Pembungkus `overflow-x-auto`; pada mobile tabel boleh `min-w-[800px]`.
 - Semua tabel data memakai kelas `.table-standard` (didefinisikan di `resources/css/app.css`) sebagai standar tunggal, mengacu pada tabel **Master Users**.
@@ -550,7 +559,7 @@ Alert validasi dapat berisi daftar error. Alert lockout login memiliki timer hit
 
 ### 7.10 Toast realtime
 
-- Muncul dari kanan atas (mobile: selebar layar dengan margin).
+- Semua notifikasi melayang berada dalam satu tumpukan `.toast-stack` di tengah atas, lebar maksimal 400 px (mobile: selebar layar dengan margin), agar tidak menutup status dan tombol di kanan.
 - Latar gelap `#0f172a`, teks putih, radius 12 px, shadow besar.
 - Varian sukses/error/warning mengubah latar.
 - Animasi masuk `toast-slide-in` 0,3 detik; hilang otomatis setelah 4,5 detik.
@@ -562,6 +571,7 @@ Alert validasi dapat berisi daftar error. Alert lockout login memiliki timer hit
 - Dua jenis entri: verifikasi dan perbaikan.
 - Setiap entri: ikon, judul, aktor, waktu, catatan, dan detail tindakan/sparepart.
 - Garis vertikal menghubungkan entri.
+- Halaman laporan memakai `<x-laporan.riwayat>`, yang juga memuat pengalihan teknisi.
 - Warna ikon mengikuti jenis (verifikasi amber/biru, perbaikan ungu/hijau).
 
 ### 7.11.1 Kartu sesi operator
@@ -632,10 +642,8 @@ Komponen `x-avatar`:
 
 ### 7.17 Dialog konfirmasi
 
-Tidak ada sistem modal kustom. Konfirmasi memakai `window.confirm()` native untuk:
+Halaman laporan memakai `<dialog>` bergaya aplikasi (`resources/js/laporan.js`) untuk verifikasi dan pengalihan teknisi. Isinya menyebut akibat tindakan. Halaman lain masih memakai `window.confirm()` native untuk:
 
-- Ambil laporan.
-- Simpan verifikasi.
 - Regenerasi QR.
 - Arsipkan/pulihkan mesin.
 - Hapus foto profil.
@@ -828,37 +836,28 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 
 ### 11.4 Buat/Edit Laporan
 
-- Hero “Buat Laporan” / “Revisi Laporan”.
-- Kartu form: mesin, line (readonly/otomatis), deskripsi, urgensi, lampiran.
-- Info box aturan lampiran.
-- Tombol simpan dan batal.
-- Edit hanya untuk status `ditolak_leader`.
-- Pesan error jika mesin masih punya laporan aktif.
+- Ponsel dan tablet: tiga langkah (mesin, kerusakan, foto dan kirim) dengan tombol tetap di bawah. Desktop: satu halaman dengan ringkasan di samping.
+- Isian disimpan sebagai draf di perangkat (`localStorage`). Berkas tidak ikut tersimpan dan harus dipilih lagi.
+- Saat koneksi putus, banner muncul dan pengiriman ditahan tanpa menghapus isian.
+- Pratinjau foto memakai `data:` karena CSP tidak mengizinkan gambar `blob:`.
+- Edit hanya untuk status `ditolak_leader`; catatan penolakan tampil di atas form.
+- Mesin yang masih punya laporan aktif lain tidak bisa dipilih.
 
 ### 11.5 Riwayat Laporan
 
-- Hero dengan jumlah laporan.
-- Filter search, gedung, line, status, sort.
-- Tabel: tiket, mesin, line, urgensi, status, tanggal, aksi.
-- Aksi detail dan edit (jika ditolak).
+- Tab tahap, pencarian, filter gedung, line, status, urgensi, dan urutan sesuai role.
+- Laporan yang ditolak punya tombol untuk memperbaiki dan mengirim ulang.
 - Pagination.
 
 ### 11.6 Detail Laporan
 
-- Hero tiket + urgensi + status + kembali.
-- Kartu informasi: pelapor, mesin, line, tanggal, deskripsi, lampiran.
-- Kartu timeline: verifikasi dan perbaikan.
-- Panel aksi:
-  - Ambil laporan (teknisi, status disetujui).
-  - Form ambil dengan password.
-  - Form update perbaikan (teknisi pemegang tiket).
-  - Form verifikasi awal/akhir (Leader).
-  - Form ubah urgensi.
-- Panel riwayat pengalihan teknisi.
+- Hero gelap: judul kerusakan, tiket, urgensi, status, dan lima tahap laporan (`App\Support\TahapLaporan`).
+- Informasi laporan, lampiran, hasil perbaikan, dan riwayat proses.
+- Panel aksi sesuai hak akses dan status: ambil laporan dengan password, update perbaikan, verifikasi awal/akhir beserta urgensi, dan tautan alihkan teknisi.
 
 ### 11.7 Verifikasi Leader
 
-- Hero jumlah laporan ditinjau.
+- Tab tahap beserta jumlahnya; laporan yang menunggu keputusan punya tombol Verifikasi.
 - Filter search, gedung, line, status, sort (prioritas/status/urgensi/terbaru).
 - Tabel laporan line Leader.
 - Detail dengan form setujui/tolak dan catatan.
@@ -878,7 +877,7 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 
 ### 11.10 Antrean Teknisi
 
-- Hero jumlah tiket.
+- Judul menyebut jumlah laporan siap diambil.
 - Filter search, gedung, line, status, sort.
 - Tiket prioritas line/gedung/shift.
 - Tabel dengan badge urgensi/status.
@@ -946,8 +945,8 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 ### 11.17 CEO — Riwayat Laporan
 
 - Hanya status `selesai` dan `ditolak_leader`.
-- Filter tahun, bulan, gedung, line, search.
-- Statistik selesai, bulan ini, tahun ini, ditolak.
+- Filter tahun (termasuk semua tahun), bulan, gedung, line, search.
+- Statistik mengikuti filter yang dipilih.
 - Tabel dan detail.
 
 ### 11.18 QR publik dan scanner
@@ -987,7 +986,8 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 | Data kartu dashboard | `app/Http/Controllers/DashboardController.php`, `app/Services/DashboardInsightService.php` |
 | Landing | `resources/views/landing.blade.php` |
 | Login | `resources/views/auth/login.blade.php` |
-| Halaman laporan | `resources/views/laporan/*` |
+| Halaman laporan | `resources/views/laporan/*`, `resources/views/components/laporan/*`, `resources/css/laporan.css`, `resources/js/laporan.js` |
+| Tab, filter, dan tahap laporan | `app/Support/DaftarLaporan.php`, `app/Support/TahapLaporan.php` |
 | Halaman leader | `resources/views/leader/*` |
 | Halaman teknisi | `resources/views/teknisi/*` |
 | Halaman mesin | `resources/views/mesin/*` |
@@ -1012,17 +1012,17 @@ $th   = 'px-3 py-3 text-left text-[10px] font-semibold uppercase tracking-wider 
 Bagian ini penting agar perubahan berikutnya tidak menambah variasi baru.
 
 1. **Dua lapis styling hidup berdampingan.** Utility Tailwind modern dan class legacy (`.btn`, `.card`, `.badge`, `.alert`, `.stats-grid`) sama-sama ada. Halaman baru sebaiknya memakai utility Tailwind dan token `brand`, bukan class legacy.
-2. **Warna status belum terpusat.** Dashboard memakai `Formatter`, tetapi daftar dan detail laporan, halaman leader, teknisi, dan CEO masih menulis warnanya sendiri, sehingga status yang sama bisa berbeda warna. Pindahkan semuanya ke `Formatter`.
+2. **Warna status harus dari `Formatter`.** Dashboard dan halaman laporan sudah memakainya; jangan menulis warna status langsung di view.
 3. **Warna `maintenance` berbeda.** `Formatter` memakai indigo; halaman QR memakai biru. Pilih satu acuan.
 4. **Dashboard memakai satu view dinamis.** `DashboardController` selalu mengembalikan `dashboard.dynamic`; tidak ada view dashboard terpisah per role. Variasi tampilan ditangani oleh kondisi permission dan flag `isLeader` di dalam view tersebut. View dashboard lama sudah dihapus saat perapian.
 5. **Halaman error 403 memakai class legacy.** Tampilannya berbeda dari halaman kerja modern. Kandidat untuk diseragamkan.
-6. **Pagination belum konsisten.** Hanya halaman notifikasi yang merender kontrol pagination bawaan Laravel; banyak halaman daftar memakai `paginate()` di controller tetapi belum menampilkan navigasi halaman.
-7. **Tidak ada modal kustom.** Semua konfirmasi memakai `window.confirm()`. Jika ingin pengalaman yang lebih halus, perlu komponen modal Alpine yang konsisten.
+6. **Pagination belum konsisten.** Daftar laporan dan notifikasi sudah menampilkan navigasi halaman; periksa halaman daftar lain yang memakai `paginate()`.
+7. **Dua gaya konfirmasi.** Halaman laporan memakai `<dialog>`; halaman lain masih `window.confirm()` sampai didesain ulang.
 8. **Judul halaman memakai dua pola.** Sebagian halaman memakai header (`@yield('heading')`), sebagian menyembunyikan header dan memakai hero sendiri (`hide_header`). Pastikan halaman baru memilih salah satu dengan sadar.
 9. **`data-split` menyembunyikan judul sebelum GSAP siap.** Jika GSAP gagal dimuat (CDN diblokir), judul bisa tetap tersembunyi. Perlu fallback `visibility` berbasis `no-js` atau timeout.
 10. **Ketergantungan CDN.** Alpine, Lucide, GSAP, Lenis, font Inter, dan library QR/scanner dimuat dari CDN. Ikon kerangka dan dashboard sudah tersimpan di proyek. Untuk lingkungan pabrik dengan internet terbatas, pertimbangkan bundling lokal.
 11. **Aksesibilitas grafik.** Donat dashboard sudah disertai legenda angka, tetapi grafik lain belum memiliki deskripsi tekstual alternatif; tambahkan ringkasan atau tabel data jika grafik menjadi sumber informasi utama.
-12. **Dua gaya dan dua set ikon.** Kerangka dan dashboard memakai gaya baru dengan Phosphor; halaman lain masih bergaya lama dengan Lucide sampai didesain ulang.
+12. **Dua gaya dan dua set ikon.** Kerangka, dashboard, dan halaman laporan memakai gaya baru dengan Phosphor; halaman lain masih bergaya lama dengan Lucide sampai didesain ulang.
 13. **Kontras teks sekunder.** `slate-400` pada latar putih sebaiknya dibatasi untuk metadata, bukan paragraf penting.
 
 ---
