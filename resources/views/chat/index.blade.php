@@ -7,7 +7,7 @@
 
 @section('content')
 <div x-data="chatApp({{ (int) auth()->id() }})" x-cloak
-     class="flex h-[calc(100dvh-5rem)] overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-sm lg:h-[calc(100dvh-1.5rem)]">
+     class="flex h-[calc(100dvh-112px-env(safe-area-inset-bottom,0px))] overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-sm lg:h-[calc(100dvh-2rem)]">
 
     {{-- ============ DAFTAR PERCAKAPAN ============ --}}
     <aside class="w-full shrink-0 flex-col border-r border-slate-200/70 md:flex md:w-80"

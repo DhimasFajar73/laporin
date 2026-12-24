@@ -9,6 +9,7 @@ use App\Observers\LaporanObserver;
 use App\Observers\MesinObserver;
 use App\Observers\UserObserver;
 use App\Observers\NotificationObserver;
+use App\Support\Navigation;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -93,6 +94,7 @@ class AppServiceProvider extends ServiceProvider
             $view->with([
                 'notifications' => $notifications,
                 'unreadCount'   => $unreadCount,
+                'navigation'    => Navigation::for(Auth::user()),
             ]);
         });
 

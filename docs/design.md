@@ -4,8 +4,8 @@
 
 | Properti | Nilai |
 |---|---|
-| Versi dokumen | 1.0 |
-| Tanggal | 13 Desember 2026 |
+| Versi dokumen | 1.1 |
+| Tanggal | 24 Desember 2026 |
 | Status | Dokumentasi kondisi implementasi saat ini |
 | Sumber acuan | `resources/views`, `resources/css/app.css`, `resources/js/app.js`, `vite.config.js`, komponen Blade |
 | Bahasa UI | Indonesia |
@@ -76,6 +76,8 @@ Status, urgensi, dan kondisi mesin selalu memakai **badge pil dengan dot warna**
 - Biru = informasi, kondisi maintenance pada halaman QR.
 - Indigo/ungu = pekerjaan berjalan atau komponen teknis.
 
+Setiap status laporan memiliki satu warna sendiri, dan status yang sama selalu berwarna sama pada badge maupun grafik (lihat 4.4).
+
 ### 2.4 Satu layar, satu tugas
 
 Halaman daftar memakai pola yang sama: hero, toolbar filter, tabel/kartu, pagination. Halaman detail memakai pola: hero tiket + badge, kartu informasi, kartu timeline, lalu panel aksi. Pengguna tidak perlu mempelajari ulang tata letak di setiap modul.
@@ -100,10 +102,10 @@ Animasi dipakai untuk memperlihatkan masuknya konten, angka yang berubah, dan no
 | Warna utama | Hijau limau (`brand-300` / `#bef264`) di atas biru gelap (`slate-900`) |
 | Logo | `public/images/long.svg` (logo horizontal) dan `public/images/Logo.png` (ikon ringkas) |
 | Favicon | `public/favicon.ico`, `public/apple-touch-icon.png` |
-| Ikon | Lucide, dimuat dari CDN dan dirender dengan `lucide.createIcons()` |
+| Ikon | Phosphor untuk kerangka aplikasi dan dashboard (`<x-ph>`, tersimpan di proyek); Lucide dari CDN untuk halaman lain |
 | Font | Inter |
 
-Logo horizontal dipakai di sidebar, login, QR, dan footer. Logo ikon dipakai saat sidebar dalam mode ringkas.
+Logo horizontal dipakai di sidebar, login, QR, dan footer. Saat sidebar menciut, hanya bagian ikon dari logo horizontal yang terlihat. `Logo.png` dipakai di header ponsel dan tablet.
 
 ---
 
@@ -126,7 +128,7 @@ Token utama didefinisikan di `resources/css/app.css` melalui `@theme` Tailwind C
 
 Penggunaan paling penting:
 
-- **Sidebar aktif:** latar `brand-300`, teks `slate-900`, shadow `brand-300/20`.
+- **Menu aktif (sidebar dan navbar bawah):** latar `brand-300`, teks `slate-900`.
 - **CTA landing/hero:** latar `brand-300`, teks `slate-900`.
 - **Ikon pada kartu gelap:** `brand-300`.
 - **Seleksi teks:** latar `#bef264`, teks `#0f172a`.
@@ -156,17 +158,25 @@ Penggunaan paling penting:
 
 ### 4.4 Warna status laporan
 
-Sumber utama: `App\Support\Formatter::statusLaporanBadge()`.
+Sumber: `App\Support\Formatter::statusLaporanBadge()`. Setiap status punya satu warna sendiri; kolom Dot juga dipakai grafik melalui nilai `hex`.
 
-| Status | Kelas badge | Dot |
-|---|---|---|
-| `selesai` | `bg-green-50 text-green-700` | `bg-green-500` |
-| `ditolak_leader` | `bg-red-50 text-red-700` | `bg-red-500` |
-| `menunggu_verifikasi_leader` | `bg-amber-50 text-amber-700` | `bg-amber-500` |
-| `menunggu_verifikasi_selesai` | `bg-amber-50 text-amber-700` | `bg-amber-500` |
-| Status proses lainnya | `bg-slate-100 text-slate-700` | `bg-slate-400` |
+| Status | Warna | Latar | Teks | Dot dan grafik |
+|---|---|---|---|---|
+| `menunggu_verifikasi_leader` | Amber | `#fef3c7` | `#92400e` | `#f59e0b` |
+| `disetujui_leader` | Biru | `#dbeafe` | `#1e40af` | `#3b82f6` |
+| `ditolak_leader` | Merah | `#fee2e2` | `#991b1b` | `#ef4444` |
+| `diambil_teknisi` | Limau | `#ecfccb` | `#3f6212` | `#84cc16` |
+| `dalam_pengecekan` | Indigo | `#e0e7ff` | `#3730a3` | `#6366f1` |
+| `menunggu_sparepart` | Pink | `#fce7f3` | `#9d174d` | `#ec4899` |
+| `sedang_diperbaiki` | Ungu | `#ede9fe` | `#5b21b6` | `#8b5cf6` |
+| `selesai_perbaikan` | Teal | `#ccfbf1` | `#115e59` | `#14b8a6` |
+| `menunggu_verifikasi_selesai` | Biru langit | `#e0f2fe` | `#075985` | `#0ea5e9` |
+| `perbaikan_ulang` | Oranye | `#ffedd5` | `#9a3412` | `#f97316` |
+| `selesai` | Hijau | `#d1fae5` | `#065f46` | `#10b981` |
 
-Halaman detail laporan menambahkan satu aturan lokal: `perbaikan_ulang` memakai merah. Status proses lain memakai biru (`bg-blue-50 text-blue-700`).
+Status baru wajib diberi warna yang belum dipakai; keunikan warna diperiksa oleh `RedesignDashboardTest`. Saat ini `Formatter` baru dipakai dashboard. Daftar dan detail laporan masih memakai warna lokal (lihat bagian 13 poin 2).
+
+Warna role (`Formatter::roleBadge()`): Operator hijau, Leader Area amber, Teknisi biru, Maintenance Support ungu, Data Entry pink, CEO slate.
 
 ### 4.5 Warna urgensi
 
@@ -236,8 +246,10 @@ Judul besar pada landing memakai `data-split` sehingga dipecah per kata oleh GSA
 | Kartu kerja | `border border-slate-200/70 bg-white shadow-sm` |
 | Kartu legacy | `border 1px #e2e8f0`, `shadow 0 1px 3px rgba(15,23,42,.04)` |
 | Toast | `shadow 0 10px 30px rgba(15,23,42,.25)` |
-| Sidebar | `shadow-xl shadow-slate-900/10` |
-| Dropdown notifikasi | `shadow-2xl shadow-slate-900/10` |
+| Kartu dashboard | Putih, radius 24 px (ponsel 20 px), tanpa border dan shadow |
+| Sidebar | Tanpa shadow; `0 20px 50px #0f172a4d` saat terbuka sementara |
+| Navbar bawah | `0 12px 32px #0f172a4d` |
+| Dropdown notifikasi | `0 20px 50px #0f172a26` |
 | Hover kartu statistik | `hover:-translate-y-1 hover:shadow-lg` |
 
 ### 4.11 Warna grafik
@@ -263,29 +275,26 @@ Tipe grafik yang dipakai: **line** (tren), **bar** (distribusi/peringkat), **dou
 ### 5.1 App shell (halaman kerja)
 
 ```text
-┌─────────────────────────────────────────────────────────────┐
-│ body: bg-slate-100, p-2 sm:p-3                              │
-│ ┌───────────────┐  ┌──────────────────────────────────────┐ │
-│ │ Sidebar       │  │ Topbar (sticky, opsional)            │ │
-│ │ 260 px        │  ├──────────────────────────────────────┤ │
-│ │ gelap         │  │ Konten halaman                       │ │
-│ │ rounded-3xl   │  │ - hero                               │ │
-│ │               │  │ - kartu statistik                    │ │
-│ │ navigasi      │  │ - tabel / grafik / form              │ │
-│ │ profil+logout │  │ - pagination                         │ │
-│ └───────────────┘  └──────────────────────────────────────┘ │
-│                    gap-2 sm:gap-3                            │
-└─────────────────────────────────────────────────────────────┘
+Desktop (≥ 1024 px)                          Ponsel dan tablet (< 1024 px)
+┌──────────┐  Halo, Nama    jam  lonceng     ┌──────────────────────────┐
+│ Sidebar  │  ┌──────────────────────────┐   │ logo      jam  lonceng  │
+│ 256 px   │  │ Konten halaman           │   │ Halo, Nama               │
+│ atau     │  │                          │   │ Konten halaman           │
+│ 80 px    │  │                          │   │                          │
+│ Keluar   │  │                          │   │ [navbar bawah mengapung] │
+└──────────┘  └──────────────────────────┘   └──────────────────────────┘
 ```
 
-Spesifikasi:
+Spesifikasi (`resources/css/shell.css`, `resources/js/shell.js`):
 
-- Sidebar desktop: lebar `260px`, tinggi `calc(100vh - 24px)`, sticky `top-3`, `rounded-3xl`, latar `slate-900`.
-- Sidebar mobile: lebar `280px` (sm: `260px`), drawer dari kiri, backdrop `slate-900/70`, body dikunci dengan `.no-scroll`.
-- Mode ringkas desktop: lebar `84px`, label dan logo penuh disembunyikan, logo ikon tampil, item menu menjadi center.
-- Status ringkas disimpan di `localStorage` dengan key `sidebar-collapsed` dan diterapkan sebelum render untuk mencegah kedip.
-- Topbar: sticky, `rounded-2xl sm:rounded-3xl`, gradien putih ke `slate-50`, berisi judul, jam realtime, notifikasi, profil.
-- Konten memakai lebar penuh (fluid), bukan `max-w` global. Halaman tertentu membatasi lebar sendiri (QR `max-w-4xl`, QR info `max-w-2xl`).
+- Kerangka selalu selebar layar tanpa batas maksimal, sehingga sidebar tetap di tepi kiri saat zoom dikecilkan. Padding `16px`, jarak sidebar ke konten `28px`.
+- Sidebar desktop: `256px`, sticky, tinggi `calc(100vh - 32px)`, radius 24 px, latar `slate-900`.
+- Sidebar menciut: `80px`, hanya ikon. Grup dipisah garis pendek dan badge menjadi titik.
+- Pilihan lebar atau ciut disimpan di `localStorage` dengan key `sidebar-collapsed` dan diterapkan sebelum render untuk mencegah kedip.
+- Saat menciut, sidebar terbuka sementara ketika kursor mendekat atau fokus keyboard masuk. Sidebar menimpa konten sehingga halaman tidak bergeser.
+- Ponsel dan tablet: navbar bawah mengapung, dan sidebar menjadi menu yang naik dari bawah dengan backdrop.
+- Header menyatu dengan latar: sapaan atau judul, jam WIB, notifikasi, profil. Header tidak sticky.
+- Halaman tertentu membatasi lebar sendiri (QR `max-w-4xl`, QR info `max-w-2xl`).
 
 ### 5.2 Grid konten
 
@@ -304,11 +313,12 @@ Tailwind default yang dipakai:
 
 | Breakpoint | Lebar | Perubahan utama |
 |---|---|---|
-| default | < 640 px | Satu kolom, sidebar drawer, topbar ringkas, jam pindah ke bawah judul |
+| default | < 640 px | Satu kolom, navbar bawah, judul pindah ke baris kedua header, tanggal disembunyikan |
 | `sm` | ≥ 640 px | Dua kolom statistik, tombol sejajar, jam desktop muncul |
 | `md` | ≥ 768 px | Form dua kolom, navigasi landing horizontal |
-| `lg` | ≥ 1024 px | Sidebar permanen, grid 3–4 kolom |
-| `xl` | ≥ 1280 px | Toolbar filter satu baris, grid dashboard lebih lebar |
+| `lg` | ≥ 1024 px | Sidebar permanen menggantikan navbar bawah, grid 3–4 kolom |
+| `xl` | ≥ 1280 px | Toolbar filter satu baris |
+| dashboard | ≥ 1360 px | Kartu angka empat kolom dan grid dashboard dua kolom |
 
 ### 5.4 Landing page
 
@@ -329,7 +339,7 @@ Tailwind default yang dipakai:
 
 ### 5.6 Halaman QR
 
-- Layout mandiri `layouts.qr`: tanpa sidebar dan topbar.
+- Layout mandiri `layouts.qr`: tanpa sidebar dan header.
 - Latar `slate-100`, konten di tengah, logo di atas.
 - Lebar `max-w-4xl` untuk scanner dan `max-w-2xl` untuk informasi mesin.
 - Kartu mesin memakai header gradien `slate-900` ke `slate-700`.
@@ -338,30 +348,40 @@ Tailwind default yang dipakai:
 
 ## 6. Arsitektur Informasi dan Navigasi
 
-### 6.1 Urutan menu sidebar
+### 6.1 Urutan menu
 
-1. Dashboard
-2. Jadwal Saya (selalu tampil untuk semua user login)
-3. Check In (`operator.checkin`)
-4. Data Mesin per Jam (`operator.machine_data`), Penggunaan Mesin (`operator.machine_data`)
-5. Menu CEO (khusus role `ceo`): Laporan & Analitik, Riwayat Laporan
-6. Buat Laporan (`laporan.create`)
-7. Riwayat Laporan (`laporan.history`, disembunyikan untuk `leader_area`)
-8. Menu Leader (`laporan.verify`): Verifikasi, Riwayat Verifikasi, Pengalihan Teknisi
-9. Menu Teknisi (`laporan.queue`): Antrean Teknisi
-10. Mesin (`mesin.read`), Arsip Mesin (`mesin.read`)
-11. Master Data (jika punya salah satu permission): Users, Pengaturan NIK, Role & Hak Akses, Gedung, Line Produksi, Shift, Rotasi Shift, Kalender Jadwal
-12. Sistem & Keamanan: Audit Log (`audit.read`)
-13. Profil pengguna dan tombol Keluar
+Seluruh menu didefinisikan di `App\Support\Navigation` dan disaring menurut permission.
+
+| Grup | Menu |
+|---|---|
+| (tanpa judul) | Dashboard, Jadwal Saya, Pesan |
+| Operator | Check In (`operator.checkin`), Data Mesin dan Penggunaan Mesin (`operator.machine_data`) |
+| Laporan | Laporan & Analitik dan Riwayat Laporan (khusus role `ceo`); Buat Laporan (`laporan.create`); Verifikasi, Riwayat Verifikasi, Pengalihan Teknisi, Hasil Produksi (`laporan.verify`); Antrean Teknisi (`laporan.queue`); Riwayat Laporan (`laporan.history`, disembunyikan untuk `leader_area`) |
+| Mesin | Mesin, Riwayat Kerusakan, Arsip Mesin (`mesin.read`) |
+| Master Data | Users, Pengaturan NIK, Role & Hak Akses, Gedung, Line Produksi, Shift, Rotasi Shift, Kalender Jadwal |
+| Sistem & Keamanan | Audit Log (`audit.read`) |
+
+Tombol **Keluar** berada di dasar sidebar. Profil dibuka dari header.
+
+Isi navbar bawah adalah Dashboard, paling banyak tiga menu terpenting, lalu tombol **Menu**:
+
+| Role | Menu tengah |
+|---|---|
+| Operator | Check In, Data Mesin, Lapor |
+| Leader Area | Verifikasi, Riwayat, Pesan |
+| Teknisi | Antrean, Riwayat, Pesan |
+| Maintenance Support | Mesin, Kerusakan, Pesan |
+| Data Entry | Users, Jadwal, Pesan |
+| CEO | Analitik, Riwayat, Pesan |
 
 ### 6.2 Perilaku navigasi
 
-- Item aktif memakai latar `brand-300` dan teks `slate-900`.
+- Item aktif memakai latar `brand-300`, teks `slate-900`, dan ikon Phosphor varian `fill`.
 - Item nonaktif memakai teks `slate-300` dan hover `slate-800`.
-- Role badge di atas navigasi menampilkan nama role.
-- Subjudul grup memakai teks 11 px uppercase `slate-500`.
-- Menu digating dengan directive `@access('permission')`.
-- Halaman detail dapat menyembunyikan topbar (`@section('hide_header', '1')`) dan menampilkan tombol hamburger mengambang di mobile.
+- Badge angka tampil pada Verifikasi, Antrean Teknisi, dan Pesan.
+- Judul grup memakai teks 12,5 px `slate-400`, huruf biasa.
+- Menu ponsel ditutup dengan tombol panah, ketukan di luar menu, atau `Escape`. Konten di belakangnya dibuat `inert` dan fokus kembali ke tombol Menu.
+- Halaman yang memakai hero sendiri menyembunyikan header (`@section('hide_header', '1')`); navbar bawah tetap tampil.
 - Breadcrumb tidak dipakai; konteks dikembalikan lewat tombol **Kembali** yang menghitung URL asal (`from=history`, `from=index`, role).
 
 ### 6.3 Pola halaman daftar
@@ -398,12 +418,18 @@ Tailwind default yang dipakai:
 
 ### 7.2 Kartu statistik
 
+**Dashboard** (`x-hot-card`, `x-stat-card`):
+
+- Satu kartu utama gelap berisi angka terpenting untuk peran itu dan satu tombol `brand-300`.
+- Tiga kartu putih berisi label, angka 38 px, keterangan satu baris, dan ikon duotone dalam kotak 44 px berwarna lembut.
+- Tidak ada efek hover karena kartu bukan tautan.
+
+**Halaman lain:**
+
 - Wadah: `rounded-3xl border border-slate-200/70 bg-white p-4 sm:p-6 shadow-sm`.
 - Ikon dalam kotak `h-12 w-12 rounded-2xl` dengan latar warna lembut dan ikon warna kuat.
-- Label 12–14 px `text-slate-500`.
 - Angka 24–30 px `font-bold`, animasi count-up dengan `data-count`.
 - Hover: naik 4 px dan shadow lebih besar.
-- Di dashboard, angka utama juga punya `id="stat-*"` agar bisa diperbarui realtime.
 
 ### 7.3 Tombol
 
@@ -433,9 +459,9 @@ Ukuran umum: `px-4 py-2 text-xs`, `px-5 py-3 text-sm`, atau `px-6 py-3.5 text-sm
 
 - Bentuk pil `rounded-full`, padding `px-3 py-1.5`, teks 10–12 px, `font-semibold`.
 - Varian dengan dot: `<span class="h-1.5 w-1.5 rounded-full bg-*"></span>`.
-- Badge status/urgensi/kondisi mengikuti token di bagian 4.
+- Badge status/urgensi/kondisi mengikuti token di bagian 4. Di dashboard gunakan `<x-status-tag :badge="Formatter::...">`.
 - Chip filter dan chip konteks memakai border `slate-200` + latar putih/transparan.
-- Badge jumlah notifikasi: lingkaran merah `h-5 min-w-5`, teks 10 px, `ring-2 ring-white`, dengan ping animation.
+- Notifikasi belum dibaca ditandai titik merah pada lonceng; jumlahnya disebut di `aria-label`.
 
 ### 7.5 Kartu dan section
 
@@ -512,14 +538,15 @@ Alert validasi dapat berisi daftar error. Alert lockout login memiliki timer hit
 
 ### 7.9 Dropdown notifikasi
 
-- Dipicu tombol lonceng di topbar.
-- Desktop: panel `w-96` di bawah tombol, `rounded-2xl`, shadow besar.
-- Mobile: panel fixed `inset-x-3 top-[76px]`, hampir selebar layar.
-- Header: judul + badge jumlah baru.
-- Daftar maksimal 10 item; item belum dibaca memakai latar `bg-blue-50/30` dan teks lebih tebal.
-- Setiap item: ikon bulat, pesan, waktu relatif, dot biru jika belum dibaca.
-- Footer: tautan **Lihat Semua Notifikasi**.
-- Empty state: ikon lonceng mati + “Belum ada notifikasi.”
+- Dipicu tombol lonceng di header.
+- Desktop: panel `360px` di bawah tombol, radius 20 px.
+- Ponsel: panel fixed dengan margin 14 px di kiri dan kanan.
+- Judul panel disertai jumlah notifikasi baru, misalnya “1 Baru”.
+- Daftar maksimal 10 item; item belum dibaca memakai titik merah dan teks lebih gelap.
+- Setiap item: pesan dan waktu relatif.
+- Footer: tautan **Lihat semua notifikasi**.
+- Empty state: “Belum ada notifikasi.”
+- Tertutup dengan klik di luar panel atau `Escape`.
 
 ### 7.10 Toast realtime
 
@@ -556,11 +583,12 @@ Komponen `x-avatar`:
 - Fallback inisial nama dengan latar warna.
 - Ukuran `sm` dan default.
 - Tooltip berisi nama dan line penempatan.
-- Dipakai di sidebar, topbar, dan daftar user.
+- Dipakai di header dan daftar user.
 
 ### 7.13 Grafik
 
-- Chart.js dimuat global lewat `resources/js/app.js`.
+- Chart.js dimuat global lewat `resources/js/app.js`; grafik dashboard dibuat `resources/js/dashboard.js` dari atribut `data-*` pada canvas.
+- Grafik proporsi di dashboard berbentuk donat dengan total di tengah dan legenda teks berisi jumlah serta persentase.
 - Canvas berada dalam container dengan tinggi tetap (250–300 px).
 - Sumbu dan grid memakai warna slate muda.
 - Legend di bawah atau kanan.
@@ -625,9 +653,10 @@ Tidak ada sistem modal kustom. Konfirmasi memakai `window.confirm()` native untu
 
 ### 8.1 Library
 
+- Dashboard tidak memakai GSAP atau Lenis; hanya transisi CSS pada kerangka.
 - **GSAP 3.12.5** + **ScrollTrigger** dari CDN.
 - **Lenis 1.1.20** untuk smooth scroll.
-- Dimuat melalui `resources/views/partials/motion.blade.php` pada landing, dashboard, laporan, leader, teknisi, mesin, notifikasi, dan profil.
+- Dimuat melalui `resources/views/partials/motion.blade.php` pada landing, laporan, leader, teknisi, mesin, notifikasi, dan profil.
 - Landing page memakai partial yang sama dan menambahkan skrip scroll halus ke anchor.
 
 ### 8.2 Atribut animasi
@@ -644,15 +673,14 @@ Aturan penting: elemen `data-split` disembunyikan (`visibility: hidden`) sampai 
 
 ### 8.3 Interaksi lain
 
-- **Sidebar collapse:** transisi width/transform 0,3 detik; ikon chevron berputar 180°.
-- **Sidebar mobile:** drawer + backdrop; body `overflow: hidden`.
+- **Sidebar collapse:** transisi lebar 0,24 detik; ikon panah berputar 180°. Terbuka 60 ms setelah kursor mendekat, tertutup 160 ms setelah pergi.
+- **Menu ponsel:** naik dari bawah 0,25 detik + backdrop; body `overflow: hidden`.
 - **Kartu statistik:** hover naik 4 px, ikon membesar (`scale-110`), shadow naik.
 - **Tombol:** hover translate/naik, ikon panah bergeser.
-- **Jam realtime:** titik hijau dengan `animate-ping`; teks `tabular-nums`.
-- **Notifikasi:** badge berdenyut halus.
+- **Jam realtime:** teks `tabular-nums`, selalu WIB.
 - **Toast:** slide-in dari atas.
 - **Landing:** float card 7–8 detik, blob parallax, grid mask.
-- **Realtime stats:** refresh dashboard di-debounce 400 ms setelah event.
+- **Realtime stats:** belum aktif. `resources/js/app.js` memanggil `/dashboard/realtime`, tetapi route itu belum ada.
 
 ### 8.4 Reduced motion
 
@@ -675,8 +703,8 @@ Lenis dan GSAP juga diberi guard agar tidak aktif saat preferensi reduced motion
 - Tabel lebar dapat di-scroll horizontal, bukan dipaksa mengecil.
 - Toolbar filter berubah dari susunan vertikal menjadi satu baris pada `xl`.
 - Dropdown notifikasi berubah dari panel fixed penuh menjadi popover kanan.
-- Topbar mobile menampilkan jam ringkas di bawah judul dan menyembunyikan jam besar.
-- Sidebar berubah menjadi drawer dengan backdrop.
+- Header ponsel menampilkan logo, jam, notifikasi, dan profil; judul berada di baris berikutnya.
+- Di bawah 1024 px sidebar diganti navbar bawah dan menu yang naik dari bawah.
 - Halaman detail tetap dua kolom di desktop, satu kolom di mobile.
 - QR dan scanner memakai lebar terbatas dan padding nyaman di layar kecil.
 - Tombol aksi utama tetap terlihat tanpa harus scroll horizontal.
@@ -741,7 +769,8 @@ Yang perlu diperhatikan:
 
 ### 10.4 Ikon
 
-- Ikon Lucide dipilih berdasarkan makna:
+- Kerangka dan dashboard memakai Phosphor: `<x-ph name="wrench" weight="regular|fill|duotone" />`. Regular untuk menu, fill untuk menu aktif, duotone untuk kartu. Ikon yang tersedia ada di `resources/icons/phosphor.php`.
+- Halaman lain memakai ikon Lucide, dipilih berdasarkan makna:
   - `file-plus-2` laporan baru
   - `shield-check` verifikasi
   - `wrench` perbaikan
@@ -782,19 +811,20 @@ Yang perlu diperhatikan:
 
 ### 11.3 Dashboard dinamis
 
-- Hero: sapaan “Halo/Selamat datang”, role chip, filter tanggal (jika punya akses tren/status).
-- Statistik laporan sesuai permission dan cakupan:
-  - Operator: laporan miliknya.
-  - Leader: laporan line-nya.
-  - Teknisi: laporan line penempatannya.
-  - CEO: seluruh laporan.
-  - Data Entry: statistik master.
-  - Maintenance Support: statistik mesin.
-- Leader extra: line yang dibina, alert prioritas Tinggi/Kritis, aktivitas verifikasi 7 hari, rata-rata waktu verifikasi.
-- Grafik: tren, status, top mesin, top line, user per role, kondisi mesin.
-- Aksi cepat: tambah user/role/gedung/line/shift/mesin, buat laporan, riwayat, verifikasi, antrean, daftar mesin, analitik.
-- Tabel laporan terbaru 5–8 baris.
-- Realtime: angka statistik diperbarui dan toast muncul.
+Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan cakupan data.
+
+| Role | Kartu utama | Isi lain |
+|---|---|---|
+| Operator | Keadaan shift: sisa waktu, waktunya check out, belum check in, shift berikutnya, atau tanpa jadwal | Aksi cepat, laporan miliknya, proporsi laporan |
+| Leader Area | Menunggu verifikasi Anda | Aktivitas verifikasi 7 hari, proporsi laporan, laporan terbaru, perlu segera diverifikasi, waktu verifikasi, aksi cepat |
+| Teknisi | Siap Anda ambil | Laporan terbaru, proporsi laporan, antrean (line sendiri didahulukan), aksi cepat |
+| Maintenance Support | Mesin perlu perhatian (rusak ringan dan berat) | Aksi cepat, daftar mesin, kondisi mesin |
+| Data Entry | Total pengguna | Aksi cepat, user per role, status pengguna, user baru, kondisi mesin |
+| CEO | Laporan aktif | Tren dengan filter tanggal, laporan per status, mesin dan line terbanyak, laporan terbaru |
+
+- Kartu shift Operator menghitung mundur di browser. Dashboard hanya membaca data dan tidak menutup sesi.
+- Baris laporan hanya menjadi tautan jika pengguna boleh membuka detailnya (policy `view`).
+- Realtime: toast muncul saat laporan berubah. Angka kartu diperbarui ketika halaman dimuat ulang.
 
 ### 11.4 Buat/Edit Laporan
 
@@ -942,15 +972,19 @@ Yang perlu diperhatikan:
 |---|---|
 | Token warna, font, komponen legacy | `resources/css/app.css` |
 | Entry point Vite | `resources/css/app.css`, `resources/js/app.js` |
-| App shell, sidebar, topbar, notifikasi, jam | `resources/views/layouts/app.blade.php` |
+| App shell, sidebar, header, navbar bawah, notifikasi, jam | `resources/views/layouts/app.blade.php`, `resources/css/shell.css`, `resources/js/shell.js` |
+| Isi menu dan navbar bawah | `app/Support/Navigation.php` |
+| Ikon Phosphor | `resources/icons/phosphor.php`, `app/Support/Phosphor.php`, `resources/views/components/ph.blade.php` |
 | Layout login | `resources/views/layouts/guest.blade.php` |
 | Layout QR | `resources/views/layouts/qr.blade.php` |
 | Animasi GSAP/Lenis | `resources/views/partials/motion.blade.php` |
 | Toast realtime dan refresh statistik | `resources/js/app.js` |
 | Komponen avatar | `resources/views/components/avatar.blade.php` |
 | Pagination sederhana | `resources/views/pagination/simple.blade.php` |
-| Warna status/kondisi/urgensi | `app/Support/Formatter.php` |
-| Dashboard per role | `resources/views/dashboard/dynamic.blade.php` dan partial role |
+| Komponen kartu dan label dashboard | `resources/views/components/{hot-card,stat-card,status-tag}.blade.php` |
+| Warna status/kondisi/urgensi/role | `app/Support/Formatter.php` |
+| Dashboard | `resources/views/dashboard/dynamic.blade.php`, `resources/views/dashboard/partials/*`, `resources/css/dashboard.css`, `resources/js/dashboard.js` |
+| Data kartu dashboard | `app/Http/Controllers/DashboardController.php`, `app/Services/DashboardInsightService.php` |
 | Landing | `resources/views/landing.blade.php` |
 | Login | `resources/views/auth/login.blade.php` |
 | Halaman laporan | `resources/views/laporan/*` |
@@ -978,17 +1012,18 @@ $th   = 'px-3 py-3 text-left text-[10px] font-semibold uppercase tracking-wider 
 Bagian ini penting agar perubahan berikutnya tidak menambah variasi baru.
 
 1. **Dua lapis styling hidup berdampingan.** Utility Tailwind modern dan class legacy (`.btn`, `.card`, `.badge`, `.alert`, `.stats-grid`) sama-sama ada. Halaman baru sebaiknya memakai utility Tailwind dan token `brand`, bukan class legacy.
-2. **Warna status tidak sepenuhnya terpusat.** `Formatter` menjadi sumber utama, tetapi `laporan/show.blade.php` menduplikasi logika warna dan menambahkan biru untuk status proses serta merah untuk `perbaikan_ulang`. Sebaiknya semua memakai `Formatter` agar konsisten.
+2. **Warna status belum terpusat.** Dashboard memakai `Formatter`, tetapi daftar dan detail laporan, halaman leader, teknisi, dan CEO masih menulis warnanya sendiri, sehingga status yang sama bisa berbeda warna. Pindahkan semuanya ke `Formatter`.
 3. **Warna `maintenance` berbeda.** `Formatter` memakai indigo; halaman QR memakai biru. Pilih satu acuan.
 4. **Dashboard memakai satu view dinamis.** `DashboardController` selalu mengembalikan `dashboard.dynamic`; tidak ada view dashboard terpisah per role. Variasi tampilan ditangani oleh kondisi permission dan flag `isLeader` di dalam view tersebut. View dashboard lama sudah dihapus saat perapian.
 5. **Halaman error 403 memakai class legacy.** Tampilannya berbeda dari halaman kerja modern. Kandidat untuk diseragamkan.
 6. **Pagination belum konsisten.** Hanya halaman notifikasi yang merender kontrol pagination bawaan Laravel; banyak halaman daftar memakai `paginate()` di controller tetapi belum menampilkan navigasi halaman.
 7. **Tidak ada modal kustom.** Semua konfirmasi memakai `window.confirm()`. Jika ingin pengalaman yang lebih halus, perlu komponen modal Alpine yang konsisten.
-8. **Judul halaman memakai dua pola.** Sebagian halaman memakai topbar (`@yield('heading')`), sebagian menyembunyikan topbar dan memakai hero sendiri (`hide_header`). Pastikan halaman baru memilih salah satu dengan sadar.
+8. **Judul halaman memakai dua pola.** Sebagian halaman memakai header (`@yield('heading')`), sebagian menyembunyikan header dan memakai hero sendiri (`hide_header`). Pastikan halaman baru memilih salah satu dengan sadar.
 9. **`data-split` menyembunyikan judul sebelum GSAP siap.** Jika GSAP gagal dimuat (CDN diblokir), judul bisa tetap tersembunyi. Perlu fallback `visibility` berbasis `no-js` atau timeout.
-10. **Ketergantungan CDN.** Lucide, Alpine, GSAP, Lenis, dan library QR/scanner dimuat dari CDN. Untuk lingkungan pabrik dengan internet terbatas, pertimbangkan bundling lokal.
-11. **Aksesibilitas grafik.** Chart.js belum memiliki deskripsi tekstual alternatif; tambahkan ringkasan atau tabel data jika grafik menjadi sumber informasi utama.
-12. **Kontras teks sekunder.** `slate-400` pada latar putih sebaiknya dibatasi untuk metadata, bukan paragraf penting.
+10. **Ketergantungan CDN.** Alpine, Lucide, GSAP, Lenis, font Inter, dan library QR/scanner dimuat dari CDN. Ikon kerangka dan dashboard sudah tersimpan di proyek. Untuk lingkungan pabrik dengan internet terbatas, pertimbangkan bundling lokal.
+11. **Aksesibilitas grafik.** Donat dashboard sudah disertai legenda angka, tetapi grafik lain belum memiliki deskripsi tekstual alternatif; tambahkan ringkasan atau tabel data jika grafik menjadi sumber informasi utama.
+12. **Dua gaya dan dua set ikon.** Kerangka dan dashboard memakai gaya baru dengan Phosphor; halaman lain masih bergaya lama dengan Lucide sampai didesain ulang.
+13. **Kontras teks sekunder.** `slate-400` pada latar putih sebaiknya dibatasi untuk metadata, bukan paragraf penting.
 
 ---
 

@@ -5,10 +5,16 @@ import './bootstrap';
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 import { initChat } from './chat';
+import { initShell } from './shell';
+import { initDashboard } from './dashboard';
 
 window.Pusher = Pusher;
 
 const meta = document.querySelector('meta[name="csrf-token"]');
+
+// Didahulukan supaya menu tetap jalan walau koneksi realtime bermasalah.
+initShell();
+initDashboard();
 
 window.Echo = new Echo({
     broadcaster: 'reverb',

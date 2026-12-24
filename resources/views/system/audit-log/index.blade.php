@@ -172,13 +172,13 @@
                     </div>
 
                     <div class="flex items-end gap-2">
-                        <div class="flex-1">
+                        <div class="min-w-0 flex-1">
                             <label class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Dari</label>
-                            <input type="date" name="start_date" value="{{ $startDate }}" class="{{ $in }} px-3 text-xs">
+                            <input type="date" name="start_date" value="{{ $startDate }}" class="{{ $in }} px-2 text-xs">
                         </div>
-                        <div class="flex-1">
+                        <div class="min-w-0 flex-1">
                             <label class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-slate-500">Sampai</label>
-                            <input type="date" name="end_date" value="{{ $endDate }}" class="{{ $in }} px-3 text-xs">
+                            <input type="date" name="end_date" value="{{ $endDate }}" class="{{ $in }} px-2 text-xs">
                         </div>
                     </div>
                 </div>

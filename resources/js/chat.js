@@ -3,18 +3,20 @@
 /* Halaman /pesan mendengarkan event window `chat:updated`.     */
 /* ============================================================ */
 const userId = Number(document.querySelector('meta[name="user-id"]')?.content || 0);
-const badge = document.querySelector('[data-chat-badge]');
+const badges = document.querySelectorAll('[data-chat-badge]');
 
 function refreshBadge() {
-    if (!badge || document.hidden) return;
+    if (!badges.length || document.hidden) return;
 
     fetch('/pesan/belum-dibaca', {
         headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
     })
         .then((r) => (r.ok ? r.json() : Promise.reject()))
         .then(({ total }) => {
-            badge.textContent = total > 99 ? '99+' : total;
-            badge.classList.toggle('hidden', !total);
+            badges.forEach((badge) => {
+                badge.textContent = total > 99 ? '99+' : total;
+                badge.classList.toggle('hidden', !total);
+            });
         })
         .catch(() => {});
 }
@@ -22,7 +24,7 @@ function refreshBadge() {
 function showToast(event) {
     const link = document.createElement('a');
     link.href = '/pesan?c=' + Number(event.conversation_id);
-    link.className = 'fixed bottom-4 right-4 z-[120] block w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl';
+    link.className = 'fixed bottom-28 right-4 z-[120] lg:bottom-4 block w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl';
 
     // textContent: isi pesan berasal dari user lain, jangan dirender sebagai HTML.
     const name = document.createElement('strong');

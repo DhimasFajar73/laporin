@@ -195,6 +195,42 @@ class LaporanKerusakan extends Model
         return $query->whereNotIn('status_laporan', ['selesai', 'ditolak_leader']);
     }
 
+    /** Laporan yang sudah disetujui Leader dan menunggu diambil teknisi. */
+    public function scopeSiapDiambil(Builder $query): Builder
+    {
+        return $query->where('status_laporan', 'disetujui_leader');
+    }
+
+    /**
+     * Laporan yang bisa ditindaklanjuti Leader ini: verifikasi awal dari semua
+     * line, dan verifikasi akhir yang verifikasi awalnya ia setujui sendiri
+     * (lihat approvedInitialVerifierId).
+     */
+    public function scopeMenungguVerifikasiOleh(Builder $query, User $user): Builder
+    {
+        return $query->where(function ($q) use ($user) {
+            $q->whereRaw('1 = 0');
+
+            if ($user->hasPermission('laporan.verify')) {
+                $q->orWhere('status_laporan', 'menunggu_verifikasi_leader');
+            }
+
+            if ($user->hasPermission('laporan.final_verify')) {
+                $q->orWhere(function ($final) use ($user) {
+                    $final->where('status_laporan', 'menunggu_verifikasi_selesai')
+                        ->whereRaw(
+                            "(SELECT vl.id_leader FROM verifikasi_laporan vl
+                              WHERE vl.id_laporan_kerusakan = laporan_kerusakan.id_laporan_kerusakan
+                                AND vl.jenis_verifikasi = 'verifikasi_awal'
+                                AND vl.hasil_verifikasi = 'disetujui'
+                              ORDER BY vl.id_verifikasi DESC LIMIT 1) = ?",
+                            [$user->id_user]
+                        );
+                });
+            }
+        });
+    }
+
     public function statusLabel(): string
     {
         return config(

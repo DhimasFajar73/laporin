@@ -106,28 +106,49 @@ class Formatter
     }
 
     /**
-     * Warna badge untuk status laporan.
+     * Warna badge untuk status laporan. Setiap status punya satu warna sendiri;
+     * `hex` dipakai grafik supaya sama dengan titik pada badge.
      */
     public static function statusLaporanBadge(?string $status): array
     {
-        return match ($status) {
-            'selesai' => [
-                'class' => 'bg-green-50 text-green-700',
-                'dot' => 'bg-green-500',
-            ],
-            'ditolak_leader' => [
-                'class' => 'bg-red-50 text-red-700',
-                'dot' => 'bg-red-500',
-            ],
-            'menunggu_verifikasi_leader',
-            'menunggu_verifikasi_selesai' => [
-                'class' => 'bg-amber-50 text-amber-700',
-                'dot' => 'bg-amber-500',
-            ],
-            default => [
-                'class' => 'bg-slate-100 text-slate-700',
-                'dot' => 'bg-slate-400',
-            ],
+        [$class, $dot, $hex] = match ($status) {
+            'menunggu_verifikasi_leader' => ['bg-[#fef3c7] text-[#92400e]', 'bg-[#f59e0b]', '#f59e0b'],
+            'disetujui_leader' => ['bg-[#dbeafe] text-[#1e40af]', 'bg-[#3b82f6]', '#3b82f6'],
+            'ditolak_leader' => ['bg-[#fee2e2] text-[#991b1b]', 'bg-[#ef4444]', '#ef4444'],
+            'diambil_teknisi' => ['bg-[#ecfccb] text-[#3f6212]', 'bg-[#84cc16]', '#84cc16'],
+            'dalam_pengecekan' => ['bg-[#e0e7ff] text-[#3730a3]', 'bg-[#6366f1]', '#6366f1'],
+            'menunggu_sparepart' => ['bg-[#fce7f3] text-[#9d174d]', 'bg-[#ec4899]', '#ec4899'],
+            'sedang_diperbaiki' => ['bg-[#ede9fe] text-[#5b21b6]', 'bg-[#8b5cf6]', '#8b5cf6'],
+            'selesai_perbaikan' => ['bg-[#ccfbf1] text-[#115e59]', 'bg-[#14b8a6]', '#14b8a6'],
+            'menunggu_verifikasi_selesai' => ['bg-[#e0f2fe] text-[#075985]', 'bg-[#0ea5e9]', '#0ea5e9'],
+            'perbaikan_ulang' => ['bg-[#ffedd5] text-[#9a3412]', 'bg-[#f97316]', '#f97316'],
+            'selesai' => ['bg-[#d1fae5] text-[#065f46]', 'bg-[#10b981]', '#10b981'],
+            default => ['bg-slate-100 text-slate-700', 'bg-slate-400', '#94a3b8'],
         };
+
+        return [
+            'label' => config("laporin.report_statuses.{$status}", $status ?? '-'),
+            'class' => $class,
+            'dot' => $dot,
+            'hex' => $hex,
+        ];
+    }
+
+    /**
+     * Warna badge untuk role pengguna.
+     */
+    public static function roleBadge(?string $role): array
+    {
+        [$class, $dot, $hex] = match (mb_strtolower(trim($role ?? ''))) {
+            'operator' => ['bg-[#d1fae5] text-[#065f46]', 'bg-[#10b981]', '#10b981'],
+            'teknisi' => ['bg-[#dbeafe] text-[#1e40af]', 'bg-[#3b82f6]', '#3b82f6'],
+            'leader area' => ['bg-[#fef3c7] text-[#92400e]', 'bg-[#f59e0b]', '#f59e0b'],
+            'maintenance support' => ['bg-[#ede9fe] text-[#5b21b6]', 'bg-[#8b5cf6]', '#8b5cf6'],
+            'data entry' => ['bg-[#fce7f3] text-[#9d174d]', 'bg-[#ec4899]', '#ec4899'],
+            'ceo' => ['bg-[#e2e8f0] text-[#334155]', 'bg-[#64748b]', '#64748b'],
+            default => ['bg-[#e0f2fe] text-[#075985]', 'bg-[#0ea5e9]', '#0ea5e9'],
+        };
+
+        return ['label' => $role ?? '-', 'class' => $class, 'dot' => $dot, 'hex' => $hex];
     }
 }
