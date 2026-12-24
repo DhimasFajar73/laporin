@@ -142,13 +142,12 @@ class FeedbackPenggunaTest extends TestCase
         $this->actingAs($this->support)
             ->get(route('mesin.create'))
             ->assertOk()
-            ->assertSee('id="filter_gedung"', false)
-            ->assertSee('Gedung B');
+            ->assertSeeInOrder(['<optgroup label="Gedung A">', '<optgroup label="Gedung B">', $this->master['lineC']->nama_line_produksi], false);
 
         $this->actingAs($this->support)
             ->get(route('mesin.edit', $this->master['mesinC']))
             ->assertOk()
-            ->assertSee('id="filter_gedung"', false);
+            ->assertSee('<optgroup label="Gedung B">', false);
 
         $this->master['mesinC']->delete();
 

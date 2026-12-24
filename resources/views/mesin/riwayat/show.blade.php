@@ -1,75 +1,69 @@
 @extends('layouts.app')
 
+@php
+    use App\Support\Formatter;
+
+    $tempat = collect([$mesin->kode_mesin, $mesin->line?->nama_line_produksi, $mesin->line?->gedung?->nama_gedung])->filter()->join(', ');
+@endphp
+
 @section('title', 'Riwayat ' . $mesin->nama_mesin)
-@section('heading', 'Riwayat Kerusakan Mesin')
-@section('hide_header', '1')
+@section('heading', 'Riwayat kerusakan')
+@section('subheading', 'Catatan kerusakan dan perbaikan satu mesin')
 @section('bare_content', '1')
 
 @section('content')
-@php
-    $card = 'rounded-3xl border border-slate-200/70 bg-white shadow-sm';
-@endphp
+<div class="lap">
+    <x-laporan.kembali :url="route('mesin.riwayat', ['periode' => $periode])" ke="riwayat kerusakan" />
 
-<div class="space-y-4 sm:space-y-5 lg:space-y-6">
-
-    <section class="{{ $card }} p-5 sm:p-8">
-        <a href="{{ route('mesin.riwayat', ['periode' => $periode]) }}" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-slate-900">
-            <i data-lucide="arrow-left" class="h-3.5 w-3.5"></i> Semua riwayat kerusakan
-        </a>
-        <h2 class="mt-3 text-2xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl">{{ $mesin->nama_mesin }}</h2>
-        <p class="mt-2 text-sm text-slate-500">
-            {{ $mesin->kode_mesin }} &bull; {{ $mesin->line?->nama_line_produksi ?? '-' }} &bull; {{ $mesin->line?->gedung?->nama_gedung ?? '-' }}
-        </p>
-    </section>
-
-    <section class="{{ $card }} flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-        <div class="flex flex-wrap gap-2">
-            @foreach($pilihanPeriode as $hari => $label)
-                <a href="{{ route('mesin.riwayat.show', ['mesin' => $mesin, 'periode' => $hari]) }}"
-                   @if($periode === $hari) aria-current="true" @endif
-                   class="rounded-full border px-3 py-1.5 text-xs font-semibold transition {{ $periode === $hari ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50' }}">
-                    {{ $label }}
-                </a>
-            @endforeach
+    <section class="l-hero">
+        <div class="l-hero-top">
+            <div><h2>{{ $mesin->nama_mesin }}</h2><p>{{ $tempat }}</p></div>
+            <x-status-tag :badge="Formatter::kondisiMesinBadge($mesin->kondisi_mesin)" />
         </div>
-        <p class="text-sm font-semibold text-slate-900">{{ $laporan->total() }} kerusakan</p>
+        @access('mesin.update')
+            <div class="m-act"><a class="l-btn" href="{{ route('mesin.edit', $mesin) }}"><x-ph name="cpu" />Kelola mesin</a></div>
+        @endaccess
     </section>
 
-    @forelse($laporan as $l)
-        @php
-            // Catatan teknisi terbaru yang berisi tindakan; kalau belum ada, riwayat terakhir.
-            $perbaikan = $l->riwayatPerbaikan->last(fn ($r) => filled($r->tindakan)) ?? $l->riwayatPerbaikan->last();
-        @endphp
-        <article class="{{ $card }} p-4 sm:p-6">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <p class="font-mono text-sm font-bold text-slate-900">{{ $l->nomor_tiket }}</p>
-                <div class="flex flex-wrap gap-2 text-xs font-semibold text-slate-700">
-                    <span class="rounded-full bg-slate-100 px-2.5 py-1">{{ $l->urgencyLabel() }}</span>
-                    <span class="rounded-full bg-slate-100 px-2.5 py-1">{{ $l->statusLabel() }}</span>
-                </div>
-            </div>
-            <p class="mt-1 text-xs text-slate-500">Dilaporkan {{ $l->tanggal_lapor?->format('d-m-Y H:i') ?? '-' }}</p>
-            <p class="mt-3 break-words text-sm text-slate-700">{{ $l->deskripsi_kerusakan }}</p>
-
-            <dl class="mt-4 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 text-sm sm:grid-cols-3">
-                @foreach([
-                    'Teknisi' => $perbaikan?->teknisi?->nama_user,
-                    'Tindakan' => $perbaikan?->tindakan,
-                    'Sparepart Diganti' => $perbaikan?->sparepart_diganti,
-                ] as $label => $isi)
-                    <div class="min-w-0">
-                        <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">{{ $label }}</dt>
-                        <dd class="mt-0.5 break-words text-slate-700">{{ filled($isi) ? $isi : '-' }}</dd>
-                    </div>
+    <section class="l-card m-gap">
+        <div class="l-bar">
+            <nav class="l-tabs" aria-label="Periode">
+                @foreach($pilihanPeriode as $hari => $label)
+                    <a href="{{ route('mesin.riwayat.show', ['mesin' => $mesin, 'periode' => $hari]) }}" @if($periode === $hari) aria-current="true" @endif>{{ $label }}</a>
                 @endforeach
-            </dl>
-        </article>
-    @empty
-        <section class="{{ $card }} p-8 text-center text-sm text-slate-400">Tidak ada kerusakan pada periode ini.</section>
-    @endforelse
+            </nav>
+            <span class="m-total"><b>{{ $laporan->total() }}</b> kerusakan</span>
+        </div>
 
-    @if($laporan->hasPages())
-        <div>{{ $laporan->links() }}</div>
-    @endif
+        @forelse($laporan as $item)
+            <article class="m-rep">
+                <header>
+                    <div>
+                        <h3>{{ $item->deskripsi_kerusakan ?: '-' }}</h3>
+                        <small>{{ $item->nomor_tiket }}, dilaporkan {{ Formatter::tanggal($item->tanggal_lapor) }}</small>
+                    </div>
+                    <span>
+                        <x-status-tag :badge="Formatter::urgensiBadge($item->tingkat_urgensi)" />
+                        <x-status-tag :badge="Formatter::statusLaporanBadge($item->status_laporan)" />
+                    </span>
+                </header>
+                @forelse($item->riwayatPerbaikan as $perbaikan)
+                    <dl>
+                        <div><dt>Teknisi</dt><dd>{{ $perbaikan->teknisi?->nama_user ?? '-' }}</dd></div>
+                        <div><dt>Tindakan</dt><dd>{{ $perbaikan->tindakan ?: 'Belum dicatat' }}</dd></div>
+                        <div><dt>Sparepart diganti</dt><dd>{{ $perbaikan->sparepart_diganti ?: 'Tidak ada' }}</dd></div>
+                    </dl>
+                @empty
+                    <p class="m-kosong">{{ in_array($item->status_laporan, ['menunggu_verifikasi_leader', 'disetujui_leader'], true) ? 'Belum ditangani Teknisi.' : 'Tidak ada catatan perbaikan.' }}</p>
+                @endforelse
+            </article>
+        @empty
+            <div class="l-empty"><b>Tidak ada kerusakan</b>Mesin ini tidak dilaporkan rusak pada periode ini.</div>
+        @endforelse
+
+        @if($laporan->isNotEmpty())
+            <x-laporan.halaman :laporan="$laporan" satuan="kerusakan" />
+        @endif
+    </section>
 </div>
 @endsection

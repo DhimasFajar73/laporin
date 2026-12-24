@@ -63,6 +63,49 @@ class DaftarLaporan
         ];
     }
 
+    /** Filter yang sedang mempersempit daftar. */
+    public static function terpakai(array $filter): array
+    {
+        return array_filter($filter, fn ($f) => $f['nilai'] !== $f['bawaan'] && isset($f['opsi'][$f['nilai']]));
+    }
+
+    public static function tersaring(array $filter, ?array $tab = null): bool
+    {
+        return self::terpakai($filter) !== []
+            || request()->filled('search')
+            || ($tab !== null && $tab['aktif'] !== $tab['bawaan']);
+    }
+
+    /** Tab kondisi mesin dengan jumlah mesin. $jumlah berisi kondisi => jumlah. */
+    public static function kondisi(mixed $aktif, Collection $jumlah): array
+    {
+        $kelompok = collect(config('laporin.machine_conditions', []))
+            ->map(fn ($label, $kondisi) => [$label, [$kondisi]])
+            ->all();
+        $tab = self::tab('kondisi', (string) $aktif, $kelompok, $jumlah);
+        $tab['label'] = 'Kondisi mesin';
+
+        foreach ($tab['opsi'] as &$opsi) {
+            if ($opsi['nilai'] !== '') {
+                $opsi['warna'] = Formatter::kondisiMesinBadge($opsi['nilai'])['hex'];
+            }
+        }
+
+        return $tab;
+    }
+
+    /** Tab periode dalam hari; $pilihan berisi hari => label. */
+    public static function periode(int $aktif, array $pilihan, int $bawaan): array
+    {
+        return [
+            'param' => 'periode',
+            'label' => 'Periode',
+            'aktif' => (string) $aktif,
+            'bawaan' => (string) $bawaan,
+            'opsi' => array_map(fn ($hari, $label) => ['nilai' => $hari, 'label' => $label], array_keys($pilihan), $pilihan),
+        ];
+    }
+
     public static function gedung(iterable $gedungs, mixed $nilai): array
     {
         return self::filter('Gedung', 'Semua gedung', collect($gedungs)->pluck('nama_gedung', 'id_gedung'), $nilai);

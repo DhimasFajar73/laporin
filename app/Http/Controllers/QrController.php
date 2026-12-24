@@ -59,7 +59,6 @@ class QrController extends Controller
 
         return view('qr.public', [
             'mesin' => $mesin,
-            'lookupMethod' => $request->query('src') === 'manual' ? 'manual' : 'qr',
             ...$this->aksiUntuk($request->user(), $mesin, $shiftService),
         ]);
     }
@@ -85,7 +84,8 @@ class QrController extends Controller
             return [
                 'laporanBerjalan' => $laporanBerjalan,
                 'bolehLapor' => false,
-                'bolehCheckIn' => false,
+                'jadwalCheckIn' => null,
+                'memegangMesin' => false,
                 'diLuarLine' => false,
             ];
         }
@@ -98,26 +98,28 @@ class QrController extends Controller
             true
         );
 
+        $sesiAktif = $hakCheckIn ? $shiftService->activeSession($user) : null;
+
         return [
             'laporanBerjalan' => $laporanBerjalan,
             'bolehLapor' => $hakLapor && $diLineSendiri && !$laporanBerjalan,
-            'bolehCheckIn' => $hakCheckIn
-                && $diLineSendiri
-                && $this->checkInTerbuka($user, $shiftService),
+            'jadwalCheckIn' => $hakCheckIn && $diLineSendiri && !$sesiAktif
+                ? $this->jadwalCheckInTerbuka($user, $shiftService)
+                : null,
+            'memegangMesin' => $user->hasPermission('operator.machine_data')
+                && (int) $sesiAktif?->id_mesin === (int) $mesin->id_mesin,
             'diLuarLine' => ($hakLapor || $hakCheckIn) && !$diLineSendiri,
         ];
     }
 
-    private function checkInTerbuka(User $user, OperatorShiftService $shiftService): bool
+    /** Jadwal yang check in-nya terbuka dan belum pernah dipakai pengguna. */
+    private function jadwalCheckInTerbuka(User $user, OperatorShiftService $shiftService): ?array
     {
-        if ($shiftService->activeSession($user)) {
-            return false;
-        }
-
         $jadwal = $shiftService->checkInSchedule($user);
 
-        return $jadwal !== null
-            && $shiftService->sessionForSchedule($user, $jadwal) === null;
+        return $jadwal !== null && $shiftService->sessionForSchedule($user, $jadwal) === null
+            ? $jadwal
+            : null;
     }
 
     /**

@@ -4,6 +4,7 @@
 /* dan dialog konfirmasi ada di js/laporan.js.                  */
 /* ============================================================ */
 import { $, $$, icon, openPanel, chosenMachine, machineGroups, matchMachines } from './laporan';
+import { readToken, startCamera } from './pemindai';
 
 const number = new Intl.NumberFormat('id-ID');
 const percent = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 });
@@ -76,39 +77,6 @@ function initDataForm() {
 }
 
 /* ---------- Check in: pilih mesin atau pindai QR ---------- */
-const TOKEN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** QR mesin berisi alamat /qr/{token}; token saja juga diterima. */
-function readToken(value) {
-    const raw = String(value ?? '').trim();
-    if (TOKEN.test(raw)) return raw;
-
-    try {
-        return new URL(raw, location.href).pathname.match(/^\/qr\/([A-Za-z0-9-]{1,64})\/?$/)?.[1] ?? null;
-    } catch {
-        return null;
-    }
-}
-
-// html5-qrcode kadang menolak dengan teks, bukan objek Error.
-const errorName = (error) => error?.name ?? String(error).match(/\b(\w+Error)\b/)?.[1];
-
-function cameraMessage(error) {
-    switch (errorName(error)) {
-        case 'NotAllowedError':
-        case 'SecurityError':
-            return 'Izin kamera ditolak. Izinkan kamera di pengaturan browser, atau pilih mesin dari daftar.';
-        case 'NotFoundError':
-        case 'OverconstrainedError':
-            return 'Kamera tidak ditemukan di perangkat ini. Pilih mesin dari daftar.';
-        case 'NotReadableError':
-        case 'AbortError':
-            return 'Kamera sedang dipakai aplikasi lain. Tutup aplikasi itu, lalu coba lagi.';
-        default:
-            return 'Kamera tidak bisa dibuka. Coba lagi, atau pilih mesin dari daftar.';
-    }
-}
-
 function initCheckIn() {
     const form = $('.k-form');
     if (!form) return;
@@ -163,8 +131,7 @@ function initCheckIn() {
         const stop = async () => {
             const active = scanner;
             scanner = null;
-            try { await active?.stop(); } catch { /* sudah berhenti */ }
-            try { active?.clear(); } catch { /* elemen sudah dilepas */ }
+            await active?.stop();
         };
 
         const found = async (text) => {
@@ -205,40 +172,16 @@ function initCheckIn() {
             stop();
         }, 300);
 
-        if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-            say('Kamera hanya bisa dipakai lewat alamat HTTPS atau localhost. Pilih mesin dari daftar.', true);
-            retry.hidden = true;
-
-            return;
-        }
-        if (typeof window.Html5Qrcode === 'undefined') {
-            say('Pemindai gagal dimuat. Periksa koneksi, lalu muat ulang halaman.', true);
-            retry.hidden = true;
+        const result = await startCamera('pembaca-qr', found, 'pilih mesin dari daftar', open);
+        if (!result.stop) {
+            if (!open()) return;
+            say(result.message, true);
+            retry.hidden = !result.retry;
 
             return;
         }
 
-        const config = { fps: 10, qrbox: { width: 220, height: 220 }, aspectRatio: 1 };
-        const reader = new window.Html5Qrcode('pembaca-qr', { verbose: false });
-        let failure = null;
-        for (const camera of [{ facingMode: { exact: 'environment' } }, { facingMode: 'environment' }, { facingMode: 'user' }]) {
-            try {
-                await reader.start(camera, config, found, () => {});
-                failure = null;
-                break;
-            } catch (error) {
-                failure = error;
-                if (errorName(error) === 'NotAllowedError' || !open()) break;
-            }
-        }
-
-        if (failure) {
-            if (open()) say(cameraMessage(failure), true);
-
-            return;
-        }
-
-        scanner = reader;
+        scanner = result;
         if (open()) say('Arahkan kamera ke QR yang menempel di mesin.');
         else stop();
     };

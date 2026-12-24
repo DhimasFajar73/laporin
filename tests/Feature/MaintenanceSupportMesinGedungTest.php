@@ -66,30 +66,30 @@ class MaintenanceSupportMesinGedungTest extends TestCase
             ->assertOk();
 
         $response->assertSeeInOrder([
-            'Kode',
-            'Nama Mesin',
-            'Line',
-            'Gedung',
-            'Kondisi',
-            'Tanggal Instalasi',
+            '<th scope="col">Mesin</th>',
+            '<th scope="col">Line</th>',
+            '<th scope="col">Kondisi</th>',
+            '<th scope="col">Dipasang</th>',
             'Aksi',
-        ]);
+        ], false);
 
         $mesinA = $this->master['mesinA'];
         $response->assertSeeInOrder([
-            $mesinA->kode_mesin,
+            '<tbody>',
             $mesinA->nama_mesin,
-            $this->master['lineA']->kode_line,
+            $mesinA->kode_mesin,
+            $this->master['lineA']->nama_line_produksi,
             $this->master['gedungA']->nama_gedung,
-        ]);
+        ], false);
 
         $mesinC = $this->master['mesinC'];
         $response->assertSeeInOrder([
-            $mesinC->kode_mesin,
+            '<tbody>',
             $mesinC->nama_mesin,
-            $this->master['lineC']->kode_line,
+            $mesinC->kode_mesin,
+            $this->master['lineC']->nama_line_produksi,
             $this->master['gedungB']->nama_gedung,
-        ]);
+        ], false);
     }
 
     public function test_machine_without_gedung_renders_dash_without_error(): void
@@ -136,10 +136,8 @@ class MaintenanceSupportMesinGedungTest extends TestCase
 
         $response->assertSee('MC-TANPA-GDG')
             ->assertSee('Mesin Tanpa Gedung')
-            ->assertSee('LINE-TANPA-GDG')
-            ->assertSeeInOrder(['LINE-TANPA-GDG', '-', 'Baik'])
-            ->assertSee('MC-TANPA-LINE')
-            ->assertSee('Mesin Tanpa Line');
+            ->assertSeeInOrder(['<td>Line Tanpa Gedung<small>-</small></td>', 'Baik'], false)
+            ->assertSeeInOrder(['Mesin Tanpa Line', 'MC-TANPA-LINE', '<td>-<small>-</small></td>'], false);
     }
 
     public function test_index_gedung_dropdown_uses_actual_gedung_data(): void
@@ -155,7 +153,7 @@ class MaintenanceSupportMesinGedungTest extends TestCase
             ->assertOk();
 
         $response->assertSee('name="gedung"', false)
-            ->assertSee('Semua Gedung')
+            ->assertSee('Semua gedung')
             ->assertSee('Gedung A')
             ->assertSee('Gedung B')
             ->assertSee($gedungC->nama_gedung)
@@ -270,13 +268,13 @@ class MaintenanceSupportMesinGedungTest extends TestCase
             ->assertOk()
             ->assertSee($this->master['mesinA']->nama_mesin)
             ->assertDontSee($this->master['mesinC']->nama_mesin)
-            ->assertSee('title="Reset Filter"', false)
-            ->assertSee('href="' . route('mesin.index') . '"', false);
+            ->assertSee('aria-label="Hapus filter Gedung: Gedung A"', false)
+            ->assertSee('href="' . e(route('mesin.index', ['search' => 'Bubut', 'kondisi' => 'baik'])) . '"', false);
 
         $reset = $this->actingAs($this->support)
             ->get(route('mesin.index'))
             ->assertOk()
-            ->assertDontSee('title="Reset Filter"', false);
+            ->assertDontSee('Hapus filter');
 
         foreach (['mesinA', 'mesinB', 'mesinC'] as $key) {
             $reset->assertSee($this->master[$key]->nama_mesin);
@@ -299,7 +297,7 @@ class MaintenanceSupportMesinGedungTest extends TestCase
             ->assertOk();
 
         $response->assertSee('name="gedung"', false)
-            ->assertSee('Semua Gedung')
+            ->assertSee('Semua gedung')
             ->assertSee('Gedung A')
             ->assertSee('Gedung B')
             ->assertDontSee($gedungC->nama_gedung)
@@ -424,13 +422,13 @@ class MaintenanceSupportMesinGedungTest extends TestCase
                 false
             );
 
-        $response->assertSee('title="Reset Filter"', false)
-            ->assertSee('href="' . route('mesin.arsip') . '"', false);
+        $response->assertSee('aria-label="Hapus filter Gedung: Gedung B"', false)
+            ->assertSee('href="' . route('mesin.arsip', ['search' => 'ARSIPFILTER']) . '"', false);
 
         $reset = $this->actingAs($this->support)
             ->get(route('mesin.arsip'))
             ->assertOk()
-            ->assertDontSee('title="Reset Filter"', false)
+            ->assertDontSee('Hapus filter')
             ->assertSee('Arsip ARSIPFILTER 01')
             ->assertSee($arsipGedungA->nama_mesin)
             ->assertDontSee($aktifGedungB->nama_mesin);

@@ -28,9 +28,11 @@
 .l-tabs::-webkit-scrollbar { display: none; }
 .l-tabs a { display: flex; align-items: baseline; gap: 8px; line-height: 38px; padding: 0 14px; border-radius: 12px; color: #475569; font-weight: 500; white-space: nowrap; cursor: pointer; }
 .l-tabs a:hover { color: #0f172a; }
-.l-tabs a[aria-current] { background: #fff; color: #0f172a; font-weight: 600; }
+.l-tabs a[aria-current] { background: #0f172a; color: #fff; font-weight: 600; }
 .l-tabs small { color: #64748b; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.l-tabs [aria-current] small { color: #bef264; }
 .l-tabs :focus-visible { outline-offset: -2px; }
+.l-tabs [aria-current]:focus-visible { outline-color: #bef264; }
 .l-bar .push { margin-left: auto; display: flex; gap: 8px; }
 .l-filter { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
 .l-search { position: relative; flex: 1 1 260px; }
@@ -376,8 +378,7 @@ fieldset.l-field { border: 0; padding: 0; }
 @media (max-width: 639px) {
     .l-list .l-tabs { flex: none; width: calc(100% + 28px); margin: 0 -14px; padding: 0 14px; border-radius: 0; background: none; gap: 8px; }
     .l-list .l-tabs a { line-height: 40px; border-radius: 999px; background: #fff; }
-    .l-list .l-tabs a[aria-current] { background: #0f172a; color: #fff; }
-    .l-list .l-tabs [aria-current] small { color: #bef264; }
+    .l-list .l-tabs a[aria-current] { background: #0f172a; }
     .l-list .l-ftoggle { width: 44px; padding: 0; position: relative; }
     .l-ftoggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; }
     .l-ftoggle em { position: absolute; top: -6px; right: -6px; }

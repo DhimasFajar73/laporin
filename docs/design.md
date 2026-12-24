@@ -339,10 +339,10 @@ Tailwind default yang dipakai:
 
 ### 5.6 Halaman QR
 
-- Layout mandiri `layouts.qr`: tanpa sidebar dan header.
-- Latar `slate-100`, konten di tengah, logo di atas.
-- Lebar `max-w-4xl` untuk scanner dan `max-w-2xl` untuk informasi mesin.
-- Kartu mesin memakai header gradien `slate-900` ke `slate-700`.
+- Layout mandiri `layouts.qr`: tanpa sidebar dan header, dipakai hasil scan, Scan QR, dan cetak stiker.
+- Latar `slate-100`, satu kolom selebar maksimal 480 px (`.q`), logo di kiri atas dan nama pengguna di kanan.
+- Kartu mesin gelap `slate-900` dengan kode mesin 40 px, lalu tombol besar per tindakan (`<x-mesin.pilihan>`). Tindakan utama berwarna lime.
+- Halaman cetak mengganti section `kelas` menjadi `m-cetak` (lebar 900 px, tanpa baris logo).
 
 ---
 
@@ -394,7 +394,7 @@ Isi navbar bawah adalah Dashboard, paling banyak tiga menu terpenting, lalu tomb
 
 **Daftar laporan** (Operator, Leader, Teknisi, CEO) memakai komponen `<x-laporan.daftar>`:
 
-- Tab tahap dengan jumlah laporan, lalu pencarian dan filter.
+- Tab tahap dengan jumlah laporan, lalu pencarian dan filter. Tab aktif `slate-900` berteks putih dengan jumlah berwarna lime, sama di semua ukuran layar.
 - Mulai 1200 px berupa tabel; di bawahnya berupa kartu, dan filter dibuka lewat panel dari bawah. Filter aktif tampil sebagai chip yang bisa dihapus.
 - Di bawah 1440 px kolom pelengkap (kelas `.opt`) disembunyikan agar tabel tidak meluber.
 - Jika pemuatan lebih dari 350 ms, kerangka baris menggantikan isi daftar.
@@ -622,29 +622,23 @@ Komponen `x-avatar`:
 
 ### 7.16 Panel QR dan scanner
 
-**Panel QR (edit mesin):**
+**Stiker mesin** (`<x-mesin.stiker>`) tampil sama di halaman kelola, panel QR, pratinjau, dan kertas: logo, QR, kode, nama, lalu line dan gedung.
 
-- Kartu dengan header gelap dan ikon QR.
-- Alamat QR ditampilkan sebagai link biru yang bisa diputus.
-- Gambar QR dirender dengan `qrcodejs` dari CDN.
-- Tombol **Unduh PNG** dan **Cetak QR**.
-- Tombol **Regenerasi QR Code** dengan konfirmasinative.
-- Catatan keamanan: QR bukan pengganti autentikasi.
+- Gambar QR dirender `qrcodejs` dari CDN; jika gagal dimuat, stiker menampilkan pesan.
+- Daftar mesin membuka stiker lewat panel dengan tombol **Unduh** dan **Cetak stiker**.
+- **Buat QR baru** memakai dialog konfirmasi merah karena stiker lama langsung tidak berlaku.
+- Cetak: enam stiker per lembar A4. Cetak satu mesin langsung membuka dialog cetak, kecuali APP_URL hanya bisa dibuka dari komputer ini; peringatannya tampil merah.
 
 **Scanner:**
 
-- Halaman `/scan` memakai kamera belakang, tombol mulai/berhenti, dan area video.
-- Tombol retry muncul jika kamera gagal.
-- Input manual selalu tersedia sebagai fallback.
-- Pesan error menjelaskan kebutuhan HTTPS/localhost.
-- Library scanner dimuat dari CDN; jika gagal, arahkan ke pencarian manual.
+- Halaman `/scan` memakai kamera belakang dengan satu tombol **Nyalakan/Matikan kamera**.
+- Isian kode mesin selalu tersedia di bawah kamera.
+- Kamera dan pesan galatnya (izin, HTTPS/localhost, kamera dipakai aplikasi lain) ada di `resources/js/pemindai.js`, dipakai bersama halaman Check In.
 
 ### 7.17 Dialog konfirmasi
 
-Halaman laporan dan halaman kerja Operator memakai `<dialog>` bergaya aplikasi (`resources/js/laporan.js`) untuk verifikasi, pengalihan teknisi, dan check out. Isinya menyebut akibat tindakan. Halaman lain masih memakai `window.confirm()` native untuk:
+Halaman laporan, halaman kerja Operator, dan halaman mesin memakai `<dialog>` bergaya aplikasi (`resources/js/laporan.js`) untuk verifikasi, pengalihan teknisi, check out, ganti QR, serta arsip mesin. Isinya menyebut akibat tindakan. Halaman lain masih memakai `window.confirm()` native untuk:
 
-- Regenerasi QR.
-- Arsipkan/pulihkan mesin.
 - Hapus foto profil.
 
 ### 7.18 Halaman error 403
@@ -884,12 +878,12 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 
 ### 11.11 Mesin
 
-- Daftar mesin dengan filter search, gedung, line, kondisi.
-- Tabel: kode, nama, line, kondisi, tanggal instalasi, aksi.
-- Form tambah/edit.
-- Panel QR di halaman edit.
-- Arsip mesin dengan tombol pulihkan.
-- Tombol arsip hanya jika punya `mesin.delete`.
+- Daftar: tab kondisi dengan jumlah (mengikuti pencarian dan gedung), pencarian, dan filter gedung. Kartu di bawah 1200 px.
+- Kolom: mesin (nama dan kode), line dan gedung, kondisi, tanggal dipasang, tombol QR dan Riwayat.
+- Kelola mesin: kartu gelap dengan stiker, form data, tiga kerusakan terakhir, ganti QR, dan arsip. Tombol arsip hanya jika punya `mesin.delete`.
+- Tambah mesin: form dengan pratinjau stiker yang mengikuti isian. Line dikelompokkan per gedung.
+- Arsip: daftar dengan tombol **Kembalikan**.
+- Riwayat kerusakan: tiga kartu ringkasan, tab periode, dan batang pembanding jumlah kerusakan. Laporan yang ditolak Leader tidak dihitung.
 
 ### 11.12 Master Data
 
@@ -957,11 +951,13 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 
 ### 11.18 QR publik dan scanner
 
-- QR publik: kartu mesin dengan header gelap, kode mesin, nama, line, gedung, kondisi, tanggal instalasi.
-- Tombol **Laporkan Kerusakan Mesin Ini** jika punya `laporan.create`.
-- Tombol **Edit Data Mesin** jika punya `mesin.update`.
-- Guest diarahkan login.
-- Scanner: area kamera, kontrol mulai/berhenti, retry, input manual.
+- Kartu gelap: kode mesin, nama, line, gedung, dan kondisi.
+- Operator di line sendiri: **Check in di mesin ini** (utama, saat check in terbuka) dan **Laporkan kerusakan**. Pemegang mesin mendapat **Isi data mesin**.
+- Mesin yang sudah dilaporkan menampilkan kotak kuning berisi waktu dan status; tautan laporan hanya untuk yang berhak.
+- Operator dari line lain mendapat penjelasan, bukan tombol.
+- **Kelola mesin** jika punya `mesin.update`, **Riwayat kerusakan** jika punya `mesin.read`.
+- Tamu melihat **Masuk ke LaporIN** dan kembali ke mesin yang sama setelah login. Isi laporan tidak ditampilkan.
+- QR tidak dikenal: penjelasan, **Scan ulang**, dan **Ke Dashboard**.
 - Semua scan dan lookup dicatat.
 
 ### 11.19 Error
@@ -997,10 +993,10 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 | Tab, filter, dan tahap laporan | `app/Support/DaftarLaporan.php`, `app/Support/TahapLaporan.php` |
 | Halaman leader | `resources/views/leader/*` |
 | Halaman teknisi | `resources/views/teknisi/*` |
-| Halaman mesin | `resources/views/mesin/*` |
+| Halaman mesin dan QR | `resources/views/mesin/*`, `resources/views/qr/*`, `resources/views/components/mesin/*`, `resources/css/mesin.css`, `resources/js/mesin.js`, `resources/js/pemindai.js` |
+| Tab, pencarian, dan filter daftar | `resources/views/components/laporan/saringan.blade.php` |
 | Master data | `resources/views/master/*` |
 | CEO | `resources/views/ceo/*` |
-| QR | `resources/views/qr/*` |
 | Audit log | `resources/views/system/audit-log/*` |
 | Error 403 | `resources/views/errors/403.blade.php` |
 
@@ -1020,16 +1016,16 @@ Bagian ini penting agar perubahan berikutnya tidak menambah variasi baru.
 
 1. **Dua lapis styling hidup berdampingan.** Utility Tailwind modern dan class legacy (`.btn`, `.card`, `.badge`, `.alert`, `.stats-grid`) sama-sama ada. Halaman baru sebaiknya memakai utility Tailwind dan token `brand`, bukan class legacy.
 2. **Warna status harus dari `Formatter`.** Dashboard dan halaman laporan sudah memakainya; jangan menulis warna status langsung di view.
-3. **Warna `maintenance` berbeda.** `Formatter` memakai indigo; halaman QR memakai biru. Pilih satu acuan.
+3. **Warna kondisi mesin** diambil dari `Formatter::kondisiMesinBadge()`, termasuk indigo untuk `maintenance` di halaman QR.
 4. **Dashboard memakai satu view dinamis.** `DashboardController` selalu mengembalikan `dashboard.dynamic`; tidak ada view dashboard terpisah per role. Variasi tampilan ditangani oleh kondisi permission dan flag `isLeader` di dalam view tersebut. View dashboard lama sudah dihapus saat perapian.
 5. **Halaman error 403 memakai class legacy.** Tampilannya berbeda dari halaman kerja modern. Kandidat untuk diseragamkan.
 6. **Pagination belum konsisten.** Daftar laporan dan notifikasi sudah menampilkan navigasi halaman; periksa halaman daftar lain yang memakai `paginate()`.
-7. **Dua gaya konfirmasi.** Halaman laporan dan halaman kerja Operator memakai `<dialog>`; halaman lain masih `window.confirm()` sampai didesain ulang.
+7. **Dua gaya konfirmasi.** Halaman laporan, halaman kerja Operator, dan halaman mesin memakai `<dialog>`; halaman lain masih `window.confirm()` sampai didesain ulang.
 8. **Judul halaman memakai dua pola.** Sebagian halaman memakai header (`@yield('heading')`), sebagian menyembunyikan header dan memakai hero sendiri (`hide_header`). Pastikan halaman baru memilih salah satu dengan sadar.
 9. **`data-split` menyembunyikan judul sebelum GSAP siap.** Jika GSAP gagal dimuat (CDN diblokir), judul bisa tetap tersembunyi. Perlu fallback `visibility` berbasis `no-js` atau timeout.
 10. **Ketergantungan CDN.** Alpine, Lucide, GSAP, Lenis, font Inter, dan library QR/scanner dimuat dari CDN. Ikon kerangka dan dashboard sudah tersimpan di proyek. Untuk lingkungan pabrik dengan internet terbatas, pertimbangkan bundling lokal.
 11. **Aksesibilitas grafik.** Donat dashboard sudah disertai legenda angka, tetapi grafik lain belum memiliki deskripsi tekstual alternatif; tambahkan ringkasan atau tabel data jika grafik menjadi sumber informasi utama.
-12. **Dua gaya dan dua set ikon.** Kerangka, dashboard, halaman laporan, dan halaman kerja Operator (termasuk Jadwal Saya dan Hasil Produksi) memakai gaya baru dengan Phosphor; halaman lain masih bergaya lama dengan Lucide sampai didesain ulang.
+12. **Dua gaya dan dua set ikon.** Kerangka, dashboard, halaman laporan, halaman kerja Operator (termasuk Jadwal Saya dan Hasil Produksi), serta halaman mesin dan QR memakai gaya baru dengan Phosphor; halaman lain masih bergaya lama dengan Lucide sampai didesain ulang.
 13. **Kontras teks sekunder.** `slate-400` pada latar putih sebaiknya dibatasi untuk metadata, bukan paragraf penting.
 
 ---

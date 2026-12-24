@@ -52,10 +52,10 @@ class MesinController extends Controller
      * Filter daftar mesin, dipakai juga oleh cetak QR massal agar hasil
      * cetak sama dengan yang tampil di daftar.
      */
-    private function filteredMesinQuery(Request $request)
+    private function filteredMesinQuery(Request $request, bool $denganKondisi = true)
     {
         $search = trim((string) $request->input('search', ''));
-        $kondisi = $request->input('kondisi');
+        $kondisi = $denganKondisi ? $request->input('kondisi') : null;
         $gedungId = $request->filled('gedung')
             ? (int) $request->input('gedung')
             : null;
@@ -78,7 +78,14 @@ class MesinController extends Controller
 
         $gedungs = Gedung::orderBy('nama_gedung')->get();
 
-        return view('mesin.index', compact('mesin', 'gedungs'));
+        // Jumlah pada tab mengikuti pencarian dan gedung, bukan kondisi terpilih.
+        $jumlahKondisi = $this->filteredMesinQuery($request, false)
+            ->toBase()
+            ->selectRaw('kondisi_mesin, count(*) as jumlah')
+            ->groupBy('kondisi_mesin')
+            ->pluck('jumlah', 'kondisi_mesin');
+
+        return view('mesin.index', compact('mesin', 'gedungs', 'jumlahKondisi'));
     }
 
 
@@ -208,9 +215,16 @@ class MesinController extends Controller
             ->orderBy('nama_line_produksi')
             ->get();
 
+        // Sama dengan Riwayat Kerusakan: laporan yang ditolak Leader tidak ikut.
+        $kerusakanTerakhir = $mesin->laporan()
+            ->where('status_laporan', '!=', 'ditolak_leader')
+            ->latest('tanggal_lapor')
+            ->take(3)
+            ->get();
+
         return view(
             'mesin.edit',
-            compact('mesin', 'lines')
+            compact('mesin', 'lines', 'kerusakanTerakhir')
         );
     }
 

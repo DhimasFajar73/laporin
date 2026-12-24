@@ -112,7 +112,7 @@ function openFilterPanel() {
         return `<fieldset><legend>${esc(select.getAttribute('aria-label'))}</legend><div class="l-chips">${chips.join('')}</div></fieldset>`;
     });
 
-    openPanel('Filter laporan', groups.join(''), '<button type="button" class="l-btn" data-panel-hapus>Hapus</button><button type="button" class="l-btn dark" data-tutup data-panel-jumlah></button>');
+    openPanel('Filter', groups.join(''), '<button type="button" class="l-btn" data-panel-hapus>Hapus</button><button type="button" class="l-btn dark" data-tutup data-panel-jumlah></button>');
     updatePanelCount();
 }
 
@@ -120,8 +120,8 @@ function updatePanelCount() {
     const button = panel?.open && $('[data-panel-jumlah]', panel);
     if (!button) return;
 
-    const total = Number($('.l-daftar').dataset.total);
-    button.textContent = total ? `Tampilkan ${total} laporan` : 'Tidak ada yang cocok';
+    const { total, satuan = 'laporan' } = $('.l-daftar').dataset;
+    button.textContent = Number(total) ? `Tampilkan ${total} ${satuan}` : 'Tidak ada yang cocok';
 }
 
 function revealActiveTab() {
@@ -213,6 +213,12 @@ const text = (form, name) => form.elements[name]?.value.trim() ?? '';
 const invalidCount = (value) => !/^\d+$/.test(value) || Number(value) > 1000000;
 
 const RULES = {
+    mesin: (form) => [
+        ['kode_mesin', text(form, 'kode_mesin') ? '' : 'Kode mesin wajib diisi.'],
+        ['nama_mesin', text(form, 'nama_mesin') ? '' : 'Nama mesin wajib diisi.'],
+        ['id_line_produksi', text(form, 'id_line_produksi') ? '' : 'Pilih line produksi.'],
+    ],
+    'cari-mesin': (form) => [['kode_mesin', text(form, 'kode_mesin') ? '' : 'Ketik kode mesin dulu.']],
     ambil: (form) => [['password', form.elements.password.value ? '' : 'Masukkan password akun Anda.']],
     verifikasi: (form) => [
         ['hasil_verifikasi', text(form, 'hasil_verifikasi') ? '' : 'Pilih setujui atau tolak.'],
@@ -233,7 +239,6 @@ const RULES = {
         ['alasan', text(form, 'alasan') ? '' : 'Tulis alasan pengalihan.'],
     ],
     checkin: (form) => [['id_mesin', text(form, 'id_mesin') ? '' : 'Pilih mesin dulu.', $('[data-buka-mesin]', form)]],
-    checkout: () => [],
     'data-mesin': (form) => {
         const production = text(form, 'jumlah_produksi');
         const reject = form.elements.jumlah_reject;
@@ -248,6 +253,22 @@ const RULES = {
 };
 
 const CONFIRMATIONS = {
+    'ganti-qr': (form) => ({
+        title: 'Buat QR baru?',
+        body: `Stiker lama di ${form.dataset.nama} langsung tidak berlaku. Siapkan untuk mencetak dan menempel stiker baru.`,
+        button: 'Buat QR baru',
+        danger: true,
+    }),
+    'arsip-mesin': (form) => ({
+        title: 'Arsipkan mesin ini?',
+        body: `${form.dataset.nama} hilang dari daftar. Riwayat kerusakannya tetap tersimpan.`,
+        button: 'Arsipkan',
+    }),
+    'kembalikan-mesin': (form) => ({
+        title: 'Kembalikan mesin ini?',
+        body: `${form.dataset.nama} muncul lagi di daftar mesin dan QR-nya berlaku kembali.`,
+        button: 'Kembalikan',
+    }),
     verifikasi: (form) => {
         const approve = text(form, 'hasil_verifikasi') === 'disetujui';
         const first = form.dataset.jenis === 'awal';
@@ -292,39 +313,40 @@ async function serverReachable() {
 }
 
 function initForms() {
-    $$('form[data-periksa]').forEach((form) => {
+    $$('form[data-periksa]').forEach((form) => { form.noValidate = true; });
+
+    // Dipasang di document karena isi daftar bisa diganti live-search. Fase
+    // capture mendahului pencegah kirim ganda di layout, yang tugasnya
+    // diambil alih oleh setSending().
+    document.addEventListener('submit', async (event) => {
+        const form = event.target;
         const kind = form.dataset.periksa;
-        form.noValidate = true;
+        if (!kind) return;
 
-        // Fase capture mendahului pencegah kirim ganda di layout, yang
-        // tugasnya diambil alih oleh setSending().
-        document.addEventListener('submit', async (event) => {
-            if (event.target !== form) return;
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        if (form.hasAttribute('data-mengirim')) return;
+        if (!(kind === 'laporan' ? form.periksaLaporan() : report(form, RULES[kind]?.(form) ?? []))) return;
+        if (CONFIRMATIONS[kind] && !(await confirmDialog(CONFIRMATIONS[kind](form)))) return;
 
-            event.stopImmediatePropagation();
-            event.preventDefault();
-            if (form.hasAttribute('data-mengirim')) return;
-            if (!(kind === 'laporan' ? form.periksaLaporan() : report(form, RULES[kind](form)))) return;
-            if (CONFIRMATIONS[kind] && !(await confirmDialog(CONFIRMATIONS[kind](form)))) return;
+        setSending(form, true);
+        if (!(await serverReachable())) {
+            setSending(form, false);
+            toast(form.dataset.draf ? 'Belum terkirim' : 'Belum tersimpan', form.dataset.draf
+                ? 'Isian Anda tersimpan sebagai draf di perangkat ini. Kirim lagi setelah koneksi kembali.'
+                : 'Coba lagi setelah koneksi kembali.');
 
-            setSending(form, true);
-            if (!(await serverReachable())) {
-                setSending(form, false);
-                toast(form.dataset.draf ? 'Belum terkirim' : 'Belum tersimpan', form.dataset.draf
-                    ? 'Isian Anda tersimpan sebagai draf di perangkat ini. Kirim lagi setelah koneksi kembali.'
-                    : 'Coba lagi setelah koneksi kembali.');
+            return;
+        }
 
-                return;
-            }
+        form.submit();
+        setTimeout(() => setSending(form, false), 60000);
+    }, true);
 
-            form.submit();
-            setTimeout(() => setSending(form, false), 60000);
-        }, true);
-
-        // Pesan hilang begitu isian yang bersangkutan diperbaiki.
-        form.addEventListener('input', (event) => {
-            if (event.target.name && !event.target.name.endsWith('[]')) setError(form, event.target.name, '');
-        });
+    // Pesan hilang begitu isian yang bersangkutan diperbaiki.
+    document.addEventListener('input', ({ target }) => {
+        const form = target.closest('form[data-periksa]');
+        if (form && target.name && !target.name.endsWith('[]')) setError(form, target.name, '');
     });
 
     // Kembali lewat tombol peramban memulihkan halaman apa adanya.

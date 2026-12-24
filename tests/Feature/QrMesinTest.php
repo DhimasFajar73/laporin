@@ -8,6 +8,7 @@ use App\Models\LaporanKerusakan;
 use App\Models\Mesin;
 use App\Models\QrScanLog;
 use App\Models\User;
+use App\Support\Formatter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\Support\BuildsLaporinData;
@@ -76,8 +77,9 @@ class QrMesinTest extends TestCase
         $this->get($this->qrPath())
             ->assertOk()
             ->assertSee($this->mesin->kode_mesin)
-            ->assertSee('Login untuk Melaporkan Kerusakan')
-            ->assertDontSee('Mesin ini sudah dilaporkan');
+            ->assertSee('Masuk ke LaporIN')
+            ->assertSee('Untuk check in atau melaporkan kerusakan')
+            ->assertDontSee('Kerusakan sudah dilaporkan');
 
         $this->assertSame(1, QrScanLog::where('hasil', QrScanLog::HASIL_BERHASIL)->count());
     }
@@ -88,22 +90,22 @@ class QrMesinTest extends TestCase
 
         $this->get($this->qrPath())
             ->assertOk()
-            ->assertSee('Mesin ini sudah dilaporkan')
+            ->assertSee('Kerusakan sudah dilaporkan')
             ->assertSee($laporan->statusLabel())
-            ->assertSee($laporan->tanggal_lapor->format('d M Y, H:i'))
-            ->assertSee('Login ke LaporIN')
-            ->assertDontSee('Login untuk Melaporkan Kerusakan')
+            ->assertSee(Formatter::tanggal($laporan->tanggal_lapor))
+            ->assertSee('Masuk ke LaporIN')
+            ->assertDontSee('Untuk check in atau melaporkan kerusakan')
             ->assertDontSee('LPN-UJI-QR')
             ->assertDontSee('Uji QR.')
-            ->assertDontSee($this->operator->nama)
+            ->assertDontSee($this->operator->nama_user)
             ->assertDontSee(route('laporan.show', $laporan->id_laporan_kerusakan));
 
         foreach (['selesai', 'ditolak_leader'] as $status) {
             $laporan->update(['status_laporan' => $status]);
 
             $this->get($this->qrPath())
-                ->assertSee('Login untuk Melaporkan Kerusakan')
-                ->assertDontSee('Mesin ini sudah dilaporkan');
+                ->assertSee('Untuk check in atau melaporkan kerusakan')
+                ->assertDontSee('Kerusakan sudah dilaporkan');
         }
     }
 
@@ -116,7 +118,7 @@ class QrMesinTest extends TestCase
         $this->actingAs($this->operator)->get($this->qrPath())
             ->assertOk()
             ->assertSee(route('laporan.create', ['mesin' => $this->mesin->id_mesin]))
-            ->assertDontSee('Check In di Mesin Ini');
+            ->assertDontSee('Check in di mesin ini');
 
         $jadwal = JadwalRotasiShift::create([
             'nama_jadwal' => 'Rotasi Uji',
@@ -135,12 +137,18 @@ class QrMesinTest extends TestCase
             'status_aktif' => true,
         ]);
 
-        $this->get($this->qrPath())->assertSee($checkInUrl);
+        $this->get($this->qrPath())
+            ->assertSee($checkInUrl)
+            ->assertSee('ditutup pukul')
+            ->assertDontSee('Isi data mesin');
         $this->get($checkInUrl)->assertOk()->assertSee('Mesin hasil scan QR berhasil dipilih');
 
         $this->post(route('operator.checkin.store'), ['id_mesin' => $this->mesin->id_mesin])
             ->assertSessionHasNoErrors();
-        $this->get($this->qrPath())->assertDontSee('Check In di Mesin Ini');
+        $this->get($this->qrPath())
+            ->assertDontSee('Check in di mesin ini')
+            ->assertSee('Isi data mesin')
+            ->assertSee(route('operator.machine-data.index'));
     }
 
     public function test_running_report_replaces_report_button(): void
@@ -149,20 +157,20 @@ class QrMesinTest extends TestCase
 
         $this->actingAs($this->operator)->get($this->qrPath())
             ->assertOk()
-            ->assertSee('Mesin ini sudah dilaporkan')
+            ->assertSee('Kerusakan sudah dilaporkan')
             ->assertSee($laporan->statusLabel())
             ->assertSee(route('laporan.show', $laporan->id_laporan_kerusakan))
-            ->assertDontSee('Laporkan Kerusakan Mesin Ini');
+            ->assertDontSee('Laporkan kerusakan');
 
         // Data Entry tidak berhak membuka laporan, jadi hanya melihat status.
         $this->actingAs($this->makeUser('Data Entry'))->get($this->qrPath())
-            ->assertSee('Mesin ini sudah dilaporkan')
+            ->assertSee('Kerusakan sudah dilaporkan')
             ->assertDontSee('LPN-UJI-QR');
 
         $laporan->update(['status_laporan' => 'selesai']);
         $this->actingAs($this->operator)->get($this->qrPath())
-            ->assertSee('Laporkan Kerusakan Mesin Ini')
-            ->assertDontSee('Mesin ini sudah dilaporkan');
+            ->assertSee('Laporkan kerusakan')
+            ->assertDontSee('Kerusakan sudah dilaporkan');
     }
 
     public function test_operator_from_another_line_gets_explanation_instead_of_buttons(): void
@@ -172,20 +180,19 @@ class QrMesinTest extends TestCase
 
         $this->actingAs($other)->get($this->qrPath())
             ->assertOk()
-            ->assertSee('bukan di line penempatan Anda')
-            ->assertDontSee('Laporkan Kerusakan Mesin Ini')
-            ->assertDontSee('Check In di Mesin Ini');
+            ->assertSee('Mesin ini di luar line Anda')
+            ->assertDontSee('Laporkan kerusakan')
+            ->assertDontSee('Check in di mesin ini');
     }
 
-    public function test_manual_lookup_is_labelled_and_logged_once(): void
+    public function test_manual_lookup_opens_machine_and_is_logged_once(): void
     {
         $response = $this->actingAs($this->operator)
             ->post(route('qr.handle.manual'), ['kode_mesin' => strtolower($this->mesin->kode_mesin)]);
 
         $this->get($response->headers->get('Location'))
             ->assertOk()
-            ->assertSee('Pencarian kode mesin')
-            ->assertDontSee('Hasil pemindaian QR Code');
+            ->assertSee($this->mesin->kode_mesin);
 
         $this->assertSame(1, QrScanLog::count());
         $this->assertSame(QrScanLog::ACTION_MANUAL_LOOKUP, QrScanLog::first()->action);

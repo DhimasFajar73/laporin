@@ -9,6 +9,7 @@ import { initShell } from './shell';
 import { initDashboard } from './dashboard';
 import { initLaporan } from './laporan';
 import { initKerja } from './kerja';
+import { initMesin } from './mesin';
 
 window.Pusher = Pusher;
 
@@ -19,6 +20,7 @@ initShell();
 initDashboard();
 initLaporan();
 initKerja();
+initMesin();
 
 window.Echo = new Echo({
     broadcaster: 'reverb',

@@ -5,17 +5,20 @@ namespace App\Http\Controllers;
 use App\Models\Gedung;
 use App\Models\LaporanKerusakan;
 use App\Models\Mesin;
+use App\Support\DaftarLaporan;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 
 class RiwayatKerusakanMesinController extends Controller
 {
     private const PERIODE = [
-        7 => '1 Minggu',
-        30 => '1 Bulan',
-        90 => '3 Bulan',
-        365 => '1 Tahun',
+        7 => '7 hari',
+        30 => '30 hari',
+        90 => '3 bulan',
+        365 => '1 tahun',
     ];
+
+    private const PERIODE_BAWAAN = 30;
 
     /**
      * Mesin yang rusak dalam periode, dari yang paling sering.
@@ -60,7 +63,7 @@ class RiwayatKerusakanMesinController extends Controller
             'mesin' => $mesin,
             'ringkasan' => $ringkasan,
             'periode' => $periode,
-            'pilihanPeriode' => self::PERIODE,
+            'tabPeriode' => DaftarLaporan::periode($periode, self::PERIODE, self::PERIODE_BAWAAN),
             'gedungs' => Gedung::orderBy('nama_gedung')->get(),
         ]);
     }
@@ -94,7 +97,7 @@ class RiwayatKerusakanMesinController extends Controller
     {
         $periode = $request->integer('periode');
 
-        return array_key_exists($periode, self::PERIODE) ? $periode : 30;
+        return array_key_exists($periode, self::PERIODE) ? $periode : self::PERIODE_BAWAAN;
     }
 
     /**
