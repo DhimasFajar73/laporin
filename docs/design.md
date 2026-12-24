@@ -562,7 +562,7 @@ Alert validasi dapat berisi daftar error. Alert lockout login memiliki timer hit
 - Semua notifikasi melayang berada dalam satu tumpukan `.toast-stack` di tengah atas, lebar maksimal 400 px (mobile: selebar layar dengan margin), agar tidak menutup status dan tombol di kanan.
 - Latar gelap `#0f172a`, teks putih, radius 12 px, shadow besar.
 - Varian sukses/error/warning mengubah latar.
-- Animasi masuk `toast-slide-in` 0,3 detik; hilang otomatis setelah 4,5 detik.
+- Masuk dari atas 0,9 detik dan keluar 0,5 detik (`gerak.css`); hilang otomatis setelah 4,5 detik.
 - Dipakai untuk event `LaporanUpdated` melalui Echo.
 
 ### 7.11 Timeline
@@ -654,10 +654,11 @@ Halaman laporan, halaman kerja Operator, halaman mesin, halaman user, dan halama
 
 ### 8.1 Library
 
-- Dashboard tidak memakai GSAP atau Lenis; hanya transisi CSS pada kerangka.
+- **Halaman bergaya baru** memakai satu lapisan sendiri: `resources/css/gerak.css` dan `resources/js/gerak.js`, tanpa GSAP. Hanya `opacity`, `transform`, dan `clip-path` yang dianimasikan (kecuali tinggi `<details>`).
+- **Kecepatan** diatur di satu tempat, `--k` di `gerak.css`. Nilainya 2,5 (makin besar makin lambat). `--kj` ikut dihitung dari `--k` dan melambat separuhnya untuk jeda, tombol, tab, dan pindah halaman.
 - **GSAP 3.12.5** + **ScrollTrigger** dari CDN.
-- **Lenis 1.1.20** untuk smooth scroll.
-- Dimuat melalui `resources/views/partials/motion.blade.php` pada landing, laporan, leader, teknisi, mesin, notifikasi, dan profil.
+- **Lenis 1.1.20** untuk scroll halus, 1,15 detik. Di dalam aplikasi dibundel lewat npm dan dijalankan `gerak.js`; panel, dialog, dan kotak yang bergulir sendiri memakai scroll bawaan.
+- GSAP dan Lenis dari CDN dimuat melalui `resources/views/partials/motion.blade.php` pada landing dan halaman bergaya lama.
 - Landing page memakai partial yang sama dan menambahkan skrip scroll halus ke anchor.
 
 ### 8.2 Atribut animasi
@@ -674,8 +675,12 @@ Aturan penting: elemen `data-split` disembunyikan (`visibility: hidden`) sampai 
 
 ### 8.3 Interaksi lain
 
+- **Pindah halaman:** isi berganti halus dan tanda menu aktif bergeser (View Transitions). `@view-transition` ditulis langsung di `<head>` `layouts/app`, karena dari berkas CSS terbaca terlambat dan transisinya batal. Browser yang belum mendukung berpindah seperti biasa.
+- **Kartu dan baris:** muncul bertahap saat dibuka dan saat digulir; batang terisi dari kiri dan angka kartu statistik naik. Isi disembunyikan sampai skrip siap, paling lama 1,5 detik.
+- **Tab:** latar gelap bergeser ke tab yang dipilih. Teks tab aktif selalu putih dengan angka lime.
+- **Panel dan dialog:** masuk dan keluar halus; di ponsel panel naik dari bawah.
 - **Sidebar collapse:** transisi lebar 0,24 detik; ikon panah berputar 180°. Terbuka 60 ms setelah kursor mendekat, tertutup 160 ms setelah pergi.
-- **Menu ponsel:** naik dari bawah 0,25 detik + backdrop; body `overflow: hidden`.
+- **Menu ponsel:** naik dari bawah 0,95 detik + backdrop; body `overflow: hidden`.
 - **Kartu statistik:** hover naik 4 px, ikon membesar (`scale-110`), shadow naik.
 - **Tombol:** hover translate/naik, ikon panah bergeser.
 - **Jam realtime:** teks `tabular-nums`, selalu WIB.
@@ -893,14 +898,15 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 - **Import Excel:** cukup kolom Nama dan Role. Baris yang benar langsung masuk; baris yang kosong atau salah disimpan (terenkripsi) dan dilengkapi di halaman yang sama tanpa import ulang. Hanya pengimpornya yang bisa melihat baris itu.
 - **Arsip User:** menu sendiri, dengan pencarian, filter role, dan tombol Kembalikan.
 - **Pengaturan NIK:** awalan dan jumlah angka, dengan pratinjau tiga NIK berikutnya saat diketik.
-- **Role & Hak Akses:** daftar role, form nama/deskripsi, pilihan profil dan permission, counter token, serta penanda terkunci untuk role milik akun yang sedang login.
-- **Gedung/Line:** daftar dan form CRUD.
+- **Role & Hak Akses:** kartu per role berisi bagian yang bisa dibuka dan jumlah user. Formnya berisi profil siap pakai, izin per bagian, dan ringkasan "Role ini bisa membuka". Izin dari profil bergembok; menyalakan Tambah, Ubah, atau Hapus ikut menyalakan Lihat (`HakAkses::lengkapi`). Saat mengubah role, izin yang ditambah dan dicabut disebutkan beserta jumlah user yang terkena, dan mencabut izin meminta konfirmasi. Role tanpa izin Dashboard diberi peringatan. Role sendiri hanya bisa dilihat; role yang dipakai, termasuk oleh user di arsip, tidak bisa dihapus.
+- **Gedung:** kartu per gedung berisi line dan jumlah mesinnya; tambah dan ubah lewat panel.
+- **Line Produksi:** tabel (kartu di layar kecil) dengan filter gedung; panel ubah menampilkan jumlah mesin dan orang. Line yang masih punya mesin atau orang, atau sudah punya riwayat, tidak bisa dihapus.
 - **Shift:** satu halaman; tambah dan ubah lewat panel. Tiap shift digambar sebagai pita 24 jam dengan garis jam sekarang; shift malam terbelah di pukul 00:00. Warnanya delapan pilihan atau bebas lewat **Pilih sendiri**. Shift yang dipakai grup aktif tidak bisa dinonaktifkan; yang dipakai grup mana pun atau sudah punya riwayat tidak bisa dihapus.
 - **Rotasi Shift:** kartu per grup berisi shift hari ini, pergantian berikutnya, dan satu putaran penuh (`<x-jadwal.siklus>`). Operator yang belum punya jadwal disebut di atasnya karena tidak bisa check in.
 - **Satu grup:** anggota, empat minggu ke depan, dan hapus grup. Anggota mengikuti giliran grup sejak tanggal mulai ikutnya. Satu orang hanya boleh ada di satu grup aktif.
 - **Buat grup / Ubah jadwal:** urutan shift, pola kerja dan libur, dan hari pertama giliran, dengan pratinjau 28 hari. Bila giliran anggota hari ini ikut berubah, peringatan merah muncul dan simpan meminta konfirmasi.
 - **Kalender Jadwal:** grup per tujuh hari, bisa digeser per minggu. Memilih hari menampilkan siapa yang masuk di tiap shift; mencari orang menampilkan jadwal orang itu.
-- **Audit Log:** filter search/aksi/tabel/user/tanggal, tabel, detail before/after, export CSV.
+- **Audit Log:** kalimat "siapa melakukan apa" yang dikelompokkan per hari, selalu terbaru dulu. Tab Semua, Berhasil, dan Gagal; filter waktu, bagian, aktivitas, role, dan orang. Detail memakai panel berisi nilai sebelum dan sesudah, perangkat, dan tombol ke aktivitas sebelum atau sesudahnya. Export CSV mengikuti filter.
 
 ### 11.13 Notifikasi
 
@@ -985,7 +991,7 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 | Ikon Phosphor | `resources/icons/phosphor.php`, `app/Support/Phosphor.php`, `resources/views/components/ph.blade.php` |
 | Layout login | `resources/views/layouts/guest.blade.php` |
 | Layout QR | `resources/views/layouts/qr.blade.php` |
-| Animasi GSAP/Lenis | `resources/views/partials/motion.blade.php` |
+| Animasi dan scroll halus | `resources/css/gerak.css`, `resources/js/gerak.js`; landing dan halaman lama: `resources/views/partials/motion.blade.php` |
 | Toast realtime dan refresh statistik | `resources/js/app.js` |
 | Komponen avatar | `resources/views/components/avatar.blade.php` |
 | Pagination sederhana | `resources/views/pagination/simple.blade.php` |
@@ -1004,9 +1010,9 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 | Halaman user dan Pengaturan NIK | `resources/views/master/users/*`, `resources/views/master/pengaturan-nik/*`, `resources/views/components/user/*`, `resources/css/users.css`, `resources/js/users.js` |
 | Shift, rotasi, dan kalender jadwal | `resources/views/master/{shifts,shift-rotation,kalender-jadwal}/*`, `resources/views/components/jadwal/*`, `resources/css/jadwal.css`, `resources/js/jadwal.js`, `app/Support/GiliranGrup.php`, `app/Services/ShiftRotationService.php` |
 | Tab, pencarian, dan filter daftar | `resources/views/components/laporan/saringan.blade.php` |
-| Master data | `resources/views/master/*` |
+| Gedung, line, dan role | `resources/views/master/{gedung,line,roles}/*`, `resources/views/components/master/*`, `resources/css/master.css`, `resources/js/master.js`, `app/Support/HakAkses.php` |
 | CEO | `resources/views/ceo/*` |
-| Audit log | `resources/views/system/audit-log/*` |
+| Audit log | `resources/views/system/audit-log/*`, `app/Support/AuditLogPresenter.php`, `resources/css/master.css`, `resources/js/master.js` |
 | Error 403 | `resources/views/errors/403.blade.php` |
 
 Konvensi kelas yang dipakai berulang:
@@ -1029,12 +1035,12 @@ Bagian ini penting agar perubahan berikutnya tidak menambah variasi baru.
 4. **Dashboard memakai satu view dinamis.** `DashboardController` selalu mengembalikan `dashboard.dynamic`; tidak ada view dashboard terpisah per role. Variasi tampilan ditangani oleh kondisi permission dan flag `isLeader` di dalam view tersebut. View dashboard lama sudah dihapus saat perapian.
 5. **Halaman error 403 memakai class legacy.** Tampilannya berbeda dari halaman kerja modern. Kandidat untuk diseragamkan.
 6. **Pagination belum konsisten.** Daftar laporan dan notifikasi sudah menampilkan navigasi halaman; periksa halaman daftar lain yang memakai `paginate()`.
-7. **Dua gaya konfirmasi.** Halaman laporan, halaman kerja Operator, halaman mesin, halaman user, dan halaman jadwal memakai `<dialog>`; halaman lain masih `window.confirm()` sampai didesain ulang.
+7. **Dua gaya konfirmasi.** Halaman laporan, halaman kerja Operator, halaman mesin, halaman user, halaman jadwal, gedung, line, dan role memakai `<dialog>`; halaman lain masih `window.confirm()` sampai didesain ulang.
 8. **Judul halaman memakai dua pola.** Sebagian halaman memakai header (`@yield('heading')`), sebagian menyembunyikan header dan memakai hero sendiri (`hide_header`). Pastikan halaman baru memilih salah satu dengan sadar.
 9. **`data-split` menyembunyikan judul sebelum GSAP siap.** Jika GSAP gagal dimuat (CDN diblokir), judul bisa tetap tersembunyi. Perlu fallback `visibility` berbasis `no-js` atau timeout.
-10. **Ketergantungan CDN.** Alpine, Lucide, GSAP, Lenis, font Inter, dan library QR/scanner dimuat dari CDN. Ikon kerangka dan dashboard sudah tersimpan di proyek. Untuk lingkungan pabrik dengan internet terbatas, pertimbangkan bundling lokal.
+10. **Ketergantungan CDN.** Alpine, Lucide, GSAP, font Inter, dan library QR/scanner dimuat dari CDN. Ikon Phosphor dan Lenis untuk halaman aplikasi sudah tersimpan di proyek; landing masih memuat Lenis dari CDN. Untuk lingkungan pabrik dengan internet terbatas, pertimbangkan bundling lokal.
 11. **Aksesibilitas grafik.** Donat dashboard sudah disertai legenda angka, tetapi grafik lain belum memiliki deskripsi tekstual alternatif; tambahkan ringkasan atau tabel data jika grafik menjadi sumber informasi utama.
-12. **Dua gaya dan dua set ikon.** Kerangka, dashboard, halaman laporan, halaman kerja Operator (termasuk Jadwal Saya dan Hasil Produksi), halaman mesin dan QR, halaman user dan Pengaturan NIK, serta halaman shift dan jadwal memakai gaya baru dengan Phosphor; halaman lain masih bergaya lama dengan Lucide sampai didesain ulang.
+12. **Dua gaya dan dua set ikon.** Kerangka, dashboard, halaman laporan, halaman kerja Operator (termasuk Jadwal Saya dan Hasil Produksi), halaman mesin dan QR, halaman user dan Pengaturan NIK, halaman shift dan jadwal, serta gedung, line, role, dan audit log memakai gaya baru dengan Phosphor; halaman lain (Profil, Notifikasi, Pesan) masih bergaya lama dengan Lucide sampai didesain ulang.
 13. **Kontras teks sekunder.** `slate-400` pada latar putih sebaiknya dibatasi untuk metadata, bukan paragraf penting.
 
 ---

@@ -2,6 +2,8 @@
 /* LAPORAN KERUSAKAN: filter, formulir bertahap, konfirmasi,    */
 /* draf, dan keadaan jaringan. Gaya ada di css/laporan.css.     */
 /* ============================================================ */
+import { lepasToast, setelahKeluar } from './gerak';
+
 export const $ = (selector, root = document) => root.querySelector(selector);
 export const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
@@ -19,7 +21,7 @@ export function toast(title, message) {
     el.className = 'toast toast-error';
     el.innerHTML = `<div><strong>${esc(title)}</strong><div>${esc(message)}</div></div>`;
     root.append(el);
-    setTimeout(() => el.remove(), 5000);
+    setTimeout(() => lepasToast(el), 5000);
 }
 
 /* ---------- Panel dan dialog konfirmasi ---------- */
@@ -77,7 +79,7 @@ export function confirmDialog({ title, body, button, danger = false }) {
             if (choice) dialog.close(choice.value);
         });
         dialog.addEventListener('close', () => {
-            dialog.remove();
+            setelahKeluar(() => dialog.remove());
             resolve(dialog.returnValue === 'ya');
         });
         document.body.append(dialog);
@@ -110,6 +112,13 @@ const defaultFilters = () => Object.fromEntries($$('[data-filter]', filterForm()
 // Lebih dari ini, pilihan di panel menjadi dropdown agar panel tidak panjang.
 const MAX_CHIPS = 8;
 
+// Pilihan waktu "x" membuka isian tanggal sendiri.
+function dateFields(value) {
+    const fields = $$('[data-tanggal]', filterForm()).map((input) => `<label class="l-field"><span class="l-label">${esc(input.dataset.tanggal)}</span><input class="l-in" type="date" data-panel="${esc(input.name)}" value="${esc(input.value)}" max="${esc(input.max)}"></label>`);
+
+    return fields.length ? `<div class="l-fields a-tgl" data-panel-tanggal ${value === 'x' ? '' : 'hidden'}>${fields.join('')}</div>` : '';
+}
+
 function openFilterPanel() {
     const groups = $$('[data-filter]', filterForm()).map((select) => {
         const label = esc(select.getAttribute('aria-label'));
@@ -122,7 +131,7 @@ function openFilterPanel() {
 
         const chips = [...select.options].map((option) => `<label><input type="radio" name="panel-${esc(select.name)}" data-panel="${esc(select.name)}" value="${esc(option.value)}" ${option.selected ? 'checked' : ''}><span>${option.dataset.warna ? `<i style="background:${esc(option.dataset.warna)}"></i>` : ''}${esc(option.text)}${option.dataset.jumlah ? `<small>${esc(option.dataset.jumlah)}</small>` : ''}</span></label>`);
 
-        return `<fieldset><legend>${label}</legend><div class="l-chips${select.options[select.options.length - 1].text === 'Semua' ? ' semua-akhir' : ''}">${chips.join('')}</div></fieldset>`;
+        return `<fieldset><legend>${label}</legend><div class="l-chips${select.options[select.options.length - 1].text === 'Semua' ? ' semua-akhir' : ''}">${chips.join('')}</div>${select.name === 'waktu' ? dateFields(select.value) : ''}</fieldset>`;
     });
 
     openPanel('Filter', groups.join(''), '<button type="button" class="l-btn" data-panel-hapus>Hapus</button><button type="button" class="l-btn dark" data-tutup data-panel-jumlah></button>');
@@ -137,7 +146,7 @@ function updatePanelCount() {
     button.textContent = Number(total) ? `Tampilkan ${total} ${satuan}` : 'Tidak ada yang cocok';
 
     // Jumlah per tab ikut berubah saat filter lain diganti.
-    $$('input[data-panel]', panel).forEach((radio) => {
+    $$('input[type="radio"][data-panel]', panel).forEach((radio) => {
         const count = $('small', radio.nextElementSibling);
         const option = count && [...(filterForm()?.elements[radio.dataset.panel]?.options ?? [])].find(({ value }) => value === radio.value);
         if (option) count.textContent = option.dataset.jumlah;
@@ -173,8 +182,9 @@ function initList() {
             const defaults = defaultFilters();
             $$('[data-panel]', panel).forEach((field) => {
                 if (field.type === 'radio') field.checked = field.value === defaults[field.dataset.panel];
-                else field.value = defaults[field.dataset.panel];
+                else field.value = defaults[field.dataset.panel] ?? '';
             });
+            $('[data-panel-tanggal]', panel)?.toggleAttribute('hidden', true);
             setFilters(defaults);
         } else {
             const row = event.target.closest('.l-daftar [data-href]');
@@ -186,7 +196,10 @@ function initList() {
     });
 
     document.addEventListener('change', (event) => {
-        if (event.target.dataset.panel) setFilters({ [event.target.dataset.panel]: event.target.value });
+        const { panel: name } = event.target.dataset;
+        if (!name) return;
+        if (name === 'waktu') $('[data-panel-tanggal]', panel)?.toggleAttribute('hidden', event.target.value !== 'x');
+        setFilters({ [name]: event.target.value });
     });
 
     document.addEventListener('live-search:updated', () => {

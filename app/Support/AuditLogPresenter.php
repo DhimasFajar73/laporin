@@ -3,11 +3,170 @@
 namespace App\Support;
 
 use App\Models\AuditLog;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class AuditLogPresenter
 {
     private static array $relationCache = [];
+
+    /** aksi => [ikon, nada] */
+    private const TAMPILAN = [
+        'CREATE' => ['plus', 'green'],
+        'UPDATE' => ['pencil-simple', 'blue'],
+        'DELETE' => ['trash', 'red'],
+        'ARCHIVE' => ['archive', 'orange'],
+        'RESTORE' => ['arrow-counter-clockwise', 'green'],
+        'LOGIN' => ['sign-in', 'netral'],
+        'LOGOUT' => ['sign-out', 'netral'],
+        'LOGIN_FAILED' => ['x-circle', 'red'],
+        'ACCOUNT_LOCKED' => ['lock-key', 'red'],
+        'APPROVE' => ['check-circle', 'green'],
+        'REJECT' => ['x-circle', 'orange'],
+        'ASSIGN' => ['wrench', 'blue'],
+        'HANDOVER' => ['user-switch', 'violet'],
+        'CHECK_IN' => ['fingerprint', 'green'],
+        'CHECK_OUT' => ['fingerprint', 'netral'],
+        'SCAN_QR' => ['qr-code', 'sky'],
+        'LOOKUP' => ['magnifying-glass', 'sky'],
+        'REGENERATE_QR' => ['qr-code', 'amber'],
+        'EXPORT' => ['download-simple', 'violet'],
+        'IMPORT' => ['upload-simple', 'violet'],
+        'ATTACHMENT_ADD' => ['image', 'green'],
+        'ATTACHMENT_DELETE' => ['image', 'red'],
+        'PASSWORD_CHANGE' => ['lock-key', 'amber'],
+        'PASSWORD_RESET' => ['lock-key', 'amber'],
+        'PASSWORD_RESET_REQUEST' => ['lock-key', 'amber'],
+        'PASSWORD_CONFIRM' => ['lock-key', 'netral'],
+        'PASSWORD_CONFIRM_FAILED' => ['lock-key', 'red'],
+        'PROFILE_UPDATE' => ['user', 'blue'],
+        'PHOTO_UPDATE' => ['camera', 'blue'],
+        'PHOTO_DELETE' => ['camera', 'red'],
+        'PRINT' => ['printer', 'netral'],
+        'COMPLETE' => ['check-circle', 'green'],
+    ];
+
+    /** Aksi yang selalu utuh tanpa menyebut datanya. */
+    private const KATA_UTUH = [
+        'LOGIN' => 'masuk ke aplikasi',
+        'LOGOUT' => 'keluar dari aplikasi',
+        'LOGIN_FAILED' => 'gagal login',
+        'ACCOUNT_LOCKED' => 'dikunci karena terlalu banyak percobaan login',
+        'PASSWORD_CHANGE' => 'mengganti password sendiri',
+        'PASSWORD_RESET_REQUEST' => 'meminta reset password',
+        'PASSWORD_CONFIRM' => 'mengonfirmasi password',
+        'PASSWORD_CONFIRM_FAILED' => 'gagal mengonfirmasi password',
+        'PROFILE_UPDATE' => 'memperbarui profil sendiri',
+        'PHOTO_UPDATE' => 'mengganti foto profil',
+        'PHOTO_DELETE' => 'menghapus foto profil',
+    ];
+
+    /** aksi => [diikuti nama data, tanpa nama data] */
+    private const KATA = [
+        'CREATE' => ['menambahkan', 'menambahkan data'],
+        'UPDATE' => ['mengubah', 'mengubah data'],
+        'DELETE' => ['menghapus', 'menghapus data'],
+        'ARCHIVE' => ['mengarsipkan', 'mengarsipkan data'],
+        'RESTORE' => ['memulihkan', 'memulihkan data'],
+        'APPROVE' => ['menyetujui', 'menyetujui laporan'],
+        'REJECT' => ['menolak', 'menolak laporan'],
+        'ASSIGN' => ['mengambil', 'mengambil laporan'],
+        'HANDOVER' => ['mengalihkan', 'mengalihkan teknisi'],
+        'CHECK_IN' => ['check in di', 'check in'],
+        'CHECK_OUT' => ['check out dari', 'check out'],
+        'SCAN_QR' => ['memindai QR', 'memindai QR mesin'],
+        'LOOKUP' => ['mencari', 'mencari mesin'],
+        'REGENERATE_QR' => ['membuat QR baru untuk', 'membuat QR baru'],
+        'EXPORT' => ['mengekspor', 'mengekspor data'],
+        'IMPORT' => ['mengimpor', 'mengimpor data'],
+        'ATTACHMENT_ADD' => ['menambah lampiran di', 'menambah lampiran'],
+        'ATTACHMENT_DELETE' => ['menghapus lampiran di', 'menghapus lampiran'],
+        'PASSWORD_RESET' => ['mereset password', 'mereset password user'],
+        'PRINT' => ['mencetak', 'mencetak'],
+        'COMPLETE' => ['menyelesaikan', 'menyelesaikan'],
+    ];
+
+    /** @return array{0: string, 1: string} ikon Phosphor dan nada warnanya */
+    public static function tampilan(?string $action): array
+    {
+        return self::TAMPILAN[$action] ?? ['scroll', 'netral'];
+    }
+
+    /** @return array{0: string, 1: ?string} kata kerja dan nama data, dibaca setelah nama pelakunya */
+    public static function kalimat(AuditLog $log): array
+    {
+        if (isset(self::KATA_UTUH[$log->action])) {
+            return [self::KATA_UTUH[$log->action], null];
+        }
+
+        [$dengan, $tanpa] = self::KATA[$log->action] ?? [mb_strtolower(self::actionLabel($log->action)), mb_strtolower(self::actionLabel($log->action))];
+
+        if ($log->action === 'CREATE' && $log->module === 'LAPORAN') {
+            $dengan = 'membuat laporan';
+        }
+
+        $objek = self::namaObjek($log);
+
+        if ($objek !== null) {
+            return [$dengan, $objek];
+        }
+
+        return [$tanpa, str_ends_with($tanpa, 'data') ? self::moduleLabel($log->module) : null];
+    }
+
+    /** Peramban dan sistem dari user agent, misalnya "Chrome di Android". */
+    public static function perangkat(?string $agen): ?string
+    {
+        $cari = fn (array $pola) => collect($pola)->first(fn ($nama, $kunci) => str_contains((string) $agen, $kunci));
+        $peramban = $cari(['Edg' => 'Edge', 'OPR/' => 'Opera', 'SamsungBrowser' => 'Samsung Internet', 'Firefox' => 'Firefox', 'FxiOS' => 'Firefox', 'CriOS' => 'Chrome', 'Chrome' => 'Chrome', 'Safari' => 'Safari']);
+        $sistem = $cari(['Android' => 'Android', 'iPhone' => 'iPhone', 'iPad' => 'iPad', 'Windows' => 'Windows', 'Mac OS' => 'Mac', 'Linux' => 'Linux']);
+
+        return implode(' di ', array_filter([$peramban, $sistem])) ?: null;
+    }
+
+    public static function rentang(?string $mulai, ?string $akhir): string
+    {
+        $tanggal = fn ($nilai) => Carbon::parse($nilai)->locale('id')->isoFormat('D MMM YYYY');
+
+        return match (true) {
+            $mulai && $akhir => "{$tanggal($mulai)} sampai {$tanggal($akhir)}",
+            (bool) $mulai => "Sejak {$tanggal($mulai)}",
+            (bool) $akhir => "Sampai {$tanggal($akhir)}",
+            default => 'Pilih tanggal',
+        };
+    }
+
+    /** baru, hapus, atau ubah; menentukan apakah nilai sebelumnya perlu ditampilkan. */
+    public static function jenisPerubahan(AuditLog $log): string
+    {
+        return match (true) {
+            empty($log->old_values) => 'baru',
+            empty($log->new_values) => 'hapus',
+            default => 'ubah',
+        };
+    }
+
+    /** Ringkasan jumlah isian yang berubah untuk daftar, tanpa menerjemahkan nilainya. */
+    public static function jumlahPerubahan(AuditLog $log): ?string
+    {
+        $jumlah = count(self::isianBerubah($log));
+
+        return $jumlah ? "{$jumlah} data " . ['baru' => 'dicatat', 'hapus' => 'dihapus', 'ubah' => 'berubah'][self::jenisPerubahan($log)] : null;
+    }
+
+    /** Metadata tambahan yang berguna dibaca, misalnya jumlah baris import. */
+    public static function rincian(AuditLog $log): array
+    {
+        $rincian = [];
+
+        foreach ((array) $log->metadata as $kunci => $nilai) {
+            if (is_scalar($nilai) && $nilai !== '' && !in_array($kunci, ['request_method', 'route', 'process', 'subject_label'], true)) {
+                $rincian[] = ['label' => self::fieldLabel((string) $kunci), 'nilai' => self::formatValue((string) $kunci, $nilai)];
+            }
+        }
+
+        return $rincian;
+    }
 
     public static function actionLabel(?string $action): string
     {
@@ -87,6 +246,13 @@ class AuditLogPresenter
 
     public static function subjectLabel(AuditLog $log): string
     {
+        return self::namaObjek($log)
+            ?? ($log->subject_id ? self::moduleLabel($log->module) . ' #' . $log->subject_id : '-');
+    }
+
+    /** Nama data yang dicatat, atau null bila hanya nomornya yang diketahui. */
+    private static function namaObjek(AuditLog $log): ?string
+    {
         if (
             is_array($log->metadata)
             && !empty($log->metadata['subject_label'])
@@ -123,11 +289,7 @@ class AuditLogPresenter
             }
         }
 
-        if (!$log->subject_id) {
-            return '-';
-        }
-
-        return self::moduleLabel($log->module) . ' #' . $log->subject_id;
+        return null;
     }
 
     /**
@@ -135,39 +297,38 @@ class AuditLogPresenter
      */
     public static function changes(AuditLog $log): array
     {
-        $old = is_array($log->old_values) ? $log->old_values : [];
-        $new = is_array($log->new_values) ? $log->new_values : [];
-
-        $keys = array_values(array_unique(array_merge(
-            array_keys($old),
-            array_keys($new)
-        )));
-
         $changes = [];
 
-        foreach ($keys as $key) {
-            if (self::isIgnoredField($key)) {
-                continue;
-            }
-
-            $oldValue = $old[$key] ?? null;
-            $newValue = $new[$key] ?? null;
-
-            if (self::sameValue($oldValue, $newValue)) {
-                continue;
-            }
-
+        foreach (self::isianBerubah($log) as $key => [$old, $new]) {
             $changes[] = [
                 'key' => $key,
                 'label' => self::fieldLabel($key),
-                'old' => self::formatValue($key, $oldValue),
-                'new' => self::formatValue($key, $newValue),
+                'old' => self::formatValue($key, $old),
+                'new' => self::formatValue($key, $new),
             ];
         }
 
         usort($changes, fn ($a, $b) => strcmp($a['label'], $b['label']));
 
         return $changes;
+    }
+
+    /** @return array<string, array{0: mixed, 1: mixed}> isian => [sebelum, sesudah] */
+    private static function isianBerubah(AuditLog $log): array
+    {
+        $old = is_array($log->old_values) ? $log->old_values : [];
+        $new = is_array($log->new_values) ? $log->new_values : [];
+        $berubah = [];
+
+        foreach (array_keys($old + $new) as $key) {
+            $pair = [$old[$key] ?? null, $new[$key] ?? null];
+
+            if (!self::isIgnoredField((string) $key) && !self::sameValue(...$pair)) {
+                $berubah[$key] = $pair;
+            }
+        }
+
+        return $berubah;
     }
 
     public static function fieldLabel(string $key): string
@@ -193,6 +354,9 @@ class AuditLogPresenter
             'hak_akses' => 'Hak Akses',
             'deskripsi' => 'Deskripsi',
             'nama_gedung' => 'Nama Gedung',
+            'kode_gedung' => 'Kode Gedung',
+            'lokasi' => 'Lokasi',
+            'kode_line' => 'Kode Line',
             'nama_line_produksi' => 'Nama Line Produksi',
             'id_line_produksi' => 'Line Produksi',
             'id_gedung' => 'Gedung',
@@ -232,6 +396,8 @@ class AuditLogPresenter
             'waktu_selesai' => 'Waktu Selesai',
             'id_sesi' => 'ID Sesi',
             'id_shift' => 'Shift',
+            'id_jadwal_rotasi' => 'Grup Rotasi',
+            'tanggal_mulai_rotasi' => 'Tanggal Mulai Rotasi',
             'id_mesin' => 'Mesin',
             'id_mesin_kode' => 'Kode Mesin',
             'shift_mulai_at' => 'Shift Mulai',
@@ -269,6 +435,21 @@ class AuditLogPresenter
 
         if (is_bool($value)) {
             return $value ? 'Ya' : 'Tidak';
+        }
+
+        if ($key === 'hak_akses' && is_string($value)) {
+            return HakAkses::sebutan($value);
+        }
+
+        // Waktu dari toArray() berformat ISO dalam UTC.
+        if (is_string($value) && preg_match('/^\d{4}-\d\d-\d\d(?:[T ]\d\d:\d\d:\d\d.*)?$/', $value)) {
+            $waktu = Carbon::parse($value)->setTimezone(config('app.timezone'))->locale('id');
+
+            return $waktu->isoFormat($waktu->format('H:i:s') === '00:00:00' ? 'D MMM YYYY' : 'D MMM YYYY, HH:mm');
+        }
+
+        if ($key === 'urutan_shift' && is_array($value)) {
+            return array_map(fn ($id) => self::resolveRelation(self::relationFor('id_shift'), $id) ?? $id, $value);
         }
 
         $relation = self::relationFor($key);

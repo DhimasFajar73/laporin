@@ -681,10 +681,6 @@ Route::middleware(['auth', 'access'])->group(function () {
                 ->name('gedung.store')
                 ->middleware('access:gedung.create');
 
-            Route::get('/gedung/{gedung}/edit', [GedungController::class, 'edit'])
-                ->name('gedung.edit')
-                ->middleware('access:gedung.update');
-
             Route::put('/gedung/{gedung}', [GedungController::class, 'update'])
                 ->name('gedung.update')
                 ->middleware('access:gedung.update');
@@ -711,10 +707,6 @@ Route::middleware(['auth', 'access'])->group(function () {
             Route::post('/line', [LineProduksiController::class, 'store'])
                 ->name('line.store')
                 ->middleware('access:line.create');
-
-            Route::get('/line/{line}/edit', [LineProduksiController::class, 'edit'])
-                ->name('line.edit')
-                ->middleware('access:line.update');
 
             Route::put('/line/{line}', [LineProduksiController::class, 'update'])
                 ->name('line.update')

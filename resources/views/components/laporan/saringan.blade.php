@@ -7,7 +7,8 @@
 ])
 
 {{--
-    Tab, pencarian, dan filter di atas daftar. Slot berisi tombol di samping tab.
+    Tab, pencarian, dan filter di atas daftar. Slot berisi tombol di samping tab,
+    slot "aksi" tombol di baris pencarian, slot "rentang" isian tanggal di bawah filter.
     Di layar kecil tab disembunyikan dan pilihannya pindah ke panel Filter, kecuali tab bertanda 'tetap'.
 --}}
 @php
@@ -68,8 +69,10 @@
                     @endforeach
                 </select>
             @endforeach
+            {{ $rentang ?? '' }}
         </div>
     @endif
+    {{ $aksi ?? '' }}
 </form>
 
 @if($jumlahTerpakai || $tabBawaan)
@@ -83,7 +86,7 @@
         @endif
         @foreach($terpakai as $param => $f)
             <a href="{{ $tautan([$param => $f['bawaan'] ?: null]) }}" data-atur="{{ $param }}" data-nilai="{{ $f['bawaan'] }}"
-               aria-label="Hapus filter {{ $f['label'] }}: {{ $f['opsi'][$f['nilai']] }}">{{ $f['opsi'][$f['nilai']] }}<x-ph name="x" /></a>
+               aria-label="Hapus filter {{ $f['label'] }}: {{ $f['teks'] ?? $f['opsi'][$f['nilai']] }}">{{ $f['teks'] ?? $f['opsi'][$f['nilai']] }}<x-ph name="x" /></a>
         @endforeach
         @if($jumlahTerpakai > 1)
             <a href="{{ $tautan(array_map(fn ($f) => $f['bawaan'] ?: null, $filter)) }}" @class(['all', 'dari-tab' => count($terpakai) < 2]) data-hapus-filter>Hapus semua</a>

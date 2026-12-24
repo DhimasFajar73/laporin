@@ -12,6 +12,8 @@ import { initKerja } from './kerja';
 import { initMesin } from './mesin';
 import { initUsers } from './users';
 import { initJadwal } from './jadwal';
+import { initMaster } from './master';
+import { initGerak, lepasToast } from './gerak';
 
 window.Pusher = Pusher;
 
@@ -26,6 +28,8 @@ initMesin();
 // Sebelum initUsers(), yang bisa langsung membuka panel.
 initJadwal();
 initUsers();
+initMaster();
+initGerak();
 
 window.Echo = new Echo({
     broadcaster: 'reverb',
@@ -107,7 +111,7 @@ if (currentUserId && !window.__laporinSubscribed) {
                 </div>
             `;
             root.appendChild(el);
-            setTimeout(() => el.remove(), 4500);
+            setTimeout(() => lepasToast(el), 4500);
         }
 
         if (document.querySelector('[data-realtime-dashboard]')) {

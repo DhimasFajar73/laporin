@@ -7,131 +7,107 @@ use App\Models\AuditLog;
 use App\Models\User;
 use App\Support\AuditLogger;
 use App\Support\AuditLogPresenter;
+use App\Support\DaftarLaporan;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AuditLogController extends Controller
 {
-    private const SORTABLE = [
-        'created_at',
-        'action',
-        'module',
-        'status',
-        'actor_name',
-        'actor_role',
-    ];
+    /** Pilihan waktu dalam hari; "x" memakai start_date dan end_date. */
+    private const WAKTU = ['1' => 'Hari ini', '7' => '7 hari terakhir', '30' => '30 hari terakhir', 'x' => 'Pilih tanggal'];
 
     public function index(Request $request)
     {
         $filters = $this->filters($request);
 
-        $query = $this->filteredQuery($filters);
-
-        $summaryRow = (clone $query)
+        $jumlah = $this->filteredQuery(['status' => ''] + $filters)
             ->setEagerLoads([])
-            ->reorder()
-            ->selectRaw(
-                'COUNT(*) as total,
-                 SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as berhasil,
-                 SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as gagal,
-                 SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as hari_ini,
-                 COUNT(DISTINCT user_id) as pengguna_aktif',
-                ['success', 'failed', now()->startOfDay()]
-            )
-            ->first();
+            ->selectRaw('status, COUNT(*) as jumlah')
+            ->groupBy('status')
+            ->pluck('jumlah', 'status');
 
-        $summary = [
-            'total' => (int) ($summaryRow->total ?? 0),
-            'berhasil' => (int) ($summaryRow->berhasil ?? 0),
-            'gagal' => (int) ($summaryRow->gagal ?? 0),
-            'hari_ini' => (int) ($summaryRow->hari_ini ?? 0),
-            'pengguna_aktif' => (int) ($summaryRow->pengguna_aktif ?? 0),
-        ];
+        return view('system.audit-log.index', [
+            'logs' => $this->filteredQuery($filters)
+                ->orderByDesc('created_at')
+                ->orderByDesc('id_log')
+                ->paginate(25)
+                ->withQueryString(),
+            'tab' => [
+                'param' => 'status',
+                'label' => 'Hasil',
+                'aktif' => $filters['status'],
+                'bawaan' => '',
+                'opsi' => [
+                    ['nilai' => '', 'label' => 'Semua', 'jumlah' => $jumlah->sum()],
+                    ['nilai' => 'success', 'label' => 'Berhasil', 'warna' => '#10b981', 'jumlah' => $jumlah['success'] ?? 0],
+                    ['nilai' => 'failed', 'label' => 'Gagal', 'warna' => '#ef4444', 'jumlah' => $jumlah['failed'] ?? 0],
+                ],
+            ],
+            'filter' => $this->pilihan($filters),
+            'tanggal' => [$filters['startDate'], $filters['endDate']],
+        ]);
+    }
 
-        $logs = $this->applySorting($query, $filters)
-            ->paginate(50)
-            ->withQueryString();
-
-        $daftarAksi = AuditLog::query()
-            ->select('action')
-            ->whereNotNull('action')
+    /** Filter untuk <x-laporan.saringan>; isinya hanya yang pernah tercatat. */
+    private function pilihan(array $filters): array
+    {
+        $tercatat = fn (string $kolom, callable $label) => AuditLog::query()
+            ->whereNotNull($kolom)
             ->distinct()
-            ->orderBy('action')
-            ->pluck('action');
+            ->pluck($kolom)
+            ->mapWithKeys(fn ($nilai) => [$nilai => $label($nilai)])
+            ->sort();
 
-        $daftarModul = AuditLog::query()
-            ->select('module')
-            ->whereNotNull('module')
-            ->distinct()
-            ->orderBy('module')
-            ->pluck('module');
-
-        $daftarRole = AuditLog::query()
-            ->select('actor_role')
-            ->whereNotNull('actor_role')
-            ->distinct()
-            ->orderBy('actor_role')
-            ->pluck('actor_role');
-
-        $daftarUser = User::withTrashed()
+        $orang = User::withTrashed()
             ->orderBy('nama_user')
-            ->get(['id_user', 'nama_user', 'nik']);
+            ->get(['id_user', 'nama_user', 'nik'])
+            ->mapWithKeys(fn ($user) => [$user->id_user => "{$user->nama_user} ({$user->nik})"])
+            ->put('sistem', 'Sistem');
 
-        $canExport = $request->user()?->hasPermission('audit.export') ?? false;
+        $waktu = DaftarLaporan::filter('Waktu', 'Semua waktu', self::WAKTU, $filters['waktu']);
 
-        return view('system.audit-log.index', array_merge($filters, [
-            'logs' => $logs,
-            'summary' => $summary,
-            'daftarAksi' => $daftarAksi,
-            'daftarModul' => $daftarModul,
-            'daftarRole' => $daftarRole,
-            'daftarUser' => $daftarUser,
-            'canExport' => $canExport,
-        ]));
+        if ($filters['waktu'] === 'x') {
+            $waktu['teks'] = AuditLogPresenter::rentang($filters['startDate'], $filters['endDate']);
+        }
+
+        return [
+            'waktu' => $waktu,
+            'module' => DaftarLaporan::filter('Bagian', 'Semua bagian', $tercatat('module', AuditLogPresenter::moduleLabel(...)), $filters['module']),
+            'action' => DaftarLaporan::filter('Aktivitas', 'Semua aktivitas', $tercatat('action', AuditLogPresenter::actionLabel(...)), $filters['action']),
+            'role' => DaftarLaporan::filter('Role', 'Semua role', $tercatat('actor_role', fn ($role) => $role), $filters['role']),
+            'user_id' => DaftarLaporan::filter('Orang', 'Semua orang', $orang, $filters['userId']),
+        ];
     }
 
     public function show(AuditLog $log)
     {
         $log->load(['user.role']);
-
-        $actorName = $log->actorName();
-        $actorRole = $log->actorRole();
+        [$kata, $objek] = AuditLogPresenter::kalimat($log);
 
         return response()->json([
             'id_log' => $log->id_log,
-            'created_at' => $log->created_at?->format('Y-m-d H:i:s'),
+            'waktu' => $log->created_at?->locale('id')->isoFormat('D MMM YYYY, HH:mm:ss'),
+            'kata' => $kata,
+            'objek' => $objek,
             'actor' => [
-                'type' => $log->actor_type,
-                'type_label' => $log->actorTypeLabel(),
                 'user_id' => $log->user_id,
-                'name' => $actorName,
+                'sistem' => $log->actor_type === 'system',
+                'name' => $log->actorName(),
                 'nik' => $log->user?->nik,
-                'role' => $actorRole,
+                'role' => $log->actorRole(),
             ],
-            // Bentuk lama tetap disertakan untuk kompatibilitas.
-            'user' => $log->user ? [
-                'nama_user' => $log->user->nama_user,
-                'nik' => $log->user->nik,
-            ] : null,
             'action' => $log->action,
-            'action_label' => $log->actionLabel(),
             'module' => $log->module,
             'module_label' => $log->moduleLabel(),
-            'description' => $log->description ?: $log->actionLabel(),
-            'subject' => [
-                'type' => $log->subject_type,
-                'id' => $log->subject_id,
-                'label' => $log->subjectLabel(),
-            ],
+            'description' => $log->description,
             'status' => $log->status,
-            'status_label' => $log->statusLabel(),
             'ip_address' => $log->ip_address,
-            'user_agent' => $log->user_agent,
+            'perangkat' => AuditLogPresenter::perangkat($log->user_agent),
+            'jenis' => AuditLogPresenter::jenisPerubahan($log),
             'changes' => AuditLogPresenter::changes($log),
-            'old_values' => $log->old_values,
-            'new_values' => $log->new_values,
-            'metadata' => $log->metadata,
+            'rincian' => AuditLogPresenter::rincian($log),
         ]);
     }
 
@@ -241,33 +217,32 @@ class AuditLogController extends Controller
      */
     private function filters(Request $request): array
     {
-        $sort = (string) $request->input('sort', 'created_at');
-        $direction = strtolower((string) $request->input('direction', 'desc'));
-        $status = (string) $request->input('status', '');
+        // ?status[]=a dan sejenisnya dianggap kosong.
+        $input = fn (string $nama, ?string $lama = null) => $this->nullableString($request->input($nama, $lama ? $request->input($lama) : null));
 
-        if (!in_array($sort, self::SORTABLE, true)) {
-            $sort = 'created_at';
-        }
-
-        if (!in_array($direction, ['asc', 'desc'], true)) {
-            $direction = 'desc';
-        }
+        $status = $input('status') ?? '';
 
         if (!in_array($status, ['success', 'failed'], true)) {
             $status = '';
         }
 
+        $waktu = $input('waktu') ?? '';
+        [$mulai, $akhir] = match (true) {
+            $waktu === 'x' => [$this->tanggal($request->input('start_date')), $this->tanggal($request->input('end_date'))],
+            isset(self::WAKTU[$waktu]) => [today()->subDays((int) $waktu - 1)->toDateString(), null],
+            default => [null, null],
+        };
+
         return [
-            'search' => trim((string) $request->input('search', '')),
-            'action' => $this->nullableString($request->input('action', $request->input('aksi'))),
-            'module' => $this->nullableString($request->input('module', $request->input('tabel'))),
-            'userId' => $this->nullableString($request->input('user_id', $request->input('id_user'))),
-            'role' => $this->nullableString($request->input('role')),
+            'waktu' => isset(self::WAKTU[$waktu]) ? $waktu : '',
+            'search' => $input('search') ?? '',
+            'action' => $input('action', 'aksi'),
+            'module' => $input('module', 'tabel'),
+            'userId' => $input('user_id', 'id_user'),
+            'role' => $input('role'),
             'status' => $status,
-            'startDate' => $this->nullableString($request->input('start_date')),
-            'endDate' => $this->nullableString($request->input('end_date')),
-            'sort' => $sort,
-            'direction' => $direction,
+            'startDate' => $mulai,
+            'endDate' => $akhir,
         ];
     }
 
@@ -297,27 +272,23 @@ class AuditLogController extends Controller
             })
             ->when($filters['action'], fn (Builder $query, $value) => $query->where('action', $value))
             ->when($filters['module'], fn (Builder $query, $value) => $query->where('module', $value))
-            ->when($filters['userId'], fn (Builder $query, $value) => $query->where('user_id', $value))
+            ->when($filters['userId'], fn (Builder $query, $value) => $value === 'sistem'
+                ? $query->where('actor_type', 'system')
+                : $query->where('user_id', $value))
             ->when($filters['role'], fn (Builder $query, $value) => $query->where('actor_role', $value))
             ->when($filters['status'], fn (Builder $query, $value) => $query->where('status', $value))
             ->when($filters['startDate'], fn (Builder $query, $value) => $query->whereDate('created_at', '>=', $value))
             ->when($filters['endDate'], fn (Builder $query, $value) => $query->whereDate('created_at', '<=', $value));
     }
 
-    private function applySorting(Builder $query, array $filters): Builder
+    private function tanggal(mixed $nilai): ?string
     {
-        $query->orderBy($filters['sort'], $filters['direction']);
-
-        if ($filters['sort'] !== 'created_at') {
-            $query->orderBy('created_at', 'desc');
-        }
-
-        return $query->orderBy('id_log', $filters['direction']);
+        return is_string($nilai) && Carbon::hasFormat($nilai, 'Y-m-d') ? $nilai : null;
     }
 
     private function nullableString(mixed $value): ?string
     {
-        if ($value === null) {
+        if (!is_scalar($value)) {
             return null;
         }
 

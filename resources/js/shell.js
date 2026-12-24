@@ -82,7 +82,7 @@ export function initShell() {
         main.inert = open;
         tabbar.inert = open;
 
-        // Halaman lama memakai Lenis untuk scroll halus.
+        // Halaman di belakang menu tidak ikut bergulir.
         if (open) window.lenis?.stop();
         else window.lenis?.start();
 

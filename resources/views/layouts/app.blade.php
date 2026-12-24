@@ -19,6 +19,12 @@
                 document.documentElement.setAttribute('data-sb', 'collapsed');
             }
         } catch (e) {}
+
+        // Isi disembunyikan sampai resources/js/gerak.js menyiapkan animasinya, dengan batas waktu bila skrip gagal dimuat.
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            document.documentElement.classList.add('gerak-siap');
+            setTimeout(function () { document.documentElement.classList.remove('gerak-siap'); }, 1500);
+        }
     </script>
 
     <style>
@@ -32,6 +38,7 @@
     {{-- FONT INTER (hanya weight yang dipakai: 400,500,600,700,800) --}}
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
+    <style>@@view-transition { navigation: auto; }</style>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     {{-- ALPINE.JS UNTUK DROPDOWN & TOAST (defer agar tidak blocking render) --}}
@@ -118,7 +125,7 @@
                                 @if($unread)<em></em>@endif
                             </button>
 
-                            <div class="app-pop" x-show="open" x-transition.opacity.duration.150ms x-cloak>
+                            <div class="app-pop" x-show="open" x-transition.scale.95.origin.top.right.duration.300ms x-cloak>
                                 <h2>Notifikasi @if($unread)<em>{{ $unread }} Baru</em>@endif</h2>
                                 <ul data-lenis-prevent>
                                     @forelse($notifications ?? [] as $notif)

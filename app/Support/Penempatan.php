@@ -27,6 +27,14 @@ class Penempatan
         'data_entry' => ['dataEntryLines', DataEntryLine::class, 'data_entry_lines'],
     ];
 
+    private const SEBUTAN = [
+        'leader' => 'Leader',
+        'teknisi' => 'Teknisi',
+        'ms' => 'Maintenance Support',
+        'operator' => 'Operator',
+        'data_entry' => 'Data Entry',
+    ];
+
     /** Dicari di nama role lebih dulu, baru di hak aksesnya. */
     private const KATA_NAMA = [
         'leader' => 'leader',
@@ -154,9 +162,15 @@ class Penempatan
     /** @return array<int, int> id line => jumlah user aktif yang sedang bertugas */
     public static function jumlahPerLine(): array
     {
-        $jumlah = [];
+        return array_map('array_sum', self::rincianPerLine());
+    }
 
-        foreach (self::JENIS as [, $model]) {
+    /** @return array<int, array<string, int>> id line => sebutan => jumlah user aktif yang sedang bertugas */
+    public static function rincianPerLine(): array
+    {
+        $rincian = [];
+
+        foreach (self::JENIS as $jenis => [, $model]) {
             $perLine = self::belumBerakhir($model::query())
                 ->whereDate('tanggal_bergabung', '<=', now()->toDateString())
                 ->whereHas('user', fn ($q) => $q->where('status_aktif', true))
@@ -165,11 +179,11 @@ class Penempatan
                 ->pluck('jumlah', 'id_line_produksi');
 
             foreach ($perLine as $line => $orang) {
-                $jumlah[$line] = ($jumlah[$line] ?? 0) + $orang;
+                $rincian[$line][self::SEBUTAN[$jenis]] = (int) $orang;
             }
         }
 
-        return $jumlah;
+        return $rincian;
     }
 
     /** Lama bertugas, misalnya "12 hari", "8 bulan", atau "3 tahun". */

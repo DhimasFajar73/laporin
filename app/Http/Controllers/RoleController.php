@@ -4,402 +4,117 @@ namespace App\Http\Controllers;
 
 use App\Models\Role;
 use App\Support\AuditLogger;
+use App\Support\HakAkses;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class RoleController extends Controller
 {
-    /*
-    |--------------------------------------------------------------------------
-    | TOKEN HAK AKSES YANG DIIZINKAN
-    |--------------------------------------------------------------------------
-    */
-
-    private function allowedTokens(): array
+    public function index()
     {
-        $permissions = array_keys(
-            config('laporin.permissions', [])
-        );
-
-        $profiles = array_keys(
-            config('laporin.access_profiles', [])
-        );
-
-        return array_values(
-            array_unique(
-                array_merge($permissions, $profiles)
-            )
-        );
+        return view('master.roles.index', [
+            'roles' => Role::query()->withCount('users')->orderBy('nama_role')->get(),
+        ]);
     }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | MEMBERSIHKAN TOKEN
-    |--------------------------------------------------------------------------
-    */
-
-    private function cleanTokens(array $tokens): string
-    {
-        $tokens = array_map(
-            fn ($token) => strtolower(trim((string) $token)),
-            $tokens
-        );
-
-        $tokens = array_filter(
-            $tokens,
-            fn ($token) => $token !== ''
-        );
-
-        $tokens = array_values(
-            array_unique($tokens)
-        );
-
-        sort($tokens);
-
-        return implode('|', $tokens);
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | VALIDASI DATA ROLE
-    |--------------------------------------------------------------------------
-    */
-
-    private function validateRole(
-        Request $request,
-        ?Role $role = null
-    ): array {
-        $namaRoleRules = [
-            'required',
-            'string',
-            'max:50',
-        ];
-
-        if ($role) {
-            $namaRoleRules[] = Rule::unique(
-                'roles',
-                'nama_role'
-            )->ignore(
-                $role->id_role,
-                'id_role'
-            );
-        } else {
-            $namaRoleRules[] = Rule::unique(
-                'roles',
-                'nama_role'
-            );
-        }
-
-        return $request->validate(
-            [
-                'nama_role' => $namaRoleRules,
-
-                'hak_akses' => [
-                    'nullable',
-                    'array',
-                ],
-
-                'hak_akses.*' => [
-                    'string',
-                    'max:100',
-                    Rule::in($this->allowedTokens()),
-                ],
-
-                'deskripsi' => [
-                    'nullable',
-                    'string',
-                    'max:255',
-                ],
-            ],
-            [
-                'nama_role.required' =>
-                    'Nama role wajib diisi.',
-
-                'nama_role.max' =>
-                    'Nama role maksimal 50 karakter.',
-
-                'nama_role.unique' =>
-                    'Nama role tersebut sudah digunakan.',
-
-                'hak_akses.array' =>
-                    'Format hak akses tidak valid.',
-
-                'hak_akses.*.in' =>
-                    'Ada permission yang tidak dikenal. Muat ulang halaman dan coba kembali.',
-
-                'deskripsi.max' =>
-                    'Deskripsi maksimal 255 karakter.',
-            ]
-        );
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | DATA FORM YANG DIPAKAI CREATE DAN EDIT
-    |--------------------------------------------------------------------------
-    */
-
-    private function formData(): array
-    {
-        return [
-            'profiles' => config(
-                'laporin.access_profiles',
-                []
-            ),
-
-            'permissions' => config(
-                'laporin.permissions',
-                []
-            ),
-
-            'permissionGroups' => config(
-                'laporin.permission_groups',
-                []
-            ),
-        ];
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | INDEX
-    |--------------------------------------------------------------------------
-    */
-
-    public function index(Request $request)
-    {
-        $search = trim(
-            $request->input('search', '')
-        );
-
-        $roles = Role::query()
-            ->withCount('users')
-            ->when(
-                $search !== '',
-                function ($query) use ($search) {
-                    $query->where(function ($q) use ($search) {
-                        $q->where(
-                            'nama_role',
-                            'like',
-                            "%{$search}%"
-                        )
-                        ->orWhere(
-                            'deskripsi',
-                            'like',
-                            "%{$search}%"
-                        )
-                        ->orWhere(
-                            'hak_akses',
-                            'like',
-                            "%{$search}%"
-                        );
-                    });
-                }
-            )
-            ->orderBy('nama_role')
-            ->paginate(12)
-            ->withQueryString();
-
-        return view(
-            'master.roles.index',
-            compact(
-                'roles',
-                'search'
-            )
-        );
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | CREATE
-    |--------------------------------------------------------------------------
-    */
 
     public function create()
     {
-        return view(
-            'master.roles.create',
-            $this->formData()
-        );
+        return view('master.roles.form', ['role' => null, 'terkunci' => false]);
     }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | STORE
-    |--------------------------------------------------------------------------
-    */
 
     public function store(Request $request)
     {
-        $data = $this->validateRole($request);
+        $role = Role::create($this->validated($request));
 
-        $hakAkses = $this->cleanTokens(
-            $data['hak_akses'] ?? []
-        );
-
-        $role = Role::create([
-            'nama_role' => $data['nama_role'],
-            'hak_akses' => $hakAkses,
-            'deskripsi' => $data['deskripsi'] ?? null,
-        ]);
-
-        AuditLogger::write(
-            'Menambah role',
-            'roles',
-            $role->id_role,
-            null,
-            $role->fresh()->toArray()
-        );
+        AuditLogger::write('Menambah role', 'roles', $role->id_role, null, $role->fresh()->toArray());
 
         return redirect()
             ->route('master.roles.index')
-            ->with(
-                'success',
-                'Role berhasil ditambahkan.'
-            );
+            ->with('success', "{$role->nama_role} ditambahkan dan bisa dipilih di form user.");
     }
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | EDIT
-    |--------------------------------------------------------------------------
-    */
-
-    public function edit(Role $role)
+    public function edit(Request $request, Role $role)
     {
-        $data = $this->formData();
-
-        /*
-         * Gunakan accessTokens(), bukan expandedPermissions().
-         * Dengan begitu, checkbox profile seperti "data_entry"
-         * tetap terpilih ketika form Edit Role dibuka.
-         */
-        $selected = $role->accessTokens();
-
-        $locked = auth()->check()
-            && (int) auth()->user()->id_role === (int) $role->id_role;
-
-        return view(
-            'master.roles.edit',
-            array_merge(
-                $data,
-                compact(
-                    'role',
-                    'selected',
-                    'locked'
-                )
-            )
-        );
+        return view('master.roles.form', [
+            'role' => $role->loadCount('users'),
+            'terkunci' => $this->dipakaiSendiri($request, $role),
+        ]);
     }
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | UPDATE
-    |--------------------------------------------------------------------------
-    */
-
-    public function update(
-        Request $request,
-        Role $role
-    ) {
-        $isOwnRole = auth()->check()
-            && (int) auth()->user()->id_role === (int) $role->id_role;
-
-        /*
-         * Role akun sendiri tidak boleh dimodifikasi melalui request.
-         */
-        if ($isOwnRole) {
+    public function update(Request $request, Role $role)
+    {
+        if ($this->dipakaiSendiri($request, $role)) {
             return redirect()
                 ->route('master.roles.edit', $role)
-                ->withErrors([
-                    'role' =>
-                        'Role yang sedang digunakan tidak dapat diubah oleh akun sendiri.',
-                ]);
+                ->with('error', 'Role yang sedang Anda pakai tidak bisa diubah sendiri.');
         }
 
-        $data = $this->validateRole(
-            $request,
-            $role
-        );
-
+        $data = $this->validated($request, $role);
         $before = $role->toArray();
+        $role->update($data);
 
-        $hakAkses = $this->cleanTokens(
-            $data['hak_akses'] ?? []
-        );
-
-        $role->update([
-            'nama_role' => $data['nama_role'],
-            'hak_akses' => $hakAkses,
-            'deskripsi' => $data['deskripsi'] ?? null,
-        ]);
-
-        AuditLogger::write(
-            'Mengubah role',
-            'roles',
-            $role->id_role,
-            $before,
-            $role->fresh()->toArray()
-        );
+        AuditLogger::write('Mengubah role', 'roles', $role->id_role, $before, $role->fresh()->toArray());
 
         return redirect()
             ->route('master.roles.index')
-            ->with(
-                'success',
-                'Role berhasil diperbarui.'
-            );
+            ->with('success', "{$role->nama_role} diubah.");
     }
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | DESTROY
-    |--------------------------------------------------------------------------
-    */
-
-    public function destroy(Role $role)
+    public function destroy(Request $request, Role $role)
     {
-        $isOwnRole = auth()->check()
-            && (int) auth()->user()->id_role === (int) $role->id_role;
-
-        if ($isOwnRole) {
-            return back()->withErrors([
-                'role' =>
-                    'Role yang sedang Anda gunakan tidak dapat dihapus.',
-            ]);
+        if ($this->dipakaiSendiri($request, $role)) {
+            return back()->with('error', 'Role yang sedang Anda pakai tidak bisa dihapus.');
         }
 
-        if ($role->users()->exists()) {
-            return back()->withErrors([
-                'role' =>
-                    'Role masih digunakan oleh user.',
-            ]);
+        // User di arsip masih memegang role ini.
+        if ($role->users()->withTrashed()->exists()) {
+            return back()->with('error', "{$role->nama_role} masih dipakai user, termasuk yang ada di arsip. Pindahkan usernya ke role lain dulu.");
         }
 
         $before = $role->toArray();
-
         $role->delete();
 
-        AuditLogger::write(
-            'Menghapus role',
-            'roles',
-            $role->id_role,
-            $before,
-            null
-        );
+        AuditLogger::write('Menghapus role', 'roles', $role->id_role, $before, null);
 
         return redirect()
             ->route('master.roles.index')
-            ->with(
-                'success',
-                'Role berhasil dihapus.'
-            );
+            ->with('success', "{$role->nama_role} dihapus.");
+    }
+
+    private function dipakaiSendiri(Request $request, Role $role): bool
+    {
+        return (int) $request->user()->id_role === (int) $role->id_role;
+    }
+
+    private function validated(Request $request, ?Role $role = null): array
+    {
+        $dikenal = [
+            ...array_keys(config('laporin.permissions', [])),
+            ...array_keys(config('laporin.access_profiles', [])),
+        ];
+
+        $data = $request->validate([
+            'nama_role' => ['required', 'string', 'max:50', Rule::unique('roles', 'nama_role')->ignore($role)],
+            'deskripsi' => ['nullable', 'string', 'max:255'],
+            'hak_akses' => ['required', 'array'],
+            'hak_akses.*' => ['string', Rule::in($dikenal)],
+        ], [
+            'nama_role.required' => 'Nama role wajib diisi.',
+            'nama_role.max' => 'Nama role paling banyak 50 karakter.',
+            'nama_role.unique' => 'Nama ini sudah dipakai role lain.',
+            'deskripsi.max' => 'Keterangan paling banyak 255 karakter.',
+            'hak_akses.required' => 'Pilih minimal satu profil atau izin.',
+            'hak_akses.array' => 'Pilih minimal satu profil atau izin.',
+            'hak_akses.*.*' => 'Ada izin yang tidak dikenal. Muat ulang halaman, lalu coba lagi.',
+        ]);
+
+        $token = HakAkses::lengkapi($data['hak_akses']);
+        sort($token);
+
+        return [
+            'nama_role' => $data['nama_role'],
+            'deskripsi' => $data['deskripsi'] ?? null,
+            'hak_akses' => implode('|', $token),
+        ];
     }
 }
