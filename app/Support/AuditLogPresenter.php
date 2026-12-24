@@ -38,6 +38,7 @@ class AuditLogPresenter
             'ATTACHMENT_DELETE' => 'Menghapus lampiran',
             'PASSWORD_CHANGE' => 'Mengubah password',
             'PASSWORD_RESET' => 'Reset password',
+            'PASSWORD_RESET_REQUEST' => 'Permintaan lupa password',
             'PROFILE_UPDATE' => 'Memperbarui profil',
             'PHOTO_UPDATE' => 'Memperbarui foto profil',
             'PHOTO_DELETE' => 'Menghapus foto profil',

@@ -48,7 +48,11 @@ class MesinController extends Controller
         });
     }
 
-    public function index(Request $request)
+    /**
+     * Filter daftar mesin, dipakai juga oleh cetak QR massal agar hasil
+     * cetak sama dengan yang tampil di daftar.
+     */
+    private function filteredMesinQuery(Request $request)
     {
         $search = trim((string) $request->input('search', ''));
         $kondisi = $request->input('kondisi');
@@ -60,10 +64,14 @@ class MesinController extends Controller
         $this->applySearchFilter($query, $search);
         $this->applyGedungFilter($query, $gedungId);
 
-        $mesin = $query
-            ->when($kondisi !== null && $kondisi !== '', function ($query) use ($kondisi) {
-                $query->where('kondisi_mesin', $kondisi);
-            })
+        return $query->when($kondisi !== null && $kondisi !== '', function ($query) use ($kondisi) {
+            $query->where('kondisi_mesin', $kondisi);
+        });
+    }
+
+    public function index(Request $request)
+    {
+        $mesin = $this->filteredMesinQuery($request)
             ->orderBy('nama_mesin')
             ->paginate(12)
             ->withQueryString();
@@ -432,7 +440,48 @@ class MesinController extends Controller
             'Token QR belum tersedia untuk mesin ini.'
         );
 
-        return view('mesin.qr-print', compact('mesin'));
+        return view('mesin.qr-print', [
+            'daftarMesin' => collect([$mesin->load('line.gedung')]),
+            'massal' => false,
+            'kembaliUrl' => route('mesin.edit', $mesin),
+            'alamatLokal' => $this->alamatQrHanyaLokal(),
+        ]);
+    }
+
+    /**
+     * Cetak QR semua mesin yang cocok dengan filter pada daftar mesin.
+     */
+    public function printQrMassal(Request $request)
+    {
+        $filter = array_filter($request->only(['search', 'kondisi', 'gedung']), 'filled');
+
+        $daftarMesin = $this->filteredMesinQuery($request)
+            ->whereNotNull('qr_token')
+            ->orderBy('id_line_produksi')
+            ->orderBy('kode_mesin')
+            ->get();
+
+        if ($daftarMesin->isEmpty()) {
+            return redirect()
+                ->route('mesin.index', $filter)
+                ->with('warning', 'Tidak ada mesin yang cocok untuk dicetak QR-nya.');
+        }
+
+        return view('mesin.qr-print', [
+            'daftarMesin' => $daftarMesin,
+            'massal' => true,
+            'kembaliUrl' => route('mesin.index', $filter),
+            'alamatLokal' => $this->alamatQrHanyaLokal(),
+        ]);
+    }
+
+    private function alamatQrHanyaLokal(): bool
+    {
+        $host = (string) parse_url((string) config('app.url'), PHP_URL_HOST);
+
+        return $host === ''
+            || $host === 'localhost'
+            || str_starts_with($host, '127.');
     }
 
 

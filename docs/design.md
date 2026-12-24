@@ -778,7 +778,7 @@ Yang perlu diperhatikan:
 - Panel kanan: “Selamat Datang”, penjelasan NIK, form NIK + password, opsi **Ingat saya**, tombol masuk, dan catatan “Belum punya akun? Hubungi administrator sistem.”
 - Lockout alert dengan timer.
 - Error validasi di atas form.
-- Catatan “Belum punya akun? Hubungi administrator sistem.” (tidak ada alur lupa password mandiri).
+- Catatan “Belum punya akun? Hubungi administrator sistem.” serta tautan “Lupa password?” ke `/lupa-password` yang meneruskan permintaan ke Data Entry.
 
 ### 11.3 Dashboard dinamis
 

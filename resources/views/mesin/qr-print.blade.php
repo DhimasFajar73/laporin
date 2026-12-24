@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Cetak QR — {{ $mesin->kode_mesin }}</title>
+    <title>Cetak QR — {{ $massal ? $daftarMesin->count() . ' mesin' : $daftarMesin->first()->kode_mesin }}</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
 
@@ -127,8 +127,48 @@
             color: #475569;
         }
 
+        .print-note {
+            max-width: 560px;
+            margin: 0 auto 18px;
+            font-size: 13px;
+            line-height: 1.5;
+            color: #475569;
+            overflow-wrap: anywhere;
+        }
+
+        .print-warning {
+            padding: 12px 16px;
+            border: 1px solid #fecaca;
+            border-radius: 12px;
+            background: #fef2f2;
+            color: #b91c1c;
+        }
+
+        /* Cetak massal: 6 label per lembar A4. */
+        .sheet-massal {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .sheet-massal .label {
+            padding: 14px;
+            break-inside: avoid;
+        }
+
+        .sheet-massal .brand { font-size: 15px; }
+        .sheet-massal .machine-code { margin-top: 6px; font-size: 17px; }
+        .sheet-massal .machine-name { font-size: 12px; }
+        .sheet-massal .line-info { margin-top: 4px; }
+        .sheet-massal .qr-box { width: 170px; height: 170px; margin-top: 8px; padding: 6px; }
+        .sheet-massal .url { margin-top: 6px; font-size: 7px; }
+        .sheet-massal .brand-sub,
+        .sheet-massal .instruction { display: none; }
+
         @page {
-            size: A5 portrait;
+            size: {{ $massal ? 'A4' : 'A5' }} portrait;
             margin: 10mm;
         }
 
@@ -138,8 +178,21 @@
                 background: #fff;
             }
 
-            .print-toolbar {
+            .print-toolbar,
+            .print-note {
                 display: none !important;
+            }
+
+            .sheet-massal {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 4mm;
+                max-width: none;
+            }
+
+            .sheet-massal .label {
+                height: 88mm;
+                padding: 4mm;
+                overflow: hidden;
             }
 
             .label {
@@ -154,39 +207,55 @@
 
 <div class="print-toolbar">
     <button type="button" onclick="window.print()">Cetak Sekarang</button>
-    <a href="{{ route('mesin.edit', $mesin) }}">Kembali</a>
+    <a href="{{ $kembaliUrl }}">Kembali</a>
 </div>
 
-<div class="label">
-    <div class="brand">LaporIN</div>
-    <div class="brand-sub">Sistem Monitoring dan Pelaporan Kerusakan Infrastruktur Industri</div>
+@if($alamatLokal)
+    <p class="print-note print-warning">
+        <strong>Jangan cetak dulu.</strong> Alamat QR adalah {{ config('app.url') }}, yang hanya bisa dibuka dari komputer ini.
+        Ganti APP_URL di file .env ke alamat server yang bisa dibuka dari HP.
+    </p>
+@else
+    <p class="print-note">
+        {{ $daftarMesin->count() }} QR dengan alamat <strong>{{ config('app.url') }}</strong>.
+        Jika alamat server berubah, QR harus dicetak ulang.
+    </p>
+@endif
 
-    <div class="machine-code">{{ $mesin->kode_mesin }}</div>
-    <div class="machine-name">{{ $mesin->nama_mesin }}</div>
+<div class="{{ $massal ? 'sheet-massal' : '' }}">
+    @foreach($daftarMesin as $mesin)
+        <div class="label">
+            <div class="brand">LaporIN</div>
+            <div class="brand-sub">Sistem Monitoring dan Pelaporan Kerusakan Infrastruktur Industri</div>
 
-    <div class="line-info">
-        {{ $mesin->line?->nama_line_produksi ?? '-' }}
-        &bull;
-        {{ $mesin->line?->gedung?->nama_gedung ?? '-' }}
-    </div>
+            <div class="machine-code">{{ $mesin->kode_mesin }}</div>
+            <div class="machine-name">{{ $mesin->nama_mesin }}</div>
 
-    <div id="print-qr" class="qr-box">
-        <span style="font-size: 12px; color: #94a3b8;">Menyiapkan QR Code...</span>
-    </div>
+            <div class="line-info">
+                {{ $mesin->line?->nama_line_produksi ?? '-' }}
+                &bull;
+                {{ $mesin->line?->gedung?->nama_gedung ?? '-' }}
+            </div>
 
-    <div class="url">{{ $mesin->qr_url }}</div>
-    <div class="instruction">Scan QR Code ini untuk informasi mesin dan laporan kerusakan</div>
+            <div class="qr-box" data-qr-url="{{ $mesin->qr_url }}">
+                <span style="font-size: 12px; color: #94a3b8;">Menyiapkan QR Code...</span>
+            </div>
+
+            <div class="url">{{ $mesin->qr_url }}</div>
+            <div class="instruction">Scan QR Code ini untuk informasi mesin dan laporan kerusakan</div>
+        </div>
+    @endforeach
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
     (function () {
-        var target = document.getElementById('print-qr');
-        var qrUrl = @json($mesin->qr_url);
+        var targets = document.querySelectorAll('[data-qr-url]');
+        var bolehOtomatis = @json(!$massal && !$alamatLokal);
         var printed = false;
 
         function autoPrint() {
-            if (printed) return;
+            if (printed || !bolehOtomatis) return;
             printed = true;
 
             window.setTimeout(function () {
@@ -195,22 +264,23 @@
             }, 350);
         }
 
-        if (!target) return;
+        targets.forEach(function (target) {
+            target.innerHTML = '';
 
-        target.innerHTML = '';
+            if (typeof QRCode === 'undefined') {
+                bolehOtomatis = false;
+                target.innerHTML = '<span style="font-size: 12px; color: #b91c1c; padding: 16px; text-align: center;">Library QR gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.</span>';
+                return;
+            }
 
-        if (typeof QRCode === 'undefined') {
-            target.innerHTML = '<span style="font-size: 12px; color: #b91c1c; padding: 16px; text-align: center;">Library QR gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.</span>';
-            return;
-        }
-
-        new QRCode(target, {
-            text: qrUrl,
-            width: 520,
-            height: 520,
-            colorDark: '#0f172a',
-            colorLight: '#ffffff',
-            correctLevel: QRCode.CorrectLevel.H
+            new QRCode(target, {
+                text: target.dataset.qrUrl,
+                width: 520,
+                height: 520,
+                colorDark: '#0f172a',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.H
+            });
         });
 
         if (document.readyState === 'complete') {

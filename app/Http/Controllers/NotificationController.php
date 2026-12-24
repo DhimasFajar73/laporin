@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\LaporanKerusakan;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -49,6 +50,12 @@ class NotificationController extends Controller
         $notification = $request->user()->notifications()->findOrFail($id);
         $notification->markAsRead();
 
+        $resetUserId = $notification->data['reset_user_id'] ?? null;
+
+        if ($resetUserId) {
+            return $this->redirectToPasswordReset($request, (int) $resetUserId);
+        }
+
         $laporanId = $notification->data['laporan_id'] ?? null;
 
         return $laporanId
@@ -69,6 +76,20 @@ class NotificationController extends Controller
             ->markAsRead();
 
         return $this->redirectToLaporan($request, $laporan);
+    }
+
+    private function redirectToPasswordReset(Request $request, int $userId): RedirectResponse
+    {
+        $pemohon = User::find($userId);
+
+        if ($pemohon && $request->user()->hasPermission('user.update')) {
+            return redirect()->to(route('master.users.edit', $pemohon) . '#reset-password');
+        }
+
+        return redirect()->route('notifications.index')->with(
+            'warning',
+            'Data pengguna ini sudah tidak dapat Anda buka.'
+        );
     }
 
     /**

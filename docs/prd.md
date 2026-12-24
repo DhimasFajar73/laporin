@@ -86,7 +86,7 @@ LaporIN menyatukan seluruh siklus kerusakan mesin dalam satu aplikasi web:
 | N2 | Mode offline penuh | Semua aksi memerlukan koneksi ke server. |
 | N3 | Pelaporan oleh tamu tanpa login | Guest hanya dapat melihat informasi mesin; pelaporan wajib akun. |
 | N4 | Modul preventive maintenance | Permission sudah terdaftar, tetapi route, menu, dan UI belum ada. |
-| N5 | Reset password mandiri / lupa password | Reset dilakukan Data Entry melalui menu user. |
+| N5 | Reset password mandiri / lupa password | User mengirim permintaan dari halaman login; reset tetap dilakukan Data Entry melalui menu user. |
 | N6 | Integrasi ERP, IoT sensor, atau mesin ABSENSI | Belum ada integrasi eksternal. |
 | N7 | Multi-tenant / multi-perusahaan | Satu instalasi untuk satu organisasi. |
 | N8 | Approval berlapis lebih dari dua tingkat | Hanya verifikasi awal dan verifikasi akhir. |
@@ -222,7 +222,7 @@ Operator                 Leader Area              Teknisi                 Leader
 
 1. Pengguna memindai QR pada mesin atau membuka `/scan`.
 2. Sistem membuka halaman informasi mesin tanpa sidebar.
-3. Guest melihat info dan diarahkan login untuk melapor.
+3. Guest melihat info dan diarahkan login untuk melapor. Jika mesin masih memiliki laporan berjalan, guest langsung diberi tahu status dan waktunya.
 4. User dengan `laporan.create` dapat langsung membuat laporan untuk mesin tersebut.
 5. Setiap pemindaian dan pencarian manual dicatat di `qr_scan_logs`.
 
@@ -243,7 +243,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | FR-AUTH-07 | Logout aman | P0 | Ada | Sesi diinvalidasi dan token diperbarui. |
 | FR-AUTH-08 | Konfirmasi ulang password untuk aksi sensitif | P1 | Ada | Halaman konfirmasi dengan throttle 3 percobaan/menit. |
 | FR-AUTH-09 | Reset password oleh administrator | P0 | Ada | Data Entry menghasilkan password sementara; user wajib menggantinya. |
-| FR-AUTH-10 | Lupa password mandiri | P2 | **Belum** | Tidak ada route reset via email; user diarahkan menghubungi administrator. |
+| FR-AUTH-10 | Permintaan lupa password dari halaman login | P2 | Ada | User mengisi NIK; Data Entry mendapat notifikasi, memastikan identitas, lalu mereset password. Respons sama untuk NIK terdaftar maupun tidak. Reset mandiri via email belum ada. |
 
 ### 5.2 Dashboard
 
@@ -328,7 +328,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | FR-MACH-04 | QR otomatis | P0 | Ada | Setiap mesin baru memperoleh `qr_token` UUID bila belum ada. |
 | FR-MACH-05 | Tampilkan dan unduh QR | P1 | Ada | Gambar QR dirender di halaman edit; tersedia **Unduh PNG** dan **Cetak QR**. |
 | FR-MACH-06 | Regenerasi QR | P1 | Ada | Token baru dibuat; QR lama tidak berlaku; ada konfirmasi. |
-| FR-MACH-07 | Halaman publik QR | P0 | Ada | Menampilkan kode, nama, line, gedung, kondisi, tanggal instalasi. |
+| FR-MACH-07 | Halaman publik QR | P0 | Ada | Menampilkan kode, nama, line, gedung, kondisi, tanggal instalasi, serta status dan waktu laporan yang masih berjalan (tanpa nomor tiket, pelapor, teknisi, atau isi laporan). |
 | FR-MACH-08 | Aksi dari halaman QR | P1 | Ada | **Laporkan Kerusakan** bila punya `laporan.create`; **Edit Data Mesin** bila punya `mesin.update`; guest diarahkan login. |
 | FR-MACH-09 | Scanner kamera | P1 | Ada | `/scan` memakai kamera belakang, tombol mulai/berhenti, retry, dan input kode manual. |
 | FR-MACH-10 | Log pemindaian | P1 | Ada | Setiap scan dan lookup manual dicatat di `qr_scan_logs`. |
@@ -774,7 +774,7 @@ Kriteria berikut dapat dipakai sebagai checklist UAT. Prasyarat: data master (ge
 | UAT-27 | Menambah mesin baru | QR token otomatis tersedia. |
 | UAT-28 | Mengunduh QR | File PNG terunduh. |
 | UAT-29 | Regenerasi QR | Token berubah; QR lama tidak berlaku. |
-| UAT-30 | Membuka `/qr/{token}` sebagai guest | Info mesin tampil; aksi lapor diarahkan login. |
+| UAT-30 | Membuka `/qr/{token}` sebagai guest | Info mesin tampil; aksi lapor diarahkan login. Jika ada laporan berjalan, status dan waktunya tampil tanpa isi laporan. |
 | UAT-31 | Membuka QR sebagai Operator | Tombol lapor tampil dan membawa mesin terpilih. |
 | UAT-32 | Scan/lookup manual | Tercatat di `qr_scan_logs`. |
 | UAT-33 | Maintenance Support mencoba arsip mesin | Tombol tidak tampil; endpoint 403. |

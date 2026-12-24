@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\LaporanKerusakan;
 use App\Models\Mesin;
 use App\Models\QrScanLog;
+use App\Models\User;
+use App\Services\OperatorShiftService;
 use App\Services\QrScanLogService;
 use Illuminate\Http\Request;
 
@@ -19,7 +22,8 @@ class QrController extends Controller
     public function handle(
         Request $request,
         string $token,
-        QrScanLogService $logService
+        QrScanLogService $logService,
+        OperatorShiftService $shiftService
     ) {
         $mesin = Mesin::with(['line.gedung'])
             ->where('qr_token', $token)
@@ -55,8 +59,65 @@ class QrController extends Controller
 
         return view('qr.public', [
             'mesin' => $mesin,
-            'lookupMethod' => 'qr',
+            'lookupMethod' => $request->query('src') === 'manual' ? 'manual' : 'qr',
+            ...$this->aksiUntuk($request->user(), $mesin, $shiftService),
         ]);
+    }
+
+    /**
+     * Tindakan yang benar-benar bisa dilakukan pengguna pada mesin ini,
+     * supaya tombol tidak berujung penolakan di halaman berikutnya.
+     */
+    private function aksiUntuk(
+        ?User $user,
+        Mesin $mesin,
+        OperatorShiftService $shiftService
+    ): array {
+        // Tamu ikut mengetahui adanya laporan supaya tidak login sia-sia;
+        // view hanya menampilkan status dan waktunya, bukan isi laporan.
+        $laporanBerjalan = LaporanKerusakan::query()
+            ->where('id_mesin', $mesin->id_mesin)
+            ->masihBerjalan()
+            ->latest('tanggal_lapor')
+            ->first();
+
+        if (!$user) {
+            return [
+                'laporanBerjalan' => $laporanBerjalan,
+                'bolehLapor' => false,
+                'bolehCheckIn' => false,
+                'diLuarLine' => false,
+            ];
+        }
+
+        $hakLapor = $user->hasPermission('laporan.create');
+        $hakCheckIn = $user->hasPermission('operator.checkin');
+        $diLineSendiri = in_array(
+            (int) $mesin->id_line_produksi,
+            array_map('intval', $user->accessibleOperatorLineIds()),
+            true
+        );
+
+        return [
+            'laporanBerjalan' => $laporanBerjalan,
+            'bolehLapor' => $hakLapor && $diLineSendiri && !$laporanBerjalan,
+            'bolehCheckIn' => $hakCheckIn
+                && $diLineSendiri
+                && $this->checkInTerbuka($user, $shiftService),
+            'diLuarLine' => ($hakLapor || $hakCheckIn) && !$diLineSendiri,
+        ];
+    }
+
+    private function checkInTerbuka(User $user, OperatorShiftService $shiftService): bool
+    {
+        if ($shiftService->activeSession($user)) {
+            return false;
+        }
+
+        $jadwal = $shiftService->checkInSchedule($user);
+
+        return $jadwal !== null
+            && $shiftService->sessionForSchedule($user, $jadwal) === null;
     }
 
     /**

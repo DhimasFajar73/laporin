@@ -793,6 +793,8 @@ Menu **Riwayat Laporan** untuk Teknisi menampilkan laporan yang pernah memiliki 
    - Tekan **Regenerasi QR Code**.
    - QR lama otomatis tidak berlaku.
    - Cetak dan ganti QR fisik pada mesin.
+   - Alamat QR selalu mengikuti `APP_URL`. Tetapkan alamat server sebelum mencetak; jika berubah, QR harus dicetak ulang.
+   - **Cetak QR** pada daftar mesin mencetak semua mesin sesuai filter, 6 label per lembar A4.
 5. QR hanya membuka informasi mesin. QR bukan pengganti autentikasi.
 
 ### Alur arsip mesin
@@ -899,7 +901,9 @@ Penempatan tersedia untuk role: Leader Area, Teknisi, Maintenance Support, Opera
 
 ### Alur reset password
 
-1. Buka **Edit User**.
+Pengguna yang lupa password mengisi NIK melalui tautan **Lupa password?** di halaman login (`/lupa-password`). Data Entry menerima notifikasi di lonceng, memastikan identitas pemohon, lalu mereset password. Aplikasi tidak mengirim password; Data Entry memberikannya langsung. Permintaan untuk akun yang sama diteruskan paling sering sekali per 15 menit, dan maksimal 10 permintaan per 10 menit dari satu alamat IP.
+
+1. Klik notifikasi permintaan, atau buka **Edit User**.
 2. Isi password baru dan konfirmasi.
 3. Simpan reset.
 4. Sistem menandai `wajib_ganti_password = true`.
@@ -1079,6 +1083,7 @@ Penempatan tersedia untuk role: Leader Area, Teknisi, Maintenance Support, Opera
    - Gedung.
    - Kondisi mesin.
    - Tanggal instalasi.
+   - Status dan waktu laporan yang masih berjalan, jika ada. Nomor tiket, pelapor, teknisi, dan isi laporan tidak ditampilkan.
 4. Guest diarahkan login untuk melakukan tindakan lebih lanjut.
 5. Setelah login, user dikembalikan ke halaman QR tersebut.
 
@@ -1088,9 +1093,12 @@ Halaman QR menyesuaikan tombol berdasarkan permission:
 
 | Permission | Tombol |
 |---|---|
-| `laporan.create` | **Laporkan Kerusakan Mesin Ini** |
+| `laporan.create` dan mesin di line penempatan | **Laporkan Kerusakan Mesin Ini** |
+| `operator.checkin` dan mesin di line penempatan | **Check In di Mesin Ini** (jika jam check in shift-nya terbuka dan belum check in) |
 | `mesin.update` | **Edit Data Mesin** |
-| Tidak keduanya | Hanya informasi mesin |
+| Lainnya | Hanya informasi mesin |
+
+Jika mesin masih memiliki laporan yang berjalan, tombol lapor diganti status laporan tersebut, dan tautan ke laporannya bagi user yang berhak membukanya. Operator dari line lain mendapat penjelasan.
 
 Semua pemindaian dan pencarian manual dicatat ke `qr_scan_logs`:
 
@@ -1178,10 +1186,12 @@ Audit log dapat diakses oleh role dengan permission `audit.read` (default: Data 
 | GET | `/` | `landing` | Publik |
 | GET | `/qr/{token}` | `qr.handle` | Publik |
 | GET/POST | `/login` | `login`, `login.store` | Guest |
+| GET/POST | `/lupa-password` | `password.forgot`, `password.forgot.store` | Guest |
 | POST | `/logout` | `logout` | Login |
 | GET | `/dashboard` | `dashboard` | `dashboard.view` |
 | GET | `/jadwal-saya` | `shift-rotation.saya` | Login |
 | GET | `/scan` | `qr.scan` | Login |
+| GET | `/mesin/qr/print` | `mesin.qr.print-all` | `mesin.read` |
 | POST | `/qr-manual` | `qr.handle.manual` | Login |
 | GET | `/notifications` | `notifications.index` | Login |
 | GET | `/notifications/laporan/{laporan}` | `notifications.laporan` | Login |

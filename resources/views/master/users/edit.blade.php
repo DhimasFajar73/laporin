@@ -396,7 +396,7 @@
     {{-- ============================================ --}}
     {{-- CARD: RESET PASSWORD                          --}}
     {{-- ============================================ --}}
-    <section data-reveal class="{{ $card }}">
+    <section data-reveal id="reset-password" class="{{ $card }} scroll-mt-24">
 
         <div class="{{ $cardHead }}">
             <div class="flex items-center gap-3">

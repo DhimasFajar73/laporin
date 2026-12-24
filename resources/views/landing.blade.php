@@ -513,7 +513,7 @@
             @php
                 $faqs = [
                     ['Bagaimana cara mendapatkan akun?', 'Akun dibuat oleh Data Entry. Hubungi admin atau Data Entry di perusahaan Anda untuk dibuatkan akun beserta perannya.'],
-                    ['Saya lupa password, apa yang harus dilakukan?', 'Hubungi Data Entry. Mereka dapat mereset password Anda, dan Anda akan diminta membuat password baru saat login berikutnya.'],
+                    ['Saya lupa password, apa yang harus dilakukan?', 'Klik "Lupa password?" di halaman login, lalu temui Data Entry. Mereka dapat mereset password Anda, dan Anda akan diminta membuat password baru saat login berikutnya.'],
                     ['Apakah menu setiap orang sama?', 'Tidak. Menu, dashboard, dan tindakan yang tersedia mengikuti peran dan hak akses akun, jadi setiap orang hanya melihat yang relevan.'],
                     ['Apakah LaporIN bisa dipakai lewat HP?', 'Bisa. Tampilannya responsif sehingga nyaman dipakai di HP, tablet, maupun komputer.'],
                     ['Bagaimana saya tahu laporan saya sudah diproses?', 'Status laporan selalu terlihat di riwayat laporan, dan Anda menerima notifikasi saat ada pembaruan status.'],

@@ -5,60 +5,14 @@
 @section('content')
 <div class="min-h-screen flex flex-col lg:flex-row">
 
-    {{-- PANEL KIRI: BRANDING --}}
-    <div class="hidden lg:flex lg:w-[45%] bg-slate-900 relative overflow-hidden flex-col justify-between p-8 xl:p-12">
-        <div class="absolute top-0 right-0 w-72 xl:w-96 h-72 xl:h-96 bg-brand-400/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none"></div>
-        <div class="absolute bottom-0 left-0 w-72 xl:w-96 h-72 xl:h-96 bg-brand-400/10 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2 pointer-events-none"></div>
-
-        <div class="relative z-10">
-            <a href="/" class="inline-flex items-center">
-                <img src="{{ asset('images/long.svg') }}" alt="LaporIN" class="h-9 xl:h-10 w-auto max-w-full object-contain">
-            </a>
-        </div>
-
-        <div class="relative z-10 max-w-md">
-            <h1 class="text-3xl xl:text-4xl font-bold text-white leading-tight mb-4 xl:mb-6">
-                Sistem Monitoring &amp;
-                <span class="text-brand-300">Pelaporan Kerusakan</span>
-                Infrastruktur Industri
-            </h1>
-            <p class="text-slate-400 text-sm xl:text-base leading-relaxed mb-8 xl:mb-10">
-                Laporkan kerusakan infrastruktur dengan cepat, akurat, dan terintegrasi dalam satu platform.
-            </p>
-
-            <div class="space-y-4">
-                <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-lg bg-brand-300/20 flex items-center justify-center shrink-0">
-                        <i data-lucide="check" class="w-4 h-4 text-brand-300"></i>
-                    </div>
-                    <span class="text-slate-300 text-sm">Pelaporan real-time</span>
-                </div>
-                <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-lg bg-brand-300/20 flex items-center justify-center shrink-0">
-                        <i data-lucide="check" class="w-4 h-4 text-brand-300"></i>
-                    </div>
-                    <span class="text-slate-300 text-sm">Monitoring terpusat</span>
-                </div>
-                <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-lg bg-brand-300/20 flex items-center justify-center shrink-0">
-                        <i data-lucide="check" class="w-4 h-4 text-brand-300"></i>
-                    </div>
-                    <span class="text-slate-300 text-sm">Data aman &amp; terpercaya</span>
-                </div>
-            </div>
-        </div>
-
-        <div class="relative z-10 text-slate-500 text-xs">
-            © {{ date('Y') }} LaporIN. All rights reserved.
-        </div>
-    </div>
+    @include('auth.partials.branding')
 
     {{-- PANEL KANAN: FORM LOGIN --}}
     <div class="w-full lg:w-[55%] flex items-center justify-center p-5 sm:p-8 lg:p-12 bg-white flex-1">
         <div class="w-full max-w-md">
 
             <div class="lg:hidden flex items-center mb-8">
-                <img src="{{ asset('images/long.svg') }}" alt="LaporIN" class="h-8 sm:h-9 w-auto max-w-full object-contain">
+                <img src="{{ asset('images/Long.svg') }}" alt="LaporIN" class="h-8 sm:h-9 w-auto max-w-full object-contain brightness-0">
             </div>
 
             <div class="mb-6 sm:mb-8">
@@ -181,6 +135,7 @@
                         class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 focus:ring-offset-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                     >
                     <label for="remember" class="ml-2 text-sm text-slate-600 cursor-pointer select-none">Ingat saya</label>
+                    <a href="{{ route('password.forgot') }}" class="ml-auto text-sm font-semibold text-slate-700 hover:text-slate-900 hover:underline">Lupa password?</a>
                 </div>
 
                 {{-- TOMBOL LOGIN --}}

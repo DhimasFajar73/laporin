@@ -54,7 +54,8 @@
                     $status = $notification->data['status'] ?? null;
                     $nomorTiket = $notification->data['nomor_tiket'] ?? null;
                     $pesan = $notification->data['pesan'] ?? 'Tidak ada pesan.';
-                    $punyaLaporan = !empty($notification->data['laporan_id']);
+                    $mintaReset = !empty($notification->data['reset_user_id']);
+                    $bisaDibuka = $mintaReset || !empty($notification->data['laporan_id']);
                 @endphp
 
                 <div class="flex flex-col gap-4 p-4 transition hover:bg-slate-50/60 sm:flex-row sm:items-start sm:p-5 lg:px-6 {{ $isUnread ? 'bg-blue-50/30' : '' }}">
@@ -74,7 +75,7 @@
                                 </p>
                             @else
                                 <p class="text-sm font-bold text-slate-900">
-                                    Notifikasi Sistem
+                                    {{ $mintaReset ? 'Permintaan Reset Password' : 'Notifikasi Sistem' }}
                                 </p>
                             @endif
 
@@ -99,7 +100,7 @@
                     </div>
 
                     {{-- Tombol Aksi --}}
-                    @if($punyaLaporan)
+                    @if($bisaDibuka)
                         <div class="mt-2 shrink-0 sm:mt-0 sm:self-center">
                             <a href="{{ route('notifications.read', $notification->id) }}" class="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">
                                 <span>Lihat Detail</span>

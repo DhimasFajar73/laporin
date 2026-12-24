@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ForgotPasswordController;
 use App\Http\Controllers\CeoLaporanController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DashboardController;
@@ -77,6 +78,12 @@ Route::middleware('guest')->group(function () {
 
     Route::post('/login', [AuthController::class, 'login'])
         ->name('login.store');
+
+    Route::get('/lupa-password', [ForgotPasswordController::class, 'show'])
+        ->name('password.forgot');
+
+    Route::post('/lupa-password', [ForgotPasswordController::class, 'store'])
+        ->name('password.forgot.store');
 
 });
 
@@ -814,6 +821,10 @@ Route::middleware(['auth', 'access'])->group(function () {
     ])
         ->name('mesin.qr.regenerate')
         ->middleware('access:mesin.update');
+
+    Route::get('/mesin/qr/print', [MesinController::class, 'printQrMassal'])
+        ->name('mesin.qr.print-all')
+        ->middleware('access:mesin.read');
 
     Route::get('/mesin/{mesin}/qr/print', [MesinController::class, 'printQr'])
         ->name('mesin.qr.print')

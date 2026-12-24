@@ -48,6 +48,15 @@
                         <i data-lucide="archive" class="h-4 w-4"></i>
                         <span>Arsip</span>
                     </a>
+
+                    @if($mesin->total() > 0)
+                        <a href="{{ route('mesin.qr.print-all', array_filter(request()->only(['search', 'kondisi', 'gedung']), 'filled')) }}"
+                           target="_blank" rel="noopener"
+                           class="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+                            <i data-lucide="printer" class="h-4 w-4"></i>
+                            <span>Cetak {{ $mesin->total() }} QR</span>
+                        </a>
+                    @endif
                 @endaccess
 
                 @access('mesin.create')

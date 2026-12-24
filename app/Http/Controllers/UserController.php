@@ -16,11 +16,13 @@ use App\Models\TemporaryUserPassword;
 use App\Rules\EmailDomain;
 use App\Rules\PhoneNumber;
 use App\Models\User;
+use App\Notifications\PasswordResetRequestNotification;
 use App\Rules\StrongPassword;
 use App\Support\AuditLogger;
 use App\Support\NikGenerator;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -852,6 +854,16 @@ class UserController extends Controller
         $user->save();
 
         TemporaryUserPassword::where('id_user', $user->id_user)->delete();
+
+        // Permintaan lupa password selesai untuk semua Data Entry, agar tidak
+        // direset dua kali. Per model supaya cache lonceng ikut dibersihkan.
+        DatabaseNotification::query()
+            ->where('type', PasswordResetRequestNotification::class)
+            ->where('data->reset_user_id', $user->id_user)
+            ->whereNull('read_at')
+            ->get()
+            ->each
+            ->markAsRead();
 
         AuditLogger::record(
             action: 'PASSWORD_RESET',
