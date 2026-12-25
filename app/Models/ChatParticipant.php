@@ -20,12 +20,18 @@ class ChatParticipant extends Model
         'id_user',
         'role_in_conversation',
         'joined_at',
+        'disematkan_pada',
+        'dibisukan_pada',
+        'dihapus_sampai',
     ];
 
     protected function casts(): array
     {
         return [
             'joined_at' => 'datetime',
+            'disematkan_pada' => 'datetime',
+            'dibisukan_pada' => 'datetime',
+            'dihapus_sampai' => 'integer',
         ];
     }
 

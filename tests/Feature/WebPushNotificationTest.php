@@ -150,17 +150,17 @@ class WebPushNotificationTest extends TestCase
             ->get(route('profile.edit'))
             ->assertOk()
             ->assertSee('BPublicRealVapidKeyForTests')
-            ->assertSee('Aktifkan di Browser Ini')
+            ->assertSee('webpush-enable-btn')
             ->assertSee('data-webpush-enabled="1"', false)
             ->assertDontSee('PRIVATE-SECRET-VAPID-KEY')
-            ->assertSee('notifikasi database di aplikasi tetap tersedia');
+            ->assertSee('Selalu aktif');
 
         config(['webpush.enabled' => false]);
 
         $this->actingAs($this->leader)
             ->get(route('profile.edit'))
             ->assertOk()
-            ->assertDontSee('Aktifkan di Browser Ini')
+            ->assertDontSee('webpush-enable-btn')
             ->assertDontSee('PRIVATE-SECRET-VAPID-KEY')
             ->assertSee('Belum tersedia');
     }
@@ -256,7 +256,7 @@ class WebPushNotificationTest extends TestCase
         $this->actingAs($this->leader)
             ->get(route('profile.edit'))
             ->assertOk()
-            ->assertSee('Perangkat #' . $sub->id);
+            ->assertSee(route('profile.webpush.destroy', $sub));
 
         $other = $this->makeUser('Operator');
 
@@ -636,7 +636,7 @@ class WebPushNotificationTest extends TestCase
         $profileBlade = file_get_contents(resource_path('views/profile/edit.blade.php'));
         $this->assertIsString($profileBlade);
         $this->assertStringNotContainsString('Notification.requestPermission', $profileBlade);
-        $this->assertStringContainsString('notifikasi database di aplikasi tetap tersedia', $profileBlade);
+        $this->assertStringContainsString('Muncul di lonceng dan halaman Notifikasi.', $profileBlade);
         $this->assertStringContainsString('webpush-enable-btn', $profileBlade);
     }
 }

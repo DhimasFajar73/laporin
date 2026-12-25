@@ -4,14 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Events\ChatUpdated;
 use App\Helpers\AvatarHelper;
+use App\Jobs\SendChatPushJob;
 use App\Models\ChatAttachment;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\ChatMessageRead;
 use App\Models\ChatParticipant;
+use App\Models\LaporanKerusakan;
 use App\Models\User;
+use App\Support\Formatter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +31,14 @@ class ChatController extends Controller
     private const SYNC_SIZE = 100;
 
     private const MAX_MEMBERS = 50;
+
+    private const MAKS_SEMATAN = 5;
+
+    /** Isi pesan terenkripsi, jadi pencarian membuka pesan terbaru satu per satu sampai batas ini. */
+    private const BATAS_CARI = 2000;
+
+    /** Sama dengan middleware route `laporan.show`. */
+    private const HAK_BUKA_LAPORAN = ['laporan.history', 'laporan.verify', 'laporan.queue', 'dashboard.analytics'];
 
     /** Lampiran bersifat privat: tidak boleh berada di disk public. */
     private const DISK = 'local';
@@ -67,11 +79,16 @@ class ChatController extends Controller
         $userId = (int) $request->user()->id_user;
 
         $total = ChatMessage::query()
-            ->tap(fn (Builder $q) => $this->visibleTo($q, $userId))
-            ->tap(fn (Builder $q) => $this->unreadBy($q, $userId))
+            ->terlihatOleh($userId)
+            ->belumDibacaOleh($userId)
             ->count();
 
-        return response()->json(['total' => $total]);
+        return response()->json([
+            'total' => $total,
+            'bisu' => ChatParticipant::where('id_user', $userId)
+                ->whereNotNull('dibisukan_pada')
+                ->pluck('id_conversation'),
+        ]);
     }
 
     public function conversations(Request $request): JsonResponse
@@ -85,6 +102,7 @@ class ChatController extends Controller
                 ->where('conversation_type', 'group')
                 ->orWhere('created_by', $userId)
                 ->orWhereHas('messages'))
+            ->orderByRaw('CASE WHEN EXISTS (SELECT 1 FROM chat_participants cp WHERE cp.id_conversation = chat_conversations.id_conversation AND cp.id_user = ? AND cp.disematkan_pada IS NOT NULL) THEN 0 ELSE 1 END', [$userId])
             ->orderByDesc('last_message_id')
             ->orderByDesc('id_conversation')
             ->limit(200)
@@ -182,6 +200,182 @@ class ChatController extends Controller
     }
 
     /**
+     * Pesan terbaru yang cocok dari setiap percakapan.
+     */
+    public function search(Request $request): JsonResponse
+    {
+        $data = $request->validate(['q' => ['required', 'string', 'min:2', 'max:100']]);
+        $userId = (int) $request->user()->id_user;
+        $q = trim($data['q']);
+        $found = [];
+
+        $messages = ChatMessage::query()
+            ->terlihatOleh($userId)
+            ->whereNull('removed_at')
+            ->whereNotNull('isi')
+            ->orderByDesc('id_message')
+            ->limit(self::BATAS_CARI)
+            ->get(['id_message', 'id_conversation', 'id_sender', 'isi', 'created_at']);
+
+        foreach ($messages as $message) {
+            if (isset($found[$message->id_conversation])) {
+                continue;
+            }
+
+            $isi = (string) $message->isi;
+            $posisi = $q === '' ? false : mb_stripos($isi, $q);
+
+            if ($posisi !== false) {
+                $mulai = max(0, $posisi - 20);
+                $found[$message->id_conversation] = [
+                    'conversation_id' => (int) $message->id_conversation,
+                    'sender_id' => (int) $message->id_sender,
+                    'preview' => ($mulai ? '…' : '') . mb_substr($isi, $mulai, 100),
+                    'waktu' => $message->created_at->toIso8601String(),
+                ];
+            }
+        }
+
+        return response()->json(['data' => array_values($found)]);
+    }
+
+    /**
+     * Sematan bersifat pribadi: hanya mengubah urutan daftar milik pengguna ini.
+     */
+    public function pin(Request $request, ChatConversation $conversation): JsonResponse
+    {
+        $userId = (int) $request->user()->id_user;
+        $this->authorizeParticipant($conversation, $userId);
+        $pin = $request->validate(['sematkan' => ['required', 'boolean']])['sematkan'];
+
+        DB::transaction(function () use ($conversation, $userId, $pin) {
+            // Kunci semua baris milik pengguna agar batas sematan tetap benar dari dua tab.
+            $rows = ChatParticipant::where('id_user', $userId)->lockForUpdate()->get();
+            $row = $rows->firstWhere('id_conversation', $conversation->id_conversation);
+            abort_if($row === null, 403, 'Anda bukan peserta percakapan ini.');
+
+            if (!$pin) {
+                $row->update(['disematkan_pada' => null]);
+
+                return;
+            }
+
+            if ($row->disematkan_pada) {
+                return;
+            }
+
+            if ($rows->whereNotNull('disematkan_pada')->count() >= self::MAKS_SEMATAN) {
+                throw ValidationException::withMessages([
+                    'sematkan' => 'Sudah ' . self::MAKS_SEMATAN . ' chat disematkan. Lepas salah satu dulu.',
+                ]);
+            }
+
+            $row->update(['disematkan_pada' => now()]);
+        });
+
+        return response()->json(['disematkan' => (bool) $pin]);
+    }
+
+    /**
+     * Chat yang dibisukan tidak memunculkan notifikasi; angka belum dibaca tetap bertambah.
+     */
+    public function mute(Request $request, ChatConversation $conversation): JsonResponse
+    {
+        $userId = (int) $request->user()->id_user;
+        $this->authorizeParticipant($conversation, $userId);
+        $mute = (bool) $request->validate(['bisukan' => ['required', 'boolean']])['bisukan'];
+
+        $conversation->participants()
+            ->where('id_user', $userId)
+            ->update(['dibisukan_pada' => $mute ? now() : null]);
+
+        return response()->json(['dibisukan' => $mute]);
+    }
+
+    /**
+     * Hapus chat dari daftar pengguna ini saja. Peserta lain tetap melihat semua pesan.
+     */
+    public function clear(Request $request, ChatConversation $conversation): JsonResponse
+    {
+        $userId = (int) $request->user()->id_user;
+        $this->authorizeParticipant($conversation, $userId);
+
+        $conversation->participants()->where('id_user', $userId)->update([
+            'dihapus_sampai' => (int) $conversation->messages()->max('id_message'),
+            'disematkan_pada' => null,
+        ]);
+
+        // Tab lain milik pengguna yang sama ikut diperbarui.
+        event(new ChatUpdated('changed', (int) $conversation->id_conversation, [$userId], $userId));
+
+        return response()->json(['dihapus' => true]);
+    }
+
+    /**
+     * Laporan yang boleh dibuka pengirim, untuk disisipkan nomor tiketnya ke pesan.
+     */
+    public function reports(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $q = trim((string) ($request->validate(['q' => ['nullable', 'string', 'max:100']])['q'] ?? ''));
+
+        if (!$user->hasAnyPermission(self::HAK_BUKA_LAPORAN)) {
+            return response()->json(['data' => []]);
+        }
+
+        $candidates = LaporanKerusakan::query()
+            ->with('mesin')
+            ->when($q !== '', fn (Builder $query) => $query->where(
+                fn (Builder $sub) => $sub
+                    ->where('nomor_tiket', 'like', '%' . $q . '%')
+                    ->orWhereHas('mesin', fn (Builder $mesin) => $mesin
+                        ->where('nama_mesin', 'like', '%' . $q . '%')
+                        ->orWhere('kode_mesin', 'like', '%' . $q . '%'))
+            ))
+            ->unless($user->hasPermission('dashboard.analytics'), fn (Builder $query) => $query->where(
+                // Saringan kasar supaya sedikit yang diperiksa; keputusannya tetap di LaporanKerusakanPolicy.
+                fn (Builder $sub) => $sub
+                    ->where('id_user', $user->id_user)
+                    ->orWhereIn('status_laporan', ['menunggu_verifikasi_leader', 'disetujui_leader'])
+                    ->orWhereHas('verifikasi', fn (Builder $v) => $v->where('id_leader', $user->id_user))
+                    ->orWhereIn('id_line_produksi', $user->leaderLines()->select('id_line_produksi'))
+                    ->orWhere(fn (Builder $t) => $t->responsibleTechnician((int) $user->id_user))
+            ))
+            ->orderByDesc('id_laporan_kerusakan')
+            ->limit(150)
+            ->get();
+
+        return response()->json([
+            'data' => $candidates->lazy()
+                ->filter(fn (LaporanKerusakan $laporan) => $user->can('view', $laporan))
+                ->take(30)
+                ->map(fn (LaporanKerusakan $laporan) => [
+                    'tiket' => $laporan->nomor_tiket,
+                    'mesin' => $laporan->mesin?->nama_mesin ?? 'Mesin tidak ditemukan',
+                    'badge' => Formatter::statusLaporanBadge($laporan->status_laporan),
+                ])
+                ->values()
+                ->all(),
+        ]);
+    }
+
+    /**
+     * Tujuan nomor tiket yang diklik di dalam pesan.
+     */
+    public function ticket(Request $request, string $nomor): RedirectResponse
+    {
+        $user = $request->user();
+        $laporan = LaporanKerusakan::where('nomor_tiket', $nomor)->first();
+
+        if ($laporan && $user->hasAnyPermission(self::HAK_BUKA_LAPORAN) && $user->can('view', $laporan)) {
+            return redirect()->route('laporan.show', $laporan->id_laporan_kerusakan);
+        }
+
+        // Pesan yang sama untuk tiket yang tidak ada dan yang tidak boleh dibuka.
+        return redirect()->route('chat.index')->with('warning', "Laporan {$nomor} tidak dapat Anda buka.");
+    }
+
+    /**
      * Tanpa parameter: halaman terbaru. `before`: riwayat lama. `after`: pesan baru.
      */
     public function messages(Request $request, ChatConversation $conversation): JsonResponse
@@ -199,9 +393,9 @@ class ChatController extends Controller
         $serverTime = now()->subSeconds(5)->timestamp;
 
         $visible = fn () => $conversation->messages()
-            ->tap(fn ($q) => $this->visibleTo($q, $userId))
+            ->terlihatOleh($userId)
             ->with([
-                'sender' => fn ($q) => $q->withTrashed(),
+                'sender' => fn ($q) => $q->withTrashed()->with('role'),
                 'attachments',
             ]);
 
@@ -329,8 +523,11 @@ class ChatController extends Controller
             ChatUpdated::previewOf($message)
         ));
 
+        // Pesan sudah tersimpan; antrean yang bermasalah tidak boleh membuatnya tampak gagal terkirim.
+        rescue(fn () => SendChatPushJob::untuk((int) $conversation->id_conversation, $userId));
+
         return response()->json([
-            'data' => $this->messagePayload($message->load(['sender', 'attachments'])),
+            'data' => $this->messagePayload($message->load(['sender.role', 'attachments'])),
         ], 201);
     }
 
@@ -360,7 +557,7 @@ class ChatController extends Controller
         $this->broadcastChange('changed', $conversation, $userId);
 
         return response()->json([
-            'data' => $this->messagePayload($message->load(['sender', 'attachments'])),
+            'data' => $this->messagePayload($message->load(['sender.role', 'attachments'])),
         ]);
     }
 
@@ -387,7 +584,7 @@ class ChatController extends Controller
         $this->broadcastChange('changed', $conversation, $userId);
 
         return response()->json([
-            'data' => $this->messagePayload($message->fresh(['sender', 'attachments'])),
+            'data' => $this->messagePayload($message->fresh(['sender.role', 'attachments'])),
         ]);
     }
 
@@ -496,8 +693,8 @@ class ChatController extends Controller
 
         $ids = $conversation->messages()
             ->where('id_message', '<=', $data['up_to'])
-            ->tap(fn ($q) => $this->visibleTo($q, $userId))
-            ->tap(fn ($q) => $this->unreadBy($q, $userId))
+            ->terlihatOleh($userId)
+            ->belumDibacaOleh($userId)
             ->pluck('id_message');
 
         foreach ($ids->chunk(500) as $chunk) {
@@ -527,7 +724,7 @@ class ChatController extends Controller
     {
         abort_unless(
             ChatMessage::whereKey($attachment->id_message)
-                ->tap(fn (Builder $q) => $this->visibleTo($q, (int) $request->user()->id_user))
+                ->terlihatOleh((int) $request->user()->id_user)
                 ->exists(),
             403,
             'Anda tidak dapat membuka lampiran ini.'
@@ -630,26 +827,6 @@ class ChatController extends Controller
     }
 
     /**
-     * Pesan hanya terlihat oleh peserta, dan hanya sejak ia bergabung.
-     */
-    private function visibleTo($query, int $userId): void
-    {
-        $query->whereExists(fn ($q) => $q
-            ->selectRaw('1')
-            ->from('chat_participants')
-            ->whereColumn('chat_participants.id_conversation', 'chat_messages.id_conversation')
-            ->where('chat_participants.id_user', $userId)
-            ->whereColumn('chat_participants.joined_at', '<=', 'chat_messages.created_at'));
-    }
-
-    private function unreadBy($query, int $userId): void
-    {
-        $query->whereNull('chat_messages.removed_at')
-            ->where('id_sender', '!=', $userId)
-            ->whereDoesntHave('reads', fn (Builder $q) => $q->where('id_user', $userId));
-    }
-
-    /**
      * @return array<int, int>
      */
     private function participantIds(ChatConversation $conversation): array
@@ -695,8 +872,7 @@ class ChatController extends Controller
             ])
             ->withMax('messages as last_message_id', 'id_message')
             ->withCount(['messages as unread_count' => function (Builder $q) use ($userId) {
-                $this->visibleTo($q, $userId);
-                $this->unreadBy($q, $userId);
+                $q->terlihatOleh($userId)->belumDibacaOleh($userId);
             }]);
     }
 
@@ -708,6 +884,7 @@ class ChatController extends Controller
             'role' => $user->role?->nama_role,
             'inisial' => AvatarHelper::initials((string) $user->nama_user),
             'foto' => $user->foto_profil_url,
+            'warna' => Formatter::roleBadge($user->role?->nama_role)['class'],
         ];
     }
 
@@ -719,9 +896,9 @@ class ChatController extends Controller
             : null;
         $name = $conversation->isGroup() ? $conversation->name : ($other?->nama_user ?? 'Pengguna');
         $last = $conversation->latestMessage;
-        $joinedAt = $conversation->participants->firstWhere('id_user', $userId)?->joined_at;
+        $mine = $conversation->participants->firstWhere('id_user', $userId);
 
-        if ($last && $joinedAt && $last->created_at->lt($joinedAt)) {
+        if ($last && $mine && ($last->created_at->lt($mine->joined_at) || $last->id_message <= (int) $mine->dihapus_sampai)) {
             $last = null;
         }
 
@@ -734,7 +911,13 @@ class ChatController extends Controller
             'keterangan' => $conversation->isGroup()
                 ? $members->pluck('nama_user')->join(', ')
                 : $other?->role?->nama_role,
+            'anggota' => $conversation->isGroup() ? $members->count() : null,
+            'warna' => $conversation->isGroup() ? null : Formatter::roleBadge($other?->role?->nama_role)['class'],
             'unread' => (int) $conversation->unread_count,
+            'disematkan' => $mine?->disematkan_pada !== null,
+            'dibisukan' => $mine?->dibisukan_pada !== null,
+            // Dihapus dari daftar dan belum ada pesan baru; hanya muncul lewat pencarian nama.
+            'tersembunyi' => $last === null && $mine?->dihapus_sampai !== null,
             'last' => $last ? [
                 'preview' => ChatUpdated::previewOf($last),
                 'sender_id' => (int) $last->id_sender,
@@ -750,6 +933,9 @@ class ChatController extends Controller
             'id' => (int) $message->id_message,
             'sender_id' => (int) $message->id_sender,
             'sender' => $message->sender?->nama_user ?? 'Pengguna',
+            'inisial' => AvatarHelper::initials((string) ($message->sender?->nama_user ?? 'Pengguna')),
+            'foto' => $message->sender?->foto_profil_url,
+            'warna' => Formatter::roleBadge($message->sender?->role?->nama_role)['class'],
             'isi' => $message->isi,
             'diedit' => $message->edited_at !== null && $message->removed_at === null,
             'dihapus' => $message->removed_at !== null,

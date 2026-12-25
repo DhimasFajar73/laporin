@@ -148,6 +148,9 @@ Route::middleware(['auth', 'access'])->group(function () {
         ->whereNumber('laporan')
         ->name('notifications.laporan');
 
+    Route::post('/notifications/{id}/dibaca', [NotificationController::class, 'markRead'])
+        ->name('notifications.mark-read');
+
     Route::get('/notifications/{id}/read', [NotificationController::class, 'read'])
         ->name('notifications.read');
 
@@ -178,6 +181,30 @@ Route::middleware(['auth', 'access'])->group(function () {
             Route::post('/percakapan', [ChatController::class, 'store'])
                 ->name('store')
                 ->middleware('throttle:20,1,chat-store');
+
+            Route::get('/cari', [ChatController::class, 'search'])
+                ->name('search')
+                ->middleware('throttle:60,1,chat-search');
+
+            Route::get('/laporan', [ChatController::class, 'reports'])
+                ->name('reports')
+                ->middleware('throttle:60,1,chat-reports');
+
+            Route::get('/tiket/{nomor}', [ChatController::class, 'ticket'])
+                ->where('nomor', 'LPN-[0-9]{14}-[A-Z0-9]{3}')
+                ->name('ticket');
+
+            Route::put('/percakapan/{conversation}/sematan', [ChatController::class, 'pin'])
+                ->whereNumber('conversation')
+                ->name('pin');
+
+            Route::put('/percakapan/{conversation}/bisu', [ChatController::class, 'mute'])
+                ->whereNumber('conversation')
+                ->name('mute');
+
+            Route::delete('/percakapan/{conversation}', [ChatController::class, 'clear'])
+                ->whereNumber('conversation')
+                ->name('clear');
 
             Route::get('/percakapan/{conversation}/pesan', [ChatController::class, 'messages'])
                 ->whereNumber('conversation')
@@ -272,6 +299,9 @@ Route::middleware(['auth', 'access'])->group(function () {
 
     Route::post('/profile/telegram/link', [TelegramController::class, 'createLink'])
         ->name('profile.telegram.link');
+
+    Route::get('/profile/telegram/status', [TelegramController::class, 'status'])
+        ->name('profile.telegram.status');
 
     Route::delete('/profile/telegram', [TelegramController::class, 'disconnect'])
         ->name('profile.telegram.disconnect');

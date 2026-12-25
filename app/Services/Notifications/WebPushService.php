@@ -2,6 +2,7 @@
 
 namespace App\Services\Notifications;
 
+use App\Models\ChatConversation;
 use App\Models\WebPushSubscription;
 use GuzzleHttp\Client as GuzzleClient;
 use Minishlink\WebPush\Subscription;
@@ -185,6 +186,24 @@ class WebPushService
             'icon' => asset('android-chrome-192x192.png'),
             'badge' => asset('favicon-32x32.png'),
             'tag' => 'laporin-' . substr(hash('sha256', $eventKey), 0, 32),
+        ];
+    }
+
+    /**
+     * Tanpa isi pesan. Tag yang sama membuat notifikasi baru menggantikan yang lama.
+     */
+    public function buildChatPayload(ChatConversation $conversation, string $sender, int $unread, bool $ring): array
+    {
+        $jumlah = $unread > 1 ? "{$unread} pesan baru" : 'Pesan baru';
+
+        return [
+            'title' => $conversation->isGroup() ? "{$jumlah} di {$conversation->name}" : "{$jumlah} dari {$sender}",
+            'body' => 'Buka LaporIN untuk membacanya.',
+            'url' => route('chat.index', ['c' => $conversation->id_conversation]),
+            'icon' => asset('android-chrome-192x192.png'),
+            'badge' => asset('favicon-32x32.png'),
+            'tag' => 'laporin-chat-' . $conversation->id_conversation,
+            'renotify' => $ring,
         ];
     }
 

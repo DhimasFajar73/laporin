@@ -105,7 +105,7 @@ class ProfileController extends Controller
             new: $after,
         );
 
-        return back()->with('success_profile', 'Data profil berhasil diperbarui!');
+        return back()->with('success', 'Data diri Anda diperbarui.');
     }
 
     public function updateFoto(Request $request)
@@ -115,7 +115,9 @@ class ProfileController extends Controller
         ], [
             'foto_profil.required' => 'Pilih foto terlebih dahulu.',
             'foto_profil.image'    => 'File harus berupa gambar.',
-            'foto_profil.max'      => 'Ukuran maksimal 2MB.',
+            'foto_profil.mimes'    => 'Pilih foto JPG, PNG, atau WebP.',
+            'foto_profil.max'      => 'Ukuran foto maksimal 2 MB.',
+            'foto_profil.uploaded' => 'Foto gagal diunggah. Ukuran maksimal 2 MB.',
         ]);
 
         $user = Auth::user();

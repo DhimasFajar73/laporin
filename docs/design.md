@@ -337,6 +337,11 @@ Tailwind default yang dipakai:
 - Alert lockout memakai kartu merah dengan timer.
 - Footer hak cipta di panel gelap.
 
+### 5.5.1 Password sementara (`/profile/password`)
+
+- Hanya untuk user yang wajib mengganti password dari Data Entry. Susunannya dua panel seperti login; di bawah `lg` panel gelap disembunyikan.
+- User lain yang membuka alamat ini diarahkan ke Profil dengan popup ganti password terbuka.
+
 ### 5.6 Halaman QR
 
 - Layout mandiri `layouts.qr`: tanpa sidebar dan header, dipakai hasil scan, Scan QR, dan cetak stiker.
@@ -551,8 +556,8 @@ Alert validasi dapat berisi daftar error. Alert lockout login memiliki timer hit
 - Desktop: panel `360px` di bawah tombol, radius 20 px.
 - Ponsel: panel fixed dengan margin 14 px di kiri dan kanan.
 - Judul panel disertai jumlah notifikasi baru, misalnya “1 Baru”.
-- Daftar maksimal 10 item; item belum dibaca memakai titik merah dan teks lebih gelap.
-- Setiap item: pesan dan waktu relatif.
+- Daftar maksimal 10 item; item belum dibaca memakai titik hijau di samping judul.
+- Setiap item: ikon berwarna, judul pendek, pesan, dan waktu relatif. Judul, ikon, dan nadanya dari `App\Support\KabarNotifikasi`.
 - Footer: tautan **Lihat semua notifikasi**.
 - Empty state: “Belum ada notifikasi.”
 - Tertutup dengan klik di luar panel atau `Escape`.
@@ -563,7 +568,7 @@ Alert validasi dapat berisi daftar error. Alert lockout login memiliki timer hit
 - Latar gelap `#0f172a`, teks putih, radius 12 px, shadow besar.
 - Varian sukses/error/warning mengubah latar.
 - Masuk dari atas 0,9 detik dan keluar 0,5 detik (`gerak.css`); hilang otomatis setelah 4,5 detik.
-- Dipakai untuk event `LaporanUpdated` melalui Echo.
+- Dipakai untuk event `LaporanUpdated` melalui Echo dan pesan masuk (`js/chat.js`).
 
 ### 7.11 Timeline
 
@@ -637,9 +642,7 @@ Komponen `x-avatar`:
 
 ### 7.17 Dialog konfirmasi
 
-Halaman laporan, halaman kerja Operator, halaman mesin, halaman user, dan halaman jadwal memakai `<dialog>` bergaya aplikasi (`resources/js/laporan.js`) untuk verifikasi, pengalihan teknisi, check out, ganti QR, serta arsip mesin. Isinya menyebut akibat tindakan. Halaman lain masih memakai `window.confirm()` native untuk:
-
-- Hapus foto profil.
+Semua halaman di dalam aplikasi memakai `<dialog>` bergaya aplikasi (`confirmDialog` di `resources/js/laporan.js`), bukan `window.confirm()`. Isinya menyebut akibat tindakan, misalnya hapus chat menyebut bahwa hanya daftar sendiri yang berubah.
 
 ### 7.18 Halaman error 403
 
@@ -655,7 +658,7 @@ Halaman laporan, halaman kerja Operator, halaman mesin, halaman user, dan halama
 ### 8.1 Library
 
 - **Halaman bergaya baru** memakai satu lapisan sendiri: `resources/css/gerak.css` dan `resources/js/gerak.js`, tanpa GSAP. Hanya `opacity`, `transform`, dan `clip-path` yang dianimasikan (kecuali tinggi `<details>`).
-- **Kecepatan** diatur di satu tempat, `--k` di `gerak.css`. Nilainya 2,5 (makin besar makin lambat). `--kj` ikut dihitung dari `--k` dan melambat separuhnya untuk jeda, tombol, tab, dan pindah halaman.
+- **Kecepatan** diatur di satu tempat, `--k` di `gerak.css`. Nilainya 2 (makin besar makin lambat). `--kj` ikut dihitung dari `--k` dan melambat separuhnya untuk jeda, tombol, tab, dan pindah halaman.
 - **GSAP 3.12.5** + **ScrollTrigger** dari CDN.
 - **Lenis 1.1.20** untuk scroll halus, 1,15 detik. Di dalam aplikasi dibundel lewat npm dan dijalankan `gerak.js`; panel, dialog, dan kotak yang bergulir sendiri memakai scroll bawaan.
 - GSAP dan Lenis dari CDN dimuat melalui `resources/views/partials/motion.blade.php` pada landing dan halaman bergaya lama.
@@ -910,18 +913,29 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 
 ### 11.13 Notifikasi
 
-- Filter Semua / Belum dibaca / Sudah dibaca.
-- Daftar item dengan ikon, pesan, waktu, status baca.
-- Tandai semua dibaca.
-- Pagination.
+- Tab Semua, Belum dibaca, dan Sudah dibaca beserta jumlahnya; di ponsel pindah ke panel Filter. Pencarian nomor tiket atau isi kabar.
+- Dikelompokkan per hari. Tiap baris: ikon berwarna, judul pendek, isi, status laporan, dan jam.
+- Titik hijau berarti belum dibaca; saat didekati menjadi tombol tandai dibaca tanpa membuka laporan. Ada juga Tandai semua dibaca.
+- 20 per halaman.
 
 ### 11.14 Profil
 
-- Kartu identitas: avatar, nama, NIK, role, line.
-- Form data pribadi: email, telepon, tanggal lahir, kota lahir.
-- Upload/hapus foto.
-- Ganti password dengan password lama.
-- Catatan bahwa nama/NIK/role/penempatan tidak dapat diubah sendiri.
+- Kartu gelap: foto atau inisial, nama, role, NIK, tanggal bergabung, dan jumlah line.
+- **Data diri:** email, telepon, tanggal lahir, kota lahir. Simpan aktif hanya bila ada perubahan. Nama, NIK, role, dan penempatan diubah oleh Data Entry.
+- **Kabar laporan:** di aplikasi (selalu aktif), Telegram, dan browser. Kanal yang belum dinyalakan admin diberi label "Belum tersedia".
+- **Popup:** foto (pratinjau sebelum disimpan), ganti password, dan hubungkan Telegram. Galat dari server membuka lagi popup yang sama.
+- Penempatan hanya menampilkan yang berlaku atau akan datang.
+
+### 11.14.1 Pesan
+
+- Desktop: daftar chat di kiri, percakapan di kanan. Ponsel (<768px): daftar dulu, lalu percakapan memenuhi layar tanpa header dan navbar; tombol kembali peramban kembali ke daftar.
+- Tab Semua, Belum dibaca, Grup. Pencarian nama langsung, pencarian isi pesan pada 2.000 pesan terbaru.
+- Tekan lama, klik kanan, atau tombol titik tiga: sematkan chat (maksimal 5), bisukan chat, dan hapus chat. Hapus chat hanya mengosongkan daftar sendiri.
+- Gelembung sendiri `slate-900`, orang lain putih. Satu centang terkirim, dua centang lime dibaca. Pesan baru dipisah garis lime.
+- Lampiran: foto, kamera (perangkat sentuh), dokumen, dan nomor tiket laporan. Paling banyak 5 berkas, masing-masing 5 MB.
+- Saat koneksi putus, pesan tetap tampil sebagai belum terkirim dengan pilihan kirim lagi atau hapus. Tulisan yang belum dikirim disimpan sebagai draf per chat selama halaman terbuka.
+- Pesan masuk memunculkan toast di halaman lain dan notifikasi browser bagi yang menyalakan "Browser ini" di Profil. Notifikasi hanya menyebut pengirim atau nama grup dan jumlah pesan, tidak pernah isinya. Chat yang dibisukan (ikon lonceng dicoret) tidak memunculkan keduanya, tetapi angka belum dibaca tetap bertambah. Pesan tidak masuk ke lonceng.
+- Waktu selalu WIB.
 
 ### 11.15 Jadwal Saya
 
@@ -1011,6 +1025,7 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 | Shift, rotasi, dan kalender jadwal | `resources/views/master/{shifts,shift-rotation,kalender-jadwal}/*`, `resources/views/components/jadwal/*`, `resources/css/jadwal.css`, `resources/js/jadwal.js`, `app/Support/GiliranGrup.php`, `app/Services/ShiftRotationService.php` |
 | Tab, pencarian, dan filter daftar | `resources/views/components/laporan/saringan.blade.php` |
 | Gedung, line, dan role | `resources/views/master/{gedung,line,roles}/*`, `resources/views/components/master/*`, `resources/css/master.css`, `resources/js/master.js`, `app/Support/HakAkses.php` |
+| Profil, password, notifikasi, dan pesan | `resources/views/{profile,notifications,chat}/*`, `resources/views/components/akun/*`, `resources/css/akun.css`, `resources/js/akun.js`, `resources/js/pesan.js`, `app/Support/KabarNotifikasi.php`, `app/Support/Perangkat.php` |
 | CEO | `resources/views/ceo/*` |
 | Audit log | `resources/views/system/audit-log/*`, `app/Support/AuditLogPresenter.php`, `resources/css/master.css`, `resources/js/master.js` |
 | Error 403 | `resources/views/errors/403.blade.php` |
@@ -1035,12 +1050,12 @@ Bagian ini penting agar perubahan berikutnya tidak menambah variasi baru.
 4. **Dashboard memakai satu view dinamis.** `DashboardController` selalu mengembalikan `dashboard.dynamic`; tidak ada view dashboard terpisah per role. Variasi tampilan ditangani oleh kondisi permission dan flag `isLeader` di dalam view tersebut. View dashboard lama sudah dihapus saat perapian.
 5. **Halaman error 403 memakai class legacy.** Tampilannya berbeda dari halaman kerja modern. Kandidat untuk diseragamkan.
 6. **Pagination belum konsisten.** Daftar laporan dan notifikasi sudah menampilkan navigasi halaman; periksa halaman daftar lain yang memakai `paginate()`.
-7. **Dua gaya konfirmasi.** Halaman laporan, halaman kerja Operator, halaman mesin, halaman user, halaman jadwal, gedung, line, dan role memakai `<dialog>`; halaman lain masih `window.confirm()` sampai didesain ulang.
+7. **Konfirmasi** di dalam aplikasi memakai `<dialog>`; jangan menambah `window.confirm()` baru.
 8. **Judul halaman memakai dua pola.** Sebagian halaman memakai header (`@yield('heading')`), sebagian menyembunyikan header dan memakai hero sendiri (`hide_header`). Pastikan halaman baru memilih salah satu dengan sadar.
 9. **`data-split` menyembunyikan judul sebelum GSAP siap.** Jika GSAP gagal dimuat (CDN diblokir), judul bisa tetap tersembunyi. Perlu fallback `visibility` berbasis `no-js` atau timeout.
 10. **Ketergantungan CDN.** Alpine, Lucide, GSAP, font Inter, dan library QR/scanner dimuat dari CDN. Ikon Phosphor dan Lenis untuk halaman aplikasi sudah tersimpan di proyek; landing masih memuat Lenis dari CDN. Untuk lingkungan pabrik dengan internet terbatas, pertimbangkan bundling lokal.
 11. **Aksesibilitas grafik.** Donat dashboard sudah disertai legenda angka, tetapi grafik lain belum memiliki deskripsi tekstual alternatif; tambahkan ringkasan atau tabel data jika grafik menjadi sumber informasi utama.
-12. **Dua gaya dan dua set ikon.** Kerangka, dashboard, halaman laporan, halaman kerja Operator (termasuk Jadwal Saya dan Hasil Produksi), halaman mesin dan QR, halaman user dan Pengaturan NIK, halaman shift dan jadwal, serta gedung, line, role, dan audit log memakai gaya baru dengan Phosphor; halaman lain (Profil, Notifikasi, Pesan) masih bergaya lama dengan Lucide sampai didesain ulang.
+12. **Dua gaya dan dua set ikon.** Kerangka, dashboard, halaman laporan, halaman kerja Operator (termasuk Jadwal Saya dan Hasil Produksi), halaman mesin dan QR, halaman user dan Pengaturan NIK, halaman shift dan jadwal, gedung, line, role, audit log, Profil, Notifikasi, dan Pesan memakai gaya baru dengan Phosphor; landing, login, lupa password, konfirmasi password, dan halaman error masih bergaya lama.
 13. **Kontras teks sekunder.** `slate-400` pada latar putih sebaiknya dibatasi untuk metadata, bukan paragraf penting.
 
 ---

@@ -13,6 +13,12 @@ class Formatter
         return $waktu?->copy()->locale('id')->isoFormat($tahun ? 'D MMM YYYY, HH:mm' : 'D MMM, HH:mm') ?? '-';
     }
 
+    /** Tanggal tanpa jam, misalnya "24 Des 2026". */
+    public static function hari(?CarbonInterface $waktu): string
+    {
+        return $waktu?->copy()->locale('id')->isoFormat('D MMM YYYY') ?? '-';
+    }
+
     /** Nama shift dengan awalan "Shift", tanpa mengulang bila sudah ada. */
     public static function shift(?string $nama): string
     {

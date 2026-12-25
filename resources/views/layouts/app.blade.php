@@ -127,12 +127,13 @@
 
                             <div class="app-pop" x-show="open" x-transition.scale.95.origin.top.right.duration.300ms x-cloak>
                                 <h2>Notifikasi @if($unread)<em>{{ $unread }} Baru</em>@endif</h2>
-                                <ul data-lenis-prevent>
+                                <ul class="n-pop" data-lenis-prevent>
                                     @forelse($notifications ?? [] as $notif)
+                                        @php $kabar = \App\Support\KabarNotifikasi::tampilan($notif); @endphp
                                         <li>
-                                            <a href="{{ route('notifications.read', $notif->id) }}" @class(['new' => is_null($notif->read_at)])>
-                                                {{ $notif->data['pesan'] ?? 'Ada update baru' }}
-                                                <small>{{ $notif->created_at->diffForHumans() }}</small>
+                                            <a href="{{ route('notifications.read', $notif->id) }}" @class(['baru' => is_null($notif->read_at)])>
+                                                <span class="d-ic {{ $kabar['nada'] }}"><x-ph :name="$kabar['ikon']" weight="duotone" /></span>
+                                                <span><b>{{ $kabar['judul'] }}</b>{{ $kabar['pesan'] }}<small>{{ $notif->created_at->locale('id')->diffForHumans() }}</small></span>
                                             </a>
                                         </li>
                                     @empty

@@ -24,7 +24,7 @@ const PASSWORD = {
     number: (value) => /\d/.test(value),
 };
 
-const passwordChecks = (form, name) => {
+export const passwordChecks = (form, name) => {
     const value = form.elements[name].value;
 
     return [
@@ -48,9 +48,9 @@ const workChecks = (form) => {
     ];
 };
 
-const validEmail = (value) => /^[^@\s]+@[^@\s]+\.[a-z0-9-]{2,}$/i.test(value);
+export const validEmail = (value) => /^[^@\s]+@[^@\s]+\.[a-z0-9-]{2,}$/i.test(value);
 
-function phoneMessage(value) {
+export function phoneMessage(value) {
     if (!value) return '';
     if (!/^\+?[0-9\s\-().]+$/.test(value)) return 'Nomor telepon hanya boleh berisi angka, spasi, tanda hubung, atau awalan +.';
     const digits = value.replace(/\D/g, '').length;
@@ -171,7 +171,10 @@ function initPasswords() {
         const show = toggle.getAttribute('aria-pressed') !== 'true';
         toggle.setAttribute('aria-pressed', show);
         toggle.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
-        $$('input[autocomplete="new-password"]', toggle.closest('form')).forEach((input) => { input.type = show ? 'text' : 'password'; });
+        // Password baru dan pengulangannya selalu tampil bersama; password lama berdiri sendiri.
+        const own = toggle.previousElementSibling;
+        const inputs = own.autocomplete === 'new-password' ? $$('input[autocomplete="new-password"]', toggle.closest('form')) : [own];
+        inputs.forEach((input) => { input.type = show ? 'text' : 'password'; });
     });
 }
 

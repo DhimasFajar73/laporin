@@ -13,12 +13,12 @@ export const icon = (name) => $('#ikon-laporan')?.content.querySelector(`[data-i
 
 const CLOSE = '<svg class="ph" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="20" stroke-linecap="round" aria-hidden="true"><path d="M200 56 56 200M200 200 56 56"/></svg>';
 
-export function toast(title, message) {
+export function toast(title, message, tone = 'error') {
     const root = document.getElementById('toast-root');
     if (!root) return;
 
     const el = document.createElement('div');
-    el.className = 'toast toast-error';
+    el.className = `toast toast-${tone}`;
     el.innerHTML = `<div><strong>${esc(title)}</strong><div>${esc(message)}</div></div>`;
     root.append(el);
     setTimeout(() => lepasToast(el), 5000);

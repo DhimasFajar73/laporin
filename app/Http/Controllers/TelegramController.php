@@ -16,7 +16,9 @@ class TelegramController extends Controller
         $user = $request->user();
 
         if (!$telegram->isConfigured()) {
-            return back()->with('warning', 'Telegram belum dikonfigurasi oleh admin.');
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Telegram belum dikonfigurasi oleh admin.'], 422)
+                : back()->with('warning', 'Telegram belum dikonfigurasi oleh admin.');
         }
 
         $token = bin2hex(random_bytes(20));
@@ -38,6 +40,12 @@ class TelegramController extends Controller
 
         $url = $telegram->startDeepLink($token);
 
+        if ($request->expectsJson()) {
+            return $url === null
+                ? response()->json(['message' => 'Tautan Telegram tidak dapat dibuat.'], 422)
+                : response()->json(['url' => $url, 'menit' => $ttl]);
+        }
+
         if ($url === null) {
             return back()->with('warning', 'Tautan Telegram tidak dapat dibuat.');
         }
@@ -45,6 +53,16 @@ class TelegramController extends Controller
         return back()
             ->with('telegram_link_url', $url)
             ->with('success', 'Tautan Telegram dibuat. Buka tautan tersebut lalu tekan Start di Telegram (berlaku ' . $ttl . ' menit).');
+    }
+
+    /**
+     * Ditanya berkala oleh panel di halaman Profil sampai pengguna menekan Start.
+     */
+    public function status(Request $request)
+    {
+        return response()->json([
+            'terhubung' => $request->user()->telegramConnection()->exists(),
+        ]);
     }
 
     public function disconnect(Request $request)

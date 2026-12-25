@@ -50,7 +50,7 @@ class ChatTest extends TestCase
         $this->get('/pesan')->assertRedirect(route('login'));
 
         foreach (['Operator', 'Leader Area', 'Teknisi', 'Maintenance Support', 'Data Entry', 'CEO'] as $role) {
-            $this->actingAs($this->makeUser($role))->get('/pesan')->assertOk()->assertSee('chatApp(', false);
+            $this->actingAs($this->makeUser($role))->get('/pesan')->assertOk()->assertSee('data-pesan-app=', false);
         }
     }
 

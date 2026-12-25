@@ -15,6 +15,11 @@ function laporinSafeUrl(rawUrl) {
     }
 }
 
+// Tidak ada cache halaman, jadi versi baru boleh langsung dipakai.
+self.addEventListener('install', function () {
+    self.skipWaiting();
+});
+
 self.addEventListener('push', function (event) {
     let payload = {};
 
@@ -41,16 +46,42 @@ self.addEventListener('push', function (event) {
         tag: typeof payload.tag === 'string' && payload.tag !== ''
             ? payload.tag
             : 'laporin-notification',
+        // Notifikasi pengganti hanya berbunyi bila diminta server.
+        renotify: payload.renotify === true && typeof payload.tag === 'string' && payload.tag !== '',
         data: { url: url },
     };
 
     event.waitUntil(self.registration.showNotification(title, options));
 });
 
+// Halaman lain tidak dialihkan ke Pesan karena isian formnya bisa hilang.
+async function openChat(target) {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const page = windows.find(function (client) {
+        return new URL(client.url).pathname === '/pesan';
+    });
+
+    if (!page) {
+        return self.clients.openWindow(target.href);
+    }
+
+    page.postMessage({ bukaChat: Number(target.searchParams.get('c')) });
+
+    return page.focus();
+}
+
 self.addEventListener('notificationclick', function (event) {
     event.notification.close();
 
     const targetUrl = laporinSafeUrl(event.notification.data && event.notification.data.url);
+
+    const target = new URL(targetUrl, self.location.origin);
+
+    if (target.pathname === '/pesan') {
+        event.waitUntil(openChat(target));
+
+        return;
+    }
 
     event.waitUntil(
         self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {

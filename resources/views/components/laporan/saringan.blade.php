@@ -51,7 +51,7 @@
 
     <div class="l-search">
         <x-ph name="magnifying-glass" />
-        <input class="l-in" type="search" name="search" value="{{ request('search') }}" placeholder="{{ $cari }}" aria-label="{{ $labelCari }}" autocomplete="off">
+        <input class="l-in" type="search" name="search" value="{{ is_string(request('search')) ? request('search') : '' }}" placeholder="{{ $cari }}" aria-label="{{ $labelCari }}" autocomplete="off">
     </div>
 
     @if($filter || $tabDiPanel)

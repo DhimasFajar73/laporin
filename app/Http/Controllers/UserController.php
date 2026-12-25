@@ -877,12 +877,16 @@ class UserController extends Controller
             ->with('success', 'Password user berhasil direset.');
     }
 
-    public function showChangePassword()
+    /**
+     * Halaman penuh hanya untuk password sementara. Ganti password biasa memakai popup di Profil.
+     */
+    public function showChangePassword(Request $request)
     {
-        return view('profile.password', [
-            'title' => 'Ganti Password',
-            'heading' => 'Ganti Password',
-        ]);
+        if (!$request->user()->wajib_ganti_password) {
+            return redirect()->route('profile.edit')->with('buka_password', true);
+        }
+
+        return view('profile.password');
     }
 
     public function changePassword(Request $request)
@@ -890,9 +894,10 @@ class UserController extends Controller
         $data = $request->validate(
             [
                 'password_lama' => ['required', 'string'],
-                'password' => ['required', 'confirmed', new StrongPassword()],
+                'password' => ['required', 'confirmed', 'different:password_lama', new StrongPassword()],
             ],
             [
+                'password.different' => 'Password baru harus berbeda dari yang sekarang.',
                 'password_lama.required' => 'Password lama wajib diisi.',
                 'password.required' => 'Password baru wajib diisi.',
                 'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
@@ -908,6 +913,7 @@ class UserController extends Controller
         }
 
         $before = $this->auditSnapshot($user);
+        $wajib = $user->wajib_ganti_password;
 
         $user->password = $data['password'];
         $user->wajib_ganti_password = false;
@@ -928,8 +934,8 @@ class UserController extends Controller
         $request->session()->regenerate();
 
         return redirect()
-            ->route('dashboard')
-            ->with('success', 'Password berhasil diubah.');
+            ->route($wajib ? 'dashboard' : 'profile.edit')
+            ->with('success', 'Password diganti. Pakai password baru saat login berikutnya.');
     }
 
     public function clearTemporaryPasswords(Request $request)

@@ -107,7 +107,7 @@ class ForgotPasswordRequestTest extends TestCase
 
         $this->actingAs($this->dataEntry)->get(route('notifications.index'))
             ->assertOk()
-            ->assertSee('Permintaan Reset Password')
+            ->assertSee('Permintaan reset password')
             ->assertSee(route('notifications.read', $notification->id));
 
         $this->get(route('notifications.read', $notification->id))

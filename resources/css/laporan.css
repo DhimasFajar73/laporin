@@ -236,8 +236,9 @@ fieldset.l-field { border: 0; padding: 0; }
     .l-active .dari-tab, .l-active:not(:has(a:not(.dari-tab))) { display: none; }
 }
 .l-active .all { padding: 0 8px; background: none; color: #475569; }
-.l-sheet { width: min(620px, calc(100vw - 32px)); max-width: none; max-height: min(760px, calc(100dvh - 48px)); margin: auto; padding: 0; border-radius: 28px; background: #fff; color: #0f172a; font-size: 14px; overflow: hidden; }
-.l-sheet[open] { display: flex; flex-direction: column; }
+/* Arah susunan ada di aturan dasar: saat ditutup [open] langsung lepas, padahal panel masih terlihat memudar. */
+.l-sheet { flex-direction: column; width: min(620px, calc(100vw - 32px)); max-width: none; max-height: min(760px, calc(100dvh - 48px)); margin: auto; padding: 0; border-radius: 28px; background: #fff; color: #0f172a; font-size: 14px; overflow: hidden; }
+.l-sheet[open] { display: flex; }
 .l-sheet.tall { height: min(720px, calc(100dvh - 48px)); }
 .l-sheet::backdrop { background: #0f172a99; }
 .l-sheet header { display: flex; align-items: center; justify-content: space-between; padding: 20px 20px 12px 24px; }

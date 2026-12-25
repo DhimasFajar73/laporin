@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -56,6 +57,27 @@ class ChatMessage extends Model
             },
             set: fn (?string $value): ?string => $value === null ? null : Crypt::encryptString($value),
         );
+    }
+
+    /**
+     * Pesan hanya terlihat oleh peserta, sejak ia bergabung dan sejak terakhir ia menghapus chat.
+     */
+    public function scopeTerlihatOleh(Builder $query, int $userId): void
+    {
+        $query->whereExists(fn ($q) => $q
+            ->selectRaw('1')
+            ->from('chat_participants')
+            ->whereColumn('chat_participants.id_conversation', 'chat_messages.id_conversation')
+            ->where('chat_participants.id_user', $userId)
+            ->whereColumn('chat_participants.joined_at', '<=', 'chat_messages.created_at')
+            ->whereRaw('chat_messages.id_message > COALESCE(chat_participants.dihapus_sampai, 0)'));
+    }
+
+    public function scopeBelumDibacaOleh(Builder $query, int $userId): void
+    {
+        $query->whereNull('chat_messages.removed_at')
+            ->where('id_sender', '!=', $userId)
+            ->whereDoesntHave('reads', fn (Builder $q) => $q->where('id_user', $userId));
     }
 
     public function conversation(): BelongsTo

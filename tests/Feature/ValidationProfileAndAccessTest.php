@@ -54,14 +54,14 @@ class ValidationProfileAndAccessTest extends TestCase
     public function test_password_page_shows_requirements_and_backend_rejects_weak_passwords(): void
     {
         $page = $this->actingAs($this->operator)
-            ->get(route('profile.password'))
+            ->get(route('profile.edit'))
             ->assertOk();
 
         $page->assertSee('Minimal 8 karakter');
-        $page->assertSee('Maksimal 72 karakter');
-        $page->assertSee('Mengandung huruf besar (A-Z)');
-        $page->assertSee('Mengandung huruf kecil (a-z)');
-        $page->assertSee('Mengandung angka (0-9)');
+        $page->assertSee('maxlength="72"', false);
+        $page->assertSee('Huruf besar');
+        $page->assertSee('Huruf kecil');
+        $page->assertSee('Angka');
         $page->assertSee('data-password-requirements="password"', false);
 
         $this->actingAs($this->operator)
@@ -113,7 +113,7 @@ class ValidationProfileAndAccessTest extends TestCase
                 'password' => 'PasswordBaru9',
                 'password_confirmation' => 'PasswordBaru9',
             ])
-            ->assertRedirect(route('dashboard'))
+            ->assertRedirect(route('profile.edit'))
             ->assertSessionHas('success');
 
         $this->assertTrue(Hash::check('PasswordBaru9', $this->operator->fresh()->password));
@@ -210,8 +210,7 @@ class ValidationProfileAndAccessTest extends TestCase
             ->get(route('profile.edit'))
             ->assertOk();
 
-        $page->assertSee('data-validate-phone', false);
-        $page->assertSee('10-15 digit angka');
+        $page->assertSee('data-periksa="data-diri"', false);
 
         $this->actingAs($this->operator)
             ->from(route('profile.edit'))

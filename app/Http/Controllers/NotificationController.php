@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\LaporanKerusakan;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -13,20 +14,57 @@ class NotificationController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $filter = $request->input('filter', 'semua');
+        $aktif = in_array($request->input('filter'), ['belum', 'sudah'], true) ? $request->input('filter') : '';
+        $cari = $request->input('search');
+        $cari = is_string($cari) ? mb_strtolower(trim($cari)) : '';
 
-        $query = $user->notifications()->latest();
+        $dasar = fn () => $user->notifications()->when($cari !== '', function ($query) use ($cari) {
+            // JSON di MySQL membedakan huruf besar dan kecil.
+            $kolom = $query->getQuery()->getGrammar()->wrap('data->pesan');
+            $tiket = $query->getQuery()->getGrammar()->wrap('data->nomor_tiket');
 
-        if ($filter === 'belum') {
-            $query->whereNull('read_at');
-        } elseif ($filter === 'sudah') {
-            $query->whereNotNull('read_at');
-        }
+            $query->where(fn ($q) => $q
+                ->whereRaw("LOWER({$kolom}) LIKE ?", ["%{$cari}%"])
+                ->orWhereRaw("LOWER({$tiket}) LIKE ?", ["%{$cari}%"]));
+        });
 
-        $notifications = $query->paginate(10)->withQueryString();
-        $unreadCount = $user->unreadNotifications()->count();
+        $notifications = $dasar()
+            ->when($aktif === 'belum', fn ($q) => $q->whereNull('read_at'))
+            ->when($aktif === 'sudah', fn ($q) => $q->whereNotNull('read_at'))
+            ->paginate(20)
+            ->withQueryString();
 
-        return view('notifications.index', compact('notifications', 'filter', 'unreadCount'));
+        $semua = $dasar()->count();
+        $belum = $dasar()->whereNull('read_at')->count();
+
+        return view('notifications.index', [
+            'daftar' => $notifications,
+            'belum' => $user->unreadNotifications()->count(),
+            'tab' => [
+                'param' => 'filter',
+                'label' => 'Notifikasi',
+                'aktif' => $aktif,
+                'bawaan' => '',
+                'opsi' => [
+                    ['nilai' => '', 'label' => 'Semua', 'jumlah' => $semua],
+                    ['nilai' => 'belum', 'label' => 'Belum dibaca', 'jumlah' => $belum],
+                    ['nilai' => 'sudah', 'label' => 'Sudah dibaca', 'jumlah' => $semua - $belum],
+                ],
+            ],
+        ]);
+    }
+
+    /**
+     * Menandai satu notifikasi tanpa membukanya.
+     */
+    public function markRead(Request $request, string $id): RedirectResponse|JsonResponse
+    {
+        $user = $request->user();
+        $user->notifications()->findOrFail($id)->markAsRead();
+
+        return $request->expectsJson()
+            ? response()->json(['belum' => $user->unreadNotifications()->count()])
+            : back();
     }
 
     public function markAllRead(Request $request): RedirectResponse

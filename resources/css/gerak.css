@@ -5,7 +5,7 @@
 /* halaman, yang melambat lebih sedikit supaya tetap sigap.     */
 /* Perilaku ada di js/gerak.js, yang membaca --k dari sini.     */
 /* ============================================================ */
-:root { --k: 2.5; --kj: calc(.5 + .5 * var(--k)); --halus: cubic-bezier(.22, .8, .24, 1); --cepat: calc(120ms * var(--kj)); --sedang: calc(260ms * var(--k)); --panjang: calc(460ms * var(--k)); }
+:root { --k: 2; --kj: calc(.5 + .5 * var(--k)); --halus: cubic-bezier(.22, .8, .24, 1); --tutup: cubic-bezier(.3, .2, .2, 1); --cepat: calc(120ms * var(--kj)); --sedang: calc(260ms * var(--k)); --panjang: calc(460ms * var(--k)); }
 
 /* ---------- Pindah halaman: isi berganti halus, sidebar diam, tanda menu aktif bergeser ---------- */
 /* Izinnya, @view-transition, ada di <head> layouts/app: dari berkas ini terbaca terlambat dan transisinya batal. */
@@ -50,20 +50,22 @@ a.r-kartu:active, .j-grup > a:active, .l-rc:is([data-href], [data-buka-panel]):a
 .l-tabs a[aria-current] { background: none; }
 .l-tabs a[aria-current]::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 12px; background: #0f172a; transform-origin: 0 50%; }
 
-/* ---------- Panel dan dialog: masuk dan keluar ---------- */
-.l-sheet, .l-dialog { opacity: 0; transform: translateY(10px) scale(.975); transition: opacity calc(170ms * var(--k)) ease-in, transform calc(170ms * var(--k)) ease-in, display calc(170ms * var(--k)) allow-discrete, overlay calc(170ms * var(--k)) allow-discrete; animation: none !important; }
+/* ---------- Panel dan dialog: masuk dan keluar ----------
+   Keluar langsung bergerak lalu melambat (--tutup), seirama dengan latarnya. */
+.l-sheet, .l-dialog { opacity: 0; transform: translateY(18px) scale(.96); transition: opacity calc(170ms * var(--k)) var(--tutup), transform calc(170ms * var(--k)) var(--tutup), display calc(170ms * var(--k)) allow-discrete, overlay calc(170ms * var(--k)) allow-discrete; animation: none !important; }
 .l-sheet[open], .l-dialog[open] { opacity: 1; transform: none; transition-duration: var(--sedang); transition-timing-function: var(--halus); }
 @starting-style { .l-sheet[open], .l-dialog[open] { opacity: 0; transform: translateY(14px) scale(.975); } }
 .l-sheet:not([open]), .l-dialog:not([open]) { pointer-events: none; }
-:is(.l-sheet, .l-dialog)::backdrop { opacity: 0; transition: opacity calc(200ms * var(--k)) ease-out, display calc(200ms * var(--k)) allow-discrete, overlay calc(200ms * var(--k)) allow-discrete; }
-:is(.l-sheet, .l-dialog)[open]::backdrop { opacity: 1; }
+:is(.l-sheet, .l-dialog)::backdrop { opacity: 0; transition: opacity calc(170ms * var(--k)) var(--tutup), display calc(170ms * var(--k)) allow-discrete, overlay calc(170ms * var(--k)) allow-discrete; }
+:is(.l-sheet, .l-dialog)[open]::backdrop { opacity: 1; transition-duration: calc(200ms * var(--k)); }
 @starting-style { :is(.l-sheet, .l-dialog)[open]::backdrop { opacity: 0; } }
 @media (max-width: 1023px) {
-    .l-sheet { opacity: 1; transform: translateY(100%); transition-duration: calc(220ms * var(--k)); }
+    .l-sheet { opacity: 1; transform: translateY(100%); }
+    .l-sheet, .l-sheet:not([open])::backdrop { transition-duration: calc(220ms * var(--k)); }
     .l-sheet[open] { transition-duration: calc(380ms * var(--k)); }
     @starting-style { .l-sheet[open] { opacity: 1; transform: translateY(100%); } }
     /* Menu dari bawah memakai irama yang sama. */
-    .sb { transition: transform calc(220ms * var(--k)) ease-in, visibility calc(220ms * var(--k)); }
+    .sb { transition: transform calc(220ms * var(--k)) var(--tutup), visibility calc(220ms * var(--k)); }
     .sb-open .sb { transition: transform calc(380ms * var(--k)) var(--halus); }
     .sb-open .sb-backdrop { animation: tampak calc(240ms * var(--k)) ease-out; }
 }

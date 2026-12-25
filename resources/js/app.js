@@ -4,6 +4,7 @@ window.Chart = Chart;
 import './bootstrap';
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
+import { confirmDialog, toast } from './laporan';
 import { initChat } from './chat';
 import { initShell } from './shell';
 import { initDashboard } from './dashboard';
@@ -13,6 +14,8 @@ import { initMesin } from './mesin';
 import { initUsers } from './users';
 import { initJadwal } from './jadwal';
 import { initMaster } from './master';
+import { initAkun } from './akun';
+import { initPesan } from './pesan';
 import { initGerak, lepasToast } from './gerak';
 
 window.Pusher = Pusher;
@@ -29,6 +32,7 @@ initMesin();
 initJadwal();
 initUsers();
 initMaster();
+initAkun();
 initGerak();
 
 window.Echo = new Echo({
@@ -121,6 +125,7 @@ if (currentUserId && !window.__laporinSubscribed) {
 }
 
 initChat();
+initPesan();
 
 /* ============================================================ */
 /* WEB PUSH BROWSER (tanpa auto-prompt izin)                    */
@@ -134,38 +139,54 @@ initChat();
 
     const statusEl = document.getElementById('webpush-status');
     const enableBtn = document.getElementById('webpush-enable-btn');
-    const csrfToken = meta?.content ?? '';
+    const others = document.getElementById('webpush-lain');
     const publicKey = section.dataset.vapidPublicKey || '';
     const subscribeUrl = section.dataset.webpushSubscribeUrl || '';
     const supported = 'serviceWorker' in navigator
         && 'PushManager' in window
         && 'Notification' in window;
 
-    const setStatus = (message, tone = 'info') => {
-        if (!statusEl) return;
+    // Alamat hapus milik browser ini; null berarti belum terdaftar untuk akun ini.
+    let ownUrl = null;
 
+    const setStatus = (message, isError = false) => {
         statusEl.textContent = message;
-        statusEl.className = 'mt-3 text-xs font-medium ' + (
-            tone === 'success' ? 'text-emerald-600'
-                : tone === 'error' ? 'text-red-600'
-                    : tone === 'warning' ? 'text-amber-600'
-                        : 'text-slate-500'
-        );
+        statusEl.classList.toggle('awas', isError);
+    };
+
+    const show = (message = null, isError = false) => {
+        enableBtn.checked = ownUrl !== null;
+        setStatus(message ?? (ownUrl
+            ? 'Kabar dan pesan baru muncul walau LaporIN sedang tidak dibuka.'
+            : 'Nyalakan supaya kabar dan pesan baru muncul walau LaporIN tidak dibuka.'), isError);
+    };
+
+    const request = async (url, method, body) => {
+        const response = await fetch(url, {
+            method,
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': meta?.content ?? '',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: body && JSON.stringify(body),
+        });
+        const data = await response.json().catch(() => ({}));
+
+        // 404 saat menghapus berarti perangkatnya memang sudah tidak terdaftar.
+        if (!response.ok && !(method === 'DELETE' && response.status === 404)) {
+            throw new Error(data.message || 'Belum tersimpan. Coba lagi.');
+        }
+
+        return data;
     };
 
     const urlBase64ToUint8Array = (base64String) => {
         const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
-        const base64 = (base64String + padding)
-            .replace(/-/g, '+')
-            .replace(/_/g, '/');
-        const raw = window.atob(base64);
-        const output = new Uint8Array(raw.length);
+        const raw = window.atob((base64String + padding).replace(/-/g, '+').replace(/_/g, '/'));
 
-        for (let i = 0; i < raw.length; i += 1) {
-            output[i] = raw.charCodeAt(i);
-        }
-
-        return output;
+        return Uint8Array.from(raw, (char) => char.charCodeAt(0));
     };
 
     // Sama dengan endpoint_hash di server; dipakai mencocokkan browser ini
@@ -178,162 +199,114 @@ initChat();
             .join('');
     };
 
-    const registeredHashes = Array.from(document.querySelectorAll('.js-webpush-delete'))
-        .map((button) => button.dataset.endpointHash);
+    const removeRow = (row) => {
+        row.remove();
+        if (!others.querySelector('li')) others.remove();
+    };
 
-    const registerWorker = () => navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    section.querySelectorAll('.js-webpush-delete').forEach((button) => {
+        button.addEventListener('click', async () => {
+            const row = button.closest('li');
+            const name = row.querySelector('b').textContent;
+            const sure = await confirmDialog({ title: `Hentikan kabar ke ${name}?`, body: 'Bisa dinyalakan lagi dari perangkat itu.', button: 'Hentikan', danger: true });
+            if (!sure) return;
+
+            button.disabled = true;
+            try {
+                await request(row.dataset.url, 'DELETE');
+                removeRow(row);
+            } catch (error) {
+                button.disabled = false;
+                toast('Belum dihentikan', error.message);
+            }
+        });
+    });
 
     if (!supported) {
-        if (enableBtn) enableBtn.disabled = true;
-        setStatus('Browser ini belum mendukung Web Push. Notifikasi database tetap tersedia.', 'warning');
+        setStatus('Browser ini belum mendukung kabar di luar aplikasi.');
         return;
     }
+
+    const registerWorker = () => navigator.serviceWorker.register('/sw.js', { scope: '/' });
 
     // Registrasi service worker tidak meminta izin notifikasi.
     registerWorker().catch(() => {});
 
-    // Tampilkan status izin/perangkat tanpa memicu prompt otomatis.
-    const showExistingStatus = () => {
-        if (Notification.permission === 'denied') {
-            setStatus('Izin notifikasi browser sedang ditolak. Aktifkan dari pengaturan situs lalu muat ulang halaman.', 'warning');
-            return;
-        }
+    const currentSubscription = async () => {
+        const registration = await navigator.serviceWorker.getRegistration('/');
 
-        if (Notification.permission === 'default') {
-            setStatus('Izin notifikasi belum diberikan. Tekan tombol Aktifkan untuk meminta izin.', 'info');
-            return;
-        }
-
-        navigator.serviceWorker.getRegistration('/')
-            .then(async (registration) => {
-                const subscription = await registration?.pushManager?.getSubscription?.();
-
-                if (subscription && registeredHashes.includes(await endpointHash(subscription.endpoint))) {
-                    setStatus('Browser ini sudah berlangganan Web Push. Notifikasi dapat diterima saat situs tertutup.', 'success');
-                } else {
-                    setStatus('Izin browser sudah diberikan, tetapi notifikasi untuk akun Anda belum aktif di perangkat ini. Tekan tombol Aktifkan.', 'info');
-                }
-            })
-            .catch(() => {
-                setStatus('Izin browser sudah diberikan. Tekan tombol Aktifkan untuk mendaftarkan perangkat ini.', 'info');
-            });
+        return registration?.pushManager?.getSubscription?.();
     };
 
-    showExistingStatus();
+    const DENIED = 'Izin notifikasi ditolak di browser ini. Izinkan lewat pengaturan situs, lalu muat ulang halaman.';
 
-    if (enableBtn) {
-        enableBtn.addEventListener('click', async () => {
-            enableBtn.disabled = true;
-            setStatus('Meminta izin notifikasi...', 'info');
+    (async () => {
+        const subscription = await currentSubscription().catch(() => null);
 
-            try {
-                if (!publicKey) {
-                    throw new Error('Kunci VAPID publik belum tersedia.');
-                }
+        if (subscription) {
+            const hash = await endpointHash(subscription.endpoint).catch(() => '');
+            const row = others?.querySelector(`[data-endpoint-hash="${hash}"]`);
 
-                let permission = Notification.permission;
-
-                if (permission === 'default') {
-                    permission = await Notification.requestPermission();
-                }
-
-                if (permission !== 'granted') {
-                    setStatus('Izin notifikasi ditolak atau belum diberikan. Notifikasi database tetap tersedia.', 'error');
-                    enableBtn.disabled = false;
-                    return;
-                }
-
-                await registerWorker();
-                const registration = await navigator.serviceWorker.ready;
-                let subscription = await registration.pushManager.getSubscription();
-
-                if (!subscription) {
-                    subscription = await registration.pushManager.subscribe({
-                        userVisibleOnly: true,
-                        applicationServerKey: urlBase64ToUint8Array(publicKey),
-                    });
-                }
-
-                const json = subscription.toJSON();
-                const contentEncoding = (window.PushManager?.supportedContentEncodings?.[0]) || 'aes128gcm';
-
-                const response = await fetch(subscribeUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken,
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
-                    body: JSON.stringify({
-                        endpoint: json.endpoint,
-                        keys: {
-                            p256dh: json.keys?.p256dh,
-                            auth: json.keys?.auth,
-                        },
-                        contentEncoding: contentEncoding,
-                    }),
-                });
-
-                const data = await response.json().catch(() => ({}));
-
-                if (!response.ok) {
-                    throw new Error(data.message || 'Gagal menyimpan subscription Web Push.');
-                }
-
-                setStatus('Web Push aktif di browser ini. Memuat ulang...', 'success');
-                window.location.reload();
-            } catch (error) {
-                setStatus(error?.message || 'Gagal mengaktifkan Web Push di browser ini.', 'error');
-                enableBtn.disabled = false;
+            if (row) {
+                ownUrl = row.dataset.url;
+                removeRow(row);
             }
+        }
+
+        if (Notification.permission === 'denied') {
+            show(DENIED, true);
+            // Yang sudah terdaftar tetap bisa dimatikan.
+            enableBtn.disabled = ownUrl === null;
+        } else {
+            show();
+            enableBtn.disabled = false;
+        }
+    })();
+
+    const turnOn = async () => {
+        if (!publicKey) throw new Error('Kunci notifikasi belum disiapkan admin.');
+
+        if (Notification.permission === 'default') await Notification.requestPermission();
+        if (Notification.permission !== 'granted') {
+            throw new Error(Notification.permission === 'denied' ? DENIED : 'Izin notifikasi belum diberikan.');
+        }
+
+        await registerWorker();
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.getSubscription()
+            ?? await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(publicKey),
+            });
+        const json = subscription.toJSON();
+        const { id } = await request(subscribeUrl, 'POST', {
+            endpoint: json.endpoint,
+            keys: { p256dh: json.keys?.p256dh, auth: json.keys?.auth },
+            contentEncoding: window.PushManager?.supportedContentEncodings?.[0] || 'aes128gcm',
         });
-    }
 
-    document.querySelectorAll('.js-webpush-delete').forEach((button) => {
-        button.addEventListener('click', async () => {
-            const url = button.dataset.url;
+        ownUrl = `${subscribeUrl}/${id}`;
+    };
 
-            if (!url) return;
+    const turnOff = async () => {
+        await request(ownUrl, 'DELETE');
+        ownUrl = null;
+        // Server sudah tidak mengirim lagi; pelepasan lokal hanya merapikan browser.
+        await currentSubscription().then((subscription) => subscription?.unsubscribe()).catch(() => {});
+    };
 
-            button.disabled = true;
+    enableBtn.addEventListener('click', async () => {
+        const on = enableBtn.checked;
+        enableBtn.disabled = true;
+        setStatus(on ? 'Menyalakan' : 'Mematikan');
 
-            try {
-                // Jika perangkat yang dihapus adalah browser ini, lepaskan juga
-                // subscription lokal berdasarkan pencocokan hash endpoint.
-                try {
-                    const registration = await navigator.serviceWorker.getRegistration('/');
-                    const subscription = await registration?.pushManager?.getSubscription?.();
-
-                    if (subscription && button.dataset.endpointHash && window.crypto?.subtle) {
-                        if (await endpointHash(subscription.endpoint) === button.dataset.endpointHash) {
-                            await subscription.unsubscribe().catch(() => {});
-                        }
-                    }
-                } catch (error) {
-                    // Pembersihan lokal opsional; penghapusan server tetap dijalankan.
-                }
-
-                const response = await fetch(url, {
-                    method: 'DELETE',
-                    headers: {
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken,
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
-                });
-
-                const data = await response.json().catch(() => ({}));
-
-                if (!response.ok) {
-                    throw new Error(data.message || 'Gagal menghapus perangkat Web Push.');
-                }
-
-                window.location.reload();
-            } catch (error) {
-                setStatus(error?.message || 'Gagal menghapus perangkat Web Push.', 'error');
-                button.disabled = false;
-            }
-        });
+        try {
+            await (on ? turnOn() : turnOff());
+            show();
+            toast(on ? 'Browser ini aktif' : 'Browser ini dimatikan', on ? 'Kabar laporan dan pesan baru akan muncul di sini.' : 'Kabar tetap ada di dalam aplikasi.', 'success');
+        } catch (error) {
+            show(error?.message || 'Belum berhasil. Coba lagi.', true);
+        }
+        enableBtn.disabled = Notification.permission === 'denied' && ownUrl === null;
     });
 })();
