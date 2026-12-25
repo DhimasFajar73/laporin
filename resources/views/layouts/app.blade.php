@@ -40,6 +40,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <style>@@view-transition { navigation: auto; }</style>
+    @auth
+        {{-- Tunggu sampai navbar terbaca sebelum halaman digambar, supaya tanda menu aktif ikut dalam transisi. --}}
+        <link rel="expect" href="#tabbar-menu" blocking="render">
+    @endauth
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     {{-- ALPINE.JS UNTUK DROPDOWN & TOAST (defer agar tidak blocking render) --}}
@@ -93,6 +97,18 @@
                         <button type="submit" class="sb-link"><x-ph name="sign-out" /><span>Keluar</span></button>
                     </form>
                 </aside>
+                {{-- Menu tetap di posisi gulir halaman sebelumnya. Langsung di sini, bukan di shell.js, supaya tidak sempat tampil dari atas. --}}
+                <script>
+                    (function () {
+                        var nav = document.querySelector('.sb-nav');
+                        try { nav.scrollTop = sessionStorage.getItem('sidebar-gulir') || 0; } catch (e) {}
+                        var aktif = nav.querySelector('[aria-current]');
+                        if (!aktif) return;
+                        var kotak = nav.getBoundingClientRect(), menu = aktif.getBoundingClientRect();
+                        if (menu.top < kotak.top) nav.scrollTop -= kotak.top - menu.top + 12;
+                        else if (menu.bottom > kotak.bottom) nav.scrollTop += menu.bottom - kotak.bottom + 12;
+                    })();
+                </script>
             </div>
         @endauth
 

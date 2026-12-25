@@ -24,6 +24,7 @@ class RedesignMasterTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->withSession(['auth.password_confirmed_at' => now()->getTimestamp()]);
 
         Carbon::setTestNow('2026-12-16 08:30:00');
         $this->seedRoles();

@@ -19,6 +19,7 @@
 
 @section('content')
 <div class="lap">
+    <x-konfirmasi-sandi />
     <x-laporan.kembali :url="route('master.users.index')" ke="daftar user" />
 
     <section class="l-hero u-hero">
@@ -111,7 +112,7 @@
                 @endif
             @endif
 
-            <form method="POST" action="{{ route('master.users.update', $user) }}" class="l-card" data-periksa="kerja" data-nama="{{ $user->nama_user }}" data-aktif="{{ (int) $user->status_aktif }}">
+            <form method="POST" action="{{ route('master.users.update', $user) }}" class="l-card" data-periksa="kerja" data-nama="{{ $user->nama_user }}" data-aktif="{{ (int) $user->status_aktif }}" data-role="{{ $user->id_role }}">
                 @csrf
                 @method('PUT')
                 <div class="l-head"><h2>Role dan masa kerja</h2></div>

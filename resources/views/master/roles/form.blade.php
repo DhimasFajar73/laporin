@@ -21,6 +21,7 @@
 
 @section('content')
 <div class="lap">
+    <x-konfirmasi-sandi />
     <x-laporan.kembali :url="route('master.roles.index')" ke="semua role" />
     <x-laporan.ikon-skrip :ikon="['info' => 'regular', 'warning' => 'regular']" />
 

@@ -3,6 +3,7 @@
 /* Pengaturan NIK. Pengiriman form memakai js/laporan.js.       */
 /* ============================================================ */
 import { $, $$, confirmDialog, CONFIRMATIONS, openPanel, RULES, text, toast } from './laporan';
+import { BERISIKO } from './sandi';
 
 const pad = (number) => String(number).padStart(2, '0');
 const toIso = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -134,6 +135,37 @@ Object.assign(CONFIRMATIONS, {
         body: 'Password tidak bisa dilihat lagi. Akun user tetap ada.',
         button: 'Hapus daftar',
         danger: true,
+    }),
+});
+
+// Tindakan yang meminta password; penjaga di server ada di routes/web.php dan UserController::update().
+Object.assign(BERISIKO, {
+    user: (form) => ({
+        title: `Tambah ${text(form, 'nama_user')}?`,
+        body: `Akun baru dengan role ${form.elements.id_role.selectedOptions[0].text}.${active(form) ? ' Bisa langsung dipakai login.' : ''}`,
+        button: 'Tambah user',
+    }),
+    kerja: (form) => {
+        if (CONFIRMATIONS.kerja(form)) return {};
+        const role = form.elements.id_role;
+
+        return role.disabled || role.value === form.dataset.role ? null : {
+            title: `Ganti role ${form.dataset.nama}?`,
+            body: `Menjadi ${role.selectedOptions[0].text}. Menu dan izinnya langsung berubah.`,
+            button: 'Ganti role',
+        };
+    },
+    'reset-sandi': () => ({}),
+    'arsip-user': () => ({}),
+    'impor-user': (form) => ({
+        title: 'Import file ini?',
+        body: `User di ${form.elements.file.files[0].name} akan ditambahkan atau diperbarui, termasuk rolenya.`,
+        button: 'Import sekarang',
+    }),
+    lengkapi: () => ({
+        title: 'Simpan baris ini?',
+        body: 'Baris yang sudah lengkap langsung menjadi akun user.',
+        button: 'Simpan yang lengkap',
     }),
 });
 

@@ -1,0 +1,27 @@
+/* Popup password untuk tindakan berisiko: components/konfirmasi-sandi, js/sandi.js */
+.s-dialog { width: min(440px, calc(100vw - 32px)); }
+.s-dialog .s-ikon { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 16px; border-radius: 16px; background: #ecfccb; color: #3f6212; }
+.s-dialog .s-ikon svg.ph { width: 26px; height: 26px; }
+.s-dialog h2 { overflow-wrap: anywhere; }
+.s-dialog [data-akibat] { margin: 6px 0 20px; overflow-wrap: anywhere; }
+.s-dialog .s-nama { font-weight: 400; color: #64748b; overflow-wrap: anywhere; }
+.s-dialog div.u-ik { display: block; }
+.s-dialog .l-err { margin: 7px 0 0; color: #b91c1c; }
+.s-dialog .l-in:disabled { background: #f1f5f9; color: #64748b; }
+.s-dialog .s-ket { margin: 10px 0 22px; color: #64748b; font-size: 13px; }
+.s-dialog .s-aksi .l-btn:last-child { min-width: 150px; font-variant-numeric: tabular-nums; }
+.s-dialog .l-btn:disabled { opacity: .7; cursor: not-allowed; }
+
+@media (max-width: 479px) {
+    .s-dialog { padding: 22px; }
+    .s-dialog .l-in { font-size: 16px; }
+    .s-dialog .s-aksi .l-btn:last-child { flex: 1; }
+}
+
+/* Keyboard HP terbuka: sisakan judul, isian, dan tombol. */
+@media (max-height: 480px) {
+    .s-dialog { padding: 18px 20px; }
+    .s-dialog .s-ikon, .s-dialog .s-ket { display: none; }
+    .s-dialog [data-akibat] { margin-bottom: 12px; }
+    .s-dialog .s-aksi { margin-top: 14px; }
+}

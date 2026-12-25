@@ -65,12 +65,6 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($nik . '|' . $request->ip());
         });
 
-        RateLimiter::for('password-confirm', function (Request $request) {
-            return Limit::perMinute(3)->by(
-                ($request->user()?->id_user ?? 'guest') . '|' . $request->ip()
-            );
-        });
-
         /*
         |--------------------------------------------------------------------------
         | Scalability: Cache notifikasi (30 detik)

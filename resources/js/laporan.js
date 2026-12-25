@@ -3,6 +3,7 @@
 /* draf, dan keadaan jaringan. Gaya ada di css/laporan.css.     */
 /* ============================================================ */
 import { lepasToast, setelahKeluar } from './gerak';
+import { setujui } from './sandi';
 
 export const $ = (selector, root = document) => root.querySelector(selector);
 export const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -365,8 +366,7 @@ function initForms() {
         event.preventDefault();
         if (form.hasAttribute('data-mengirim')) return;
         if (!(kind === 'laporan' ? form.periksaLaporan() : report(form, RULES[kind]?.(form) ?? []))) return;
-        const confirmation = CONFIRMATIONS[kind]?.(form);
-        if (confirmation && !(await confirmDialog(confirmation))) return;
+        if (!(await setujui(kind, form, CONFIRMATIONS[kind]?.(form)))) return;
 
         setSending(form, true);
         if (!(await serverReachable())) {

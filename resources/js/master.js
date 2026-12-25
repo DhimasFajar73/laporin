@@ -3,6 +3,7 @@
 /* form memakai js/users.js dan js/laporan.js.                  */
 /* ============================================================ */
 import { $, $$, CONFIRMATIONS, esc, icon, openPanel, RULES, text } from './laporan';
+import { BERISIKO } from './sandi';
 
 /* ---------- Role: izin yang menyala dan yang berubah ---------- */
 const boxes = (form) => $$('[data-izin]', form);
@@ -53,6 +54,26 @@ Object.assign(CONFIRMATIONS, {
             body: `${users} user dengan role ${text(form, 'nama_role')} langsung kehilangan izin itu, termasuk yang sedang login.`,
             button: 'Simpan role',
         } : null;
+    },
+});
+
+// Tindakan yang meminta password; penjaga di server ada di routes/web.php dan RoleController::update().
+Object.assign(BERISIKO, {
+    'hapus-role': () => ({}),
+    role: (form) => {
+        const nama = text(form, 'nama_role');
+        if (!before(form)) return { title: `Tambah role ${nama}?`, body: `Berisi ${permissions(form).length} izin dan bisa langsung dipilih di form user.`, button: 'Tambah role' };
+
+        const [added, removed] = difference(form);
+        if (!added.length && !removed.length) return null;
+        const users = Number(form.dataset.user);
+        const parts = [added.length && `beri ${added.length} izin`, removed.length && `cabut ${removed.length} izin`].filter(Boolean).join(' dan ');
+
+        return {
+            title: `${parts[0].toUpperCase()}${parts.slice(1)}?`,
+            body: users ? `Berlaku untuk ${users} user dengan role ${nama}, termasuk yang sedang login.` : `Role ${nama} belum dipakai user.`,
+            button: 'Simpan role',
+        };
     },
 });
 

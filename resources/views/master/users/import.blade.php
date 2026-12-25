@@ -16,6 +16,7 @@
 @endphp
 
 <div class="lap">
+    <x-konfirmasi-sandi />
     <x-laporan.kembali :url="route('master.users.index')" ke="daftar user" />
 
     <div class="l-two l-atas">

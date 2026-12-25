@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\RequirePassword;
 use App\Models\Role;
 use App\Support\AuditLogger;
 use App\Support\HakAkses;
@@ -50,6 +51,12 @@ class RoleController extends Controller
         }
 
         $data = $this->validated($request, $role);
+
+        // Mengubah nama atau keterangan tidak perlu password, mengubah izin perlu.
+        if ($data['hak_akses'] !== $role->hak_akses && RequirePassword::sisa() === 0 && $this->izinBerubah($role, $data)) {
+            return RequirePassword::tolak($request);
+        }
+
         $before = $role->toArray();
         $role->update($data);
 
@@ -79,6 +86,14 @@ class RoleController extends Controller
         return redirect()
             ->route('master.roles.index')
             ->with('success', "{$role->nama_role} dihapus.");
+    }
+
+    private function izinBerubah(Role $role, array $data): bool
+    {
+        $lama = $role->expandedPermissions();
+        $baru = (clone $role)->fill($data)->expandedPermissions();
+
+        return array_diff($lama, $baru) !== [] || array_diff($baru, $lama) !== [];
     }
 
     private function dipakaiSendiri(Request $request, Role $role): bool

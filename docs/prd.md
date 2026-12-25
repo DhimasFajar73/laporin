@@ -241,7 +241,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | FR-AUTH-05 | Paksa ganti password bila `wajib_ganti_password` | P1 | Ada | Dialihkan ke halaman ganti password setelah login. |
 | FR-AUTH-06 | Batasi percobaan login | P0 | Ada | Maksimal 5 percobaan per menit per pasangan NIK dan IP; halaman menampilkan hitung mundur. |
 | FR-AUTH-07 | Logout aman | P0 | Ada | Sesi diinvalidasi dan token diperbarui. |
-| FR-AUTH-08 | Konfirmasi ulang password untuk aksi sensitif | P1 | Ada | Halaman konfirmasi dengan throttle 3 percobaan/menit. |
+| FR-AUTH-08 | Konfirmasi ulang password untuk aksi sensitif | P1 | Ada | Popup konfirmasi, berlaku 15 menit, terkunci 60 detik setelah 3 kali salah. |
 | FR-AUTH-09 | Reset password oleh administrator | P0 | Ada | Data Entry menghasilkan password sementara; user wajib menggantinya. |
 | FR-AUTH-10 | Permintaan lupa password dari halaman login | P2 | Ada | User mengisi NIK; Data Entry mendapat notifikasi, memastikan identitas, lalu mereset password. Respons sama untuk NIK terdaftar maupun tidak. Reset mandiri via email belum ada. |
 

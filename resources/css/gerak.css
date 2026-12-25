@@ -15,7 +15,14 @@
 ::view-transition-group(menu-aktif) { animation-duration: calc(340ms * var(--kj)); animation-timing-function: var(--halus); }
 ::view-transition-old(menu-aktif), ::view-transition-new(menu-aktif) { height: 100%; animation-duration: calc(200ms * var(--kj)); }
 @media (min-width: 1024px) { .sb-nav .sb-link[aria-current] { view-transition-name: menu-aktif; } }
-@media (max-width: 1023px) { .tabbar a[aria-current] { view-transition-name: menu-aktif; } }
+@media (max-width: 1023px) {
+    /* Selama menu bawah terbuka navbar tertutup, jadi tandanya tidak boleh ikut: ia akan tampil menembus menu. */
+    :root:not(.sb-open) .tabbar a[aria-current] { view-transition-name: menu-aktif; }
+    .sb-open .sb { view-transition-name: menu-bawah; }
+}
+/* Pindah halaman dari menu bawah: menunya turun seperti saat ditutup. */
+::view-transition-old(menu-bawah) { animation: turun calc(220ms * var(--k)) var(--tutup) both; }
+@keyframes turun { to { transform: translateY(110%); } }
 @keyframes tampak { from { opacity: 0; } }
 
 /* ---------- Kartu dan baris muncul, saat halaman dibuka atau saat digulir ---------- */

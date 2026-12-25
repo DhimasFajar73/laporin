@@ -9,6 +9,7 @@
 @php $nikSendiri = old('nik_cara') === 'sendiri'; @endphp
 
 <div class="lap">
+    <x-konfirmasi-sandi />
     <x-laporan.kembali :url="route('master.users.index')" ke="daftar user" />
 
     <form method="POST" action="{{ route('master.users.store') }}" class="l-two l-atas" data-periksa="user" autocomplete="off">

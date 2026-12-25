@@ -1278,7 +1278,7 @@ Beberapa hal yang perlu diketahui saat mengembangkan atau mengoperasikan aplikas
 5. **Status `selesai_perbaikan` belum dipakai oleh service.** Service perbaikan saat ini memetakan status pekerjaan `selesai` langsung ke `menunggu_verifikasi_selesai`.
 6. **Notifikasi verifikasi awal ke Teknisi memakai nama role `Teknisi`.** Jika nama role diubah, penargetan notifikasi ke seluruh teknisi perlu disesuaikan.
 7. **`wajib_ganti_password` diarahkan setelah login.** User diarahkan ke halaman ganti password, tetapi belum ada middleware yang memblokir seluruh navigasi sampai password diganti.
-8. **Route konfirmasi password tersedia**, tetapi middleware `password.confirm` belum dipasang pada route operasional tertentu. Konfirmasi password saat mengambil tiket dilakukan secara khusus di form ambil laporan teknisi.
+8. **Konfirmasi password** (middleware `password.confirm`, berlaku 15 menit) dipasang pada tambah/impor/arsip user, reset password, serta tambah dan hapus role. Ganti role user, menonaktifkan user, dan mengubah izin role diperiksa di controller. Konfirmasi password saat mengambil tiket dilakukan secara khusus di form ambil laporan teknisi.
 9. **Realtime membutuhkan konfigurasi Reverb.** Default `.env.example` menggunakan `BROADCAST_CONNECTION=log`, sehingga event tidak disiarkan ke client sampai konfigurasi diubah.
 10. **Pilihan status pekerjaan `pending` dapat memutus alur.** `pending` hanya ada di `repair_statuses`, bukan di `report_statuses`. Jika teknisi memilihnya saat update, status laporan menjadi `pending`, lalu guard update (`diambil_teknisi`, `dalam_pengecekan`, `menunggu_sparepart`, `sedang_diperbaiki`, `perbaikan_ulang`) menolak update berikutnya dan form update tidak lagi tampil. Sementara itu laporan tetap dihitung sebagai laporan aktif sehingga mesin tidak bisa dilaporkan ulang. Perbaikan yang disarankan: hapus opsi `pending` dari form update teknisi atau petakan `pending` ke status laporan yang valid.
 11. **Query bergantung pada MySQL/MariaDB.** Beberapa fitur memakai `FIELD()`, `TIMESTAMPDIFF()`, `TIME()`, dan `YEAR()` sehingga tidak portabel ke SQLite/PostgreSQL tanpa penyesuaian.
@@ -1321,7 +1321,7 @@ database/
     └── DatabaseSeeder.php  # Role, shift, gedung, line, mesin, akun demo
 
 resources/views/
-├── auth/                   # Login, konfirmasi password
+├── auth/                   # Login, lupa password
 ├── ceo/                    # Analitik dan riwayat CEO
 ├── dashboard/              # Dashboard dinamis
 ├── laporan/                # Form, detail, timeline

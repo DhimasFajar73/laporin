@@ -20,6 +20,7 @@ class ForgotPasswordRequestTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->withSession(['auth.password_confirmed_at' => now()->getTimestamp()]);
 
         $this->seedRoles();
         $this->operator = $this->makeUser('Operator');

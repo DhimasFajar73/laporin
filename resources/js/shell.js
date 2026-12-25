@@ -107,7 +107,8 @@ export function initShell() {
         if (open) window.lenis?.stop();
         else window.lenis?.start();
 
-        if (open) rail.querySelector('.sb-link')?.focus();
+        // Posisi gulir menu dibiarkan di tempat terakhir.
+        if (open) (rail.querySelector('.sb-link[aria-current]') ?? rail.querySelector('.sb-link'))?.focus({ preventScroll: true });
         else if (small.matches) menuButton.focus();
     };
 
@@ -121,6 +122,19 @@ export function initShell() {
         if (isOpen()) setOpen(false);
         root.classList.remove('sb-peek');
         syncLabels();
+    });
+
+    /* ---------- Pindah halaman ---------- */
+    window.addEventListener('pagehide', () => {
+        try {
+            sessionStorage.setItem('sidebar-gulir', rail.querySelector('.sb-nav').scrollTop);
+        } catch {
+            // Penyimpanan diblokir browser: menu mulai dari atas.
+        }
+    });
+    // Tombol kembali memulihkan halaman apa adanya, termasuk menu yang tadi terbuka.
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted && isOpen()) setOpen(false);
     });
 
     syncLabels();

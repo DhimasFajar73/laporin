@@ -124,12 +124,9 @@ Route::middleware(['auth', 'access'])->group(function () {
     |--------------------------------------------------------------------------
     */
 
-    Route::get('/password/confirm', [PasswordConfirmController::class, 'show'])
-        ->name('password.confirm');
-
+    // Hanya dipakai popup di resources/js/sandi.js.
     Route::post('/password/confirm', [PasswordConfirmController::class, 'confirm'])
-        ->name('password.confirm.post')
-        ->middleware('throttle:password-confirm');
+        ->name('password.confirm');
 
 
     /*
@@ -574,7 +571,7 @@ Route::middleware(['auth', 'access'])->group(function () {
 
             Route::post('/users', [UserController::class, 'store'])
                 ->name('users.store')
-                ->middleware('access:user.create');
+                ->middleware(['access:user.create', 'password.confirm']);
 
             Route::get('/users/export', [UserController::class, 'exportExcel'])
                 ->name('users.export')
@@ -587,11 +584,11 @@ Route::middleware(['auth', 'access'])->group(function () {
 
             Route::post('/users/import', [UserImportController::class, 'store'])
                 ->name('users.import')
-                ->middleware('access:user.update');
+                ->middleware(['access:user.update', 'password.confirm']);
 
             Route::post('/users/import/lengkapi', [UserImportController::class, 'lengkapi'])
                 ->name('users.import.lengkapi')
-                ->middleware('access:user.update');
+                ->middleware(['access:user.update', 'password.confirm']);
 
             Route::delete('/users/import/{tertunda}', [UserImportController::class, 'destroy'])
                 ->whereNumber('tertunda')
@@ -610,7 +607,7 @@ Route::middleware(['auth', 'access'])->group(function () {
             // Arsipkan user.
             Route::delete('/users/{user}', [UserController::class, 'destroy'])
                 ->name('users.destroy')
-                ->middleware('access:user.update');
+                ->middleware(['access:user.update', 'password.confirm']);
 
             // Kembalikan user dari arsip.
             Route::put('/users/{id}/restore', [UserController::class, 'restore'])
@@ -640,7 +637,7 @@ Route::middleware(['auth', 'access'])->group(function () {
 
             Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword'])
                 ->name('users.reset-password')
-                ->middleware('access:user.update');
+                ->middleware(['access:user.update', 'password.confirm']);
 
 
             /*
@@ -678,7 +675,7 @@ Route::middleware(['auth', 'access'])->group(function () {
 
             Route::post('/roles', [RoleController::class, 'store'])
                 ->name('roles.store')
-                ->middleware('access:role.create');
+                ->middleware(['access:role.create', 'password.confirm']);
 
             Route::get('/roles/{role}/edit', [RoleController::class, 'edit'])
                 ->name('roles.edit')
@@ -690,7 +687,7 @@ Route::middleware(['auth', 'access'])->group(function () {
 
             Route::delete('/roles/{role}', [RoleController::class, 'destroy'])
                 ->name('roles.destroy')
-                ->middleware('access:role.delete');
+                ->middleware(['access:role.delete', 'password.confirm']);
 
 
             /*

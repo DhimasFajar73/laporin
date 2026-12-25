@@ -645,6 +645,17 @@ Komponen `x-avatar`:
 
 Semua halaman di dalam aplikasi memakai `<dialog>` bergaya aplikasi (`confirmDialog` di `resources/js/laporan.js`), bukan `window.confirm()`. Isinya menyebut akibat tindakan, misalnya hapus chat menyebut bahwa hanya daftar sendiri yang berubah.
 
+#### Konfirmasi dengan password
+
+Tindakan berisiko meminta password di dialog yang sama, supaya komputer yang ditinggal dalam keadaan login tidak bisa disalahgunakan.
+
+- **Yang dijaga:** tambah dan impor user (termasuk melengkapi baris), reset password, ganti role, nonaktifkan, dan arsipkan user, serta tambah role, hapus role, dan ubah izinnya. Pekerjaan harian tidak ditanya.
+- **Isi:** ikon perisai lime, judul dan akibat tindakan, isian "Password Anda" dengan nama akun yang login, dan tombol dengan nama tindakannya. Isian form di belakangnya tidak hilang saat Batal.
+- **Berlaku 15 menit** (`RequirePassword::BERLAKU`). Selama itu hanya muncul konfirmasi biasa.
+- **Salah tiga kali** mengunci isian 60 detik dengan hitung mundur di tombol.
+- Isian memakai `autocomplete="new-password"` supaya browser tidak mengisi password tersimpan.
+- **Menambah tindakan baru:** pasang middleware `password.confirm` di rute, `<x-konfirmasi-sandi />` di halamannya, dan jenis formnya di `BERISIKO` (`resources/js/sandi.js`).
+
 ### 7.18 Halaman error 403
 
 - Halaman sederhana dengan kode besar “403”.
@@ -683,6 +694,7 @@ Aturan penting: elemen `data-split` disembunyikan (`visibility: hidden`) sampai 
 - **Kartu dan baris:** muncul bertahap saat dibuka dan saat digulir; batang terisi dari kiri dan angka kartu statistik naik. Isi disembunyikan sampai skrip siap, paling lama 1,5 detik.
 - **Tab:** latar gelap bergeser ke tab yang dipilih. Teks tab aktif selalu putih dengan angka lime.
 - **Panel dan dialog:** masuk dan keluar halus; di ponsel panel naik dari bawah.
+- **Pindah halaman dari menu:** posisi gulir sidebar dipertahankan; di ponsel menu bawah turun, dan tanda menu aktif di navbar hanya bergeser bila menu itu sedang tertutup.
 - **Sidebar collapse:** transisi lebar 0,24 detik; ikon panah berputar 180°. Terbuka 60 ms setelah kursor mendekat, tertutup 160 ms setelah pergi.
 - **Menu ponsel:** naik dari bawah 0,95 detik + backdrop; body `overflow: hidden`.
 - **Kartu statistik:** hover naik 4 px, ikon membesar (`scale-110`), shadow naik.
@@ -1056,7 +1068,7 @@ Bagian ini penting agar perubahan berikutnya tidak menambah variasi baru.
 9. **`data-split` menyembunyikan judul sebelum GSAP siap.** Jika GSAP gagal dimuat (CDN diblokir), judul bisa tetap tersembunyi. Perlu fallback `visibility` berbasis `no-js` atau timeout.
 10. **Ketergantungan CDN.** Alpine, Lucide, GSAP, font Inter, dan library QR/scanner dimuat dari CDN. Ikon Phosphor dan Lenis untuk halaman aplikasi sudah tersimpan di proyek; landing masih memuat Lenis dari CDN. Untuk lingkungan pabrik dengan internet terbatas, pertimbangkan bundling lokal.
 11. **Aksesibilitas grafik.** Donat dashboard sudah disertai legenda angka, tetapi grafik lain belum memiliki deskripsi tekstual alternatif; tambahkan ringkasan atau tabel data jika grafik menjadi sumber informasi utama.
-12. **Dua gaya dan dua set ikon.** Kerangka, dashboard, halaman laporan, halaman kerja Operator (termasuk Jadwal Saya dan Hasil Produksi), halaman mesin dan QR, halaman user dan Pengaturan NIK, halaman shift dan jadwal, gedung, line, role, audit log, Profil, Notifikasi, dan Pesan memakai gaya baru dengan Phosphor; landing, login, lupa password, konfirmasi password, dan halaman error masih bergaya lama.
+12. **Dua gaya dan dua set ikon.** Kerangka, dashboard, halaman laporan, halaman kerja Operator (termasuk Jadwal Saya dan Hasil Produksi), halaman mesin dan QR, halaman user dan Pengaturan NIK, halaman shift dan jadwal, gedung, line, role, audit log, Profil, Notifikasi, Pesan, login, dan lupa password memakai gaya baru dengan Phosphor; landing dan halaman error masih bergaya lama.
 13. **Kontras teks sekunder.** `slate-400` pada latar putih sebaiknya dibatasi untuk metadata, bukan paragraf penting.
 
 ---

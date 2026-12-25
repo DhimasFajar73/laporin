@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exports\UsersExport;
+use App\Http\Middleware\RequirePassword;
 use App\Models\AnggotaJadwalRotasi;
 use App\Models\DataEntryLine;
 use App\Models\ImportUserTertunda;
@@ -328,6 +329,14 @@ class UserController extends Controller
 
         if ($statusBaru && $this->sudahKeluar($tanggalKeluarBaru)) {
             return back()->withInput()->withErrors(['tanggal_berakhir_join' => self::PESAN_SUDAH_KELUAR]);
+        }
+
+        // Data lain boleh diubah tanpa password; dua hal ini tidak.
+        $gantiRole = $canEditRole && (string) $data['id_role'] !== (string) $user->id_role;
+        $dinonaktifkan = $user->status_aktif && !$statusBaru;
+
+        if (($gantiRole || $dinonaktifkan) && RequirePassword::sisa() === 0) {
+            return RequirePassword::tolak($request);
         }
 
         $before = $this->auditSnapshot($user);
