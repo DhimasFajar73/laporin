@@ -16,6 +16,7 @@ import { initJadwal } from './jadwal';
 import { initMaster } from './master';
 import { initAkun } from './akun';
 import { initPesan } from './pesan';
+import { initMasuk } from './masuk';
 import { initGerak, lepasToast } from './gerak';
 
 window.Pusher = Pusher;
@@ -33,6 +34,7 @@ initJadwal();
 initUsers();
 initMaster();
 initAkun();
+initMasuk();
 initGerak();
 
 window.Echo = new Echo({

@@ -4,7 +4,28 @@
 /* ============================================================ */
 const root = document.documentElement;
 
+/** Menandai keyboard HP yang terbuka. Dilihat dari tinggi layar karena fokus tetap ada setelah keyboard ditutup. */
+function initKeyboard() {
+    if (!window.matchMedia('(pointer: coarse)').matches) return;
+    const layar = window.visualViewport;
+    let lebar = window.innerWidth;
+    let penuh = window.innerHeight;
+    const periksa = () => {
+        if (layar && layar.scale > 1.05) return;
+        if (window.innerWidth !== lebar) {
+            lebar = window.innerWidth;
+            penuh = window.innerHeight;
+        }
+        penuh = Math.max(penuh, window.innerHeight);
+        const terlihat = Math.min(window.innerHeight, layar?.height ?? Infinity);
+        document.documentElement.classList.toggle('papan-ketik', penuh - terlihat > 150);
+    };
+    window.addEventListener('resize', periksa);
+    layar?.addEventListener('resize', periksa);
+}
+
 export function initShell() {
+    initKeyboard();
     const rail = document.querySelector('.sb-rail');
     const toggle = document.getElementById('sb-toggle');
     const menuButton = document.getElementById('tabbar-menu');

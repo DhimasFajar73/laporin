@@ -1114,19 +1114,32 @@ function initSeret(kanan) {
     });
 }
 
-/** Keyboard HP menutupi bagian bawah layar; percakapan mengikuti bagian yang masih terlihat. */
+/**
+ * Keyboard HP. Chrome Android mengecilkan halaman sendiri (interactive-widget di layouts/app.blade.php).
+ * Safari iPhone hanya menutupi halaman, jadi tingginya mengikuti bagian yang masih terlihat.
+ */
 function initKeyboard(kanan) {
     const layar = window.visualViewport;
-    if (!layar) return;
+    let dekat = true;
+    // Dicatat saat digulir: setelah halaman mengecil, posisi sebelumnya tidak bisa dihitung lagi.
+    kanan.addEventListener('scroll', ({ target }) => {
+        if (target.matches('.c-isi')) dekat = jarakBawah(target) < DEKAT_BAWAH;
+    }, true);
     const atur = () => {
-        const kotak = $('.c-isi', kanan);
-        const diBawah = kotak && jarakBawah(kotak) < DEKAT_BAWAH;
-        kanan.style.setProperty('--atas', `${layar.offsetTop}px`);
-        kanan.style.setProperty('--layar', `${layar.height}px`);
-        if (diBawah) keBawah();
+        // Selisih kecil berasal dari bilah browser, bukan keyboard.
+        const tertutup = layar && layar.scale < 1.05 && window.innerHeight - layar.height > 120;
+        if (tertutup) {
+            kanan.style.setProperty('--atas', `${layar.offsetTop}px`);
+            kanan.style.setProperty('--layar', `${layar.height}px`);
+        } else {
+            kanan.style.removeProperty('--atas');
+            kanan.style.removeProperty('--layar');
+        }
+        if (dekat && $('.c-isi', kanan)) keBawah();
     };
-    layar.addEventListener('resize', atur);
-    layar.addEventListener('scroll', atur);
+    window.addEventListener('resize', atur);
+    layar?.addEventListener('resize', atur);
+    layar?.addEventListener('scroll', atur);
 }
 
 export async function initPesan() {

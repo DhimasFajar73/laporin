@@ -96,6 +96,8 @@ svg.ph { width: 22px; height: 22px; flex: none; }
     .tabbar a:hover, .tabbar button:hover { background: var(--shell-ink-2); color: #fff; }
     .tabbar a[aria-current] { background: var(--shell-lime); color: var(--shell-ink); }
     .tabbar .nav-badge { position: absolute; top: 3px; left: calc(50% + 5px); min-width: 18px; padding: 1px 5px; font-size: 11px; box-shadow: 0 0 0 2px var(--shell-ink); }
+    /* Saat mengetik, sisa layar dipakai untuk isian. Kelasnya dari initKeyboard di js/shell.js. */
+    .papan-ketik .tabbar { display: none; }
     .tabbar :focus-visible { outline-offset: -3px; }
 }
 

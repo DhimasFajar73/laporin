@@ -331,7 +331,7 @@ function setSending(form, sending) {
     form.toggleAttribute('data-mengirim', sending);
     $$('button[type="submit"]', form).forEach((button) => {
         button.dataset.isi ??= button.innerHTML;
-        button.innerHTML = sending ? 'Mengirim' : button.dataset.isi;
+        button.innerHTML = sending ? (button.dataset.proses ?? 'Mengirim') : button.dataset.isi;
         if (sending) button.setAttribute('aria-busy', 'true');
         else button.removeAttribute('aria-busy');
     });
@@ -371,7 +371,7 @@ function initForms() {
         setSending(form, true);
         if (!(await serverReachable())) {
             setSending(form, false);
-            toast(form.dataset.draf ? 'Belum terkirim' : 'Belum tersimpan', form.dataset.draf
+            toast(form.dataset.gagal ?? (form.dataset.draf ? 'Belum terkirim' : 'Belum tersimpan'), form.dataset.draf
                 ? 'Isian Anda tersimpan sebagai draf di perangkat ini. Kirim lagi setelah koneksi kembali.'
                 : 'Coba lagi setelah koneksi kembali.');
 

@@ -329,17 +329,18 @@ Tailwind default yang dipakai:
 - Container `max-w-6xl`, padding `px-4 sm:px-6`.
 - Section padding `py-20 sm:py-28`.
 
-### 5.5 Login
+### 5.5 Login, lupa password, dan password sementara
 
-- Dua panel: kiri 45% gelap untuk branding, kanan 55% putih untuk form.
-- Di bawah `lg`, panel branding disembunyikan dan logo tampil di atas form.
-- Form `max-w-md`, input dengan ikon di kiri, tombol mata untuk password, dan opsi **Ingat saya**.
-- Alert lockout memakai kartu merah dengan timer.
-- Footer hak cipta di panel gelap.
+- Ketiganya memakai `<x-masuk>`: foto pabrik dan satu kartu kaca (`.mk-kartu`) dengan cahaya lime di belakangnya.
+- Mulai `lg`: foto membulat di kiri (54%) dengan keterangan di atas kaca gelap, form di kanan. Latar bercahaya membentang di belakang keduanya, tanpa garis pemisah. Logo dan foto diam saat halaman digulir.
+- Di bawah `lg`: foto memenuhi layar; logo, tagline, dan kartu berada di tengah. Saat keyboard terbuka (tinggi ≤ 520 px), logo, penjelasan, dan kaki disembunyikan supaya isian dan tombol muat.
+- Laptop dengan tinggi ≤ 820 px memakai jarak yang lebih rapat supaya form password sementara tidak perlu digulir.
+- Isian tetap hampir putih supaya terbaca di atas kaca. Dengan `prefers-reduced-transparency` kartunya putih penuh.
+- Foto: `public/images/masuk-pabrik.webp`, dan versi 48 px untuk cahaya latar (`masuk-pabrik-kecil.webp`). Ini foto sementara berlisensi CC0 (rawpixel.com/image/3303789), bukan pabrik perusahaan. Ganti kedua berkas bila foto perusahaan sudah ada: mendatar, lebar minimal 1920 px.
 
 ### 5.5.1 Password sementara (`/profile/password`)
 
-- Hanya untuk user yang wajib mengganti password dari Data Entry. Susunannya dua panel seperti login; di bawah `lg` panel gelap disembunyikan.
+- Hanya untuk user yang wajib mengganti password dari Data Entry. Kerangkanya sama dengan login, ditambah kartu akun dan tombol Keluar.
 - User lain yang membuka alamat ini diarahkan ke Profil dengan popup ganti password terbuka.
 
 ### 5.6 Halaman QR
@@ -548,7 +549,7 @@ Daftar laporan, mesin, dan user tidak memakai `.table-standard`, melainkan `.l-t
 | Peringatan | `bg-amber-50 text-amber-700 border-amber-200` | Peringatan status, arsip |
 | Info | `bg-blue-50 text-blue-700 border-blue-200` | Informasi umum |
 
-Alert validasi dapat berisi daftar error. Alert lockout login memiliki timer hitung mundur dan ikon `alert-circle`.
+Alert validasi dapat berisi daftar error. Alert lockout login memiliki bar yang menyusut dan hitung mundur di tombol.
 
 ### 7.9 Dropdown notifikasi
 
@@ -810,13 +811,12 @@ Yang perlu diperhatikan:
 - FAQ memakai `<details>` dengan ikon plus/minus.
 - CTA gelap dan footer gelap.
 
-### 11.2 Login (`/login`)
+### 11.2 Login (`/login`) dan lupa password (`/lupa-password`)
 
-- Panel kiri gelap: logo, headline, tiga benefit, copyright.
-- Panel kanan: “Selamat Datang”, penjelasan NIK, form NIK + password, opsi **Ingat saya**, tombol masuk, dan catatan “Belum punya akun? Hubungi administrator sistem.”
-- Lockout alert dengan timer.
-- Error validasi di atas form.
-- Catatan “Belum punya akun? Hubungi administrator sistem.” serta tautan “Lupa password?” ke `/lupa-password` yang meneruskan permintaan ke Data Entry.
+- Login: NIK (otomatis huruf besar), password dengan tombol mata dan tanda Caps Lock, **Ingat saya**, tautan “Lupa password?”, tombol Masuk, dan “Belum punya akun? Hubungi Data Entry.”
+- Isian kosong diberi pesan di bawah isiannya. Jawaban server (password salah, akun nonaktif) tampil sebagai kartu merah di atas form.
+- Terlalu banyak percobaan: kartu merah dengan bar yang menyusut, isian terkunci, dan hitung mundur di tombol. Form terbuka sendiri setelah waktunya habis.
+- Lupa password: isi NIK, lalu tampil tiga langkah (temui Data Entry, terima password sementara, masuk dan buat password baru). Kalimatnya sama untuk semua NIK supaya akun terdaftar tidak bisa ditebak.
 
 ### 11.3 Dashboard dinamis
 
@@ -929,6 +929,7 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 ### 11.14.1 Pesan
 
 - Desktop: daftar chat di kiri, percakapan di kanan. Ponsel (<768px): daftar dulu, lalu percakapan memenuhi layar tanpa header dan navbar; tombol kembali peramban kembali ke daftar.
+- Keyboard ponsel: semua layout memakai `interactive-widget=resizes-content`, jadi browser mengecilkan halaman dan isian menempel di atas keyboard. Jangan dihapus: tanpa itu Chrome Android menyisakan ruang kosong. Navbar disembunyikan selama keyboard terbuka (kelas `papan-ketik`). Untuk Safari iPhone, tinggi percakapan diatur `initKeyboard` di `pesan.js`.
 - Tab Semua, Belum dibaca, Grup. Pencarian nama langsung, pencarian isi pesan pada 2.000 pesan terbaru.
 - Tekan lama, klik kanan, atau tombol titik tiga: sematkan chat (maksimal 5), bisukan chat, dan hapus chat. Hapus chat hanya mengosongkan daftar sendiri.
 - Gelembung sendiri `slate-900`, orang lain putih. Satu centang terkirim, dua centang lime dibaca. Pesan baru dipisah garis lime.
@@ -1014,7 +1015,7 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 | Dashboard | `resources/views/dashboard/dynamic.blade.php`, `resources/views/dashboard/partials/*`, `resources/css/dashboard.css`, `resources/js/dashboard.js` |
 | Data kartu dashboard | `app/Http/Controllers/DashboardController.php`, `app/Services/DashboardInsightService.php` |
 | Landing | `resources/views/landing.blade.php` |
-| Login | `resources/views/auth/login.blade.php` |
+| Login, lupa password, dan password sementara | `resources/views/auth/{login,forgot-password}.blade.php`, `resources/views/profile/password.blade.php`, `resources/views/components/masuk.blade.php`, `resources/views/components/masuk/*`, `resources/css/masuk.css`, `resources/js/masuk.js` |
 | Halaman laporan | `resources/views/laporan/*`, `resources/views/components/laporan/*`, `resources/css/laporan.css`, `resources/js/laporan.js` |
 | Halaman kerja Operator, jadwal, dan hasil produksi | `resources/views/operator/*`, `resources/views/master/shift-rotation/jadwal-saya.blade.php`, `resources/views/leader/produksi/*`, `resources/views/components/kerja/*`, `resources/css/kerja.css`, `resources/js/kerja.js` |
 | Tab, filter, dan tahap laporan | `app/Support/DaftarLaporan.php`, `app/Support/TahapLaporan.php` |

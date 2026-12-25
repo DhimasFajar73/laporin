@@ -2,7 +2,8 @@
 <html lang="id">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    {{-- interactive-widget: keyboard HP mengecilkan halaman. Tanpa ini Chrome Android menyisakan ruang kosong di atas keyboard. --}}
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
     <title>{{ $title ?? 'LaporIN' }}</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="user-id" content="{{ auth()->id() }}">

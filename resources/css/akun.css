@@ -245,7 +245,7 @@
     .c-daftar { padding: 6px; border-radius: 22px; background: #fff; overflow: visible; }
     .c-kanan { display: none; }
     /* Percakapan memenuhi layar: header dan navbar aplikasi disembunyikan supaya ada tempat untuk keyboard. */
-    .c-buka .c-kanan { position: fixed; z-index: 40; top: var(--atas, 0px); right: 0; left: 0; height: var(--layar, 100dvh); display: flex; animation: c-geser calc(200ms * var(--k)) cubic-bezier(.22,.8,.24,1); }
+    .c-buka .c-kanan { position: fixed; z-index: 40; top: var(--atas, 0px); right: 0; left: 0; height: var(--layar, 100%); display: flex; animation: c-geser calc(200ms * var(--k)) cubic-bezier(.22,.8,.24,1); }
     .c-buka .tabbar { display: none; }
     .c-buka, .c-buka body { overflow: hidden; }
     .c-buka .app-main > .lap, .c-buka .g-naik { animation: none; transform: none; }
@@ -299,45 +299,9 @@
 @media (hover: none) { .c-titik { display: none; } }
 .c-titik-k { flex: none; }
 
-/* ---------- Halaman penuh bergaya login ---------- */
-.s-dua { display: grid; grid-template-columns: 45fr 55fr; min-height: 100dvh; background: #fff; }
-.s-kiri { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 40px; padding: 48px; overflow: hidden; background: #0f172a; color: #fff; }
-.s-kiri::before, .s-kiri::after { content: ""; position: absolute; width: 384px; height: 384px; border-radius: 50%; background: #a3e635; filter: blur(64px); pointer-events: none; }
-.s-kiri::before { top: 0; right: 0; translate: 50% -50%; opacity: .2; }
-.s-kiri::after { bottom: 0; left: 0; translate: -50% 50%; opacity: .1; }
-.s-kiri > * { position: relative; z-index: 1; }
-.s-kiri img { width: 172px; }
-.s-kiri > div { max-width: 440px; }
-.s-kiri h2 { font-size: 34px; font-weight: 700; line-height: 1.22; text-wrap: balance; }
-.s-kiri p { margin: 16px 0 32px; color: #cbd5e1; font-size: 15px; line-height: 1.65; }
-.s-kiri ul { display: grid; gap: 14px; }
-.s-kiri li { display: flex; align-items: center; gap: 12px; color: #e2e8f0; }
-.s-kiri li i { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 10px; background: #bef26433; color: #bef264; }
-.s-kiri li svg.ph { width: 17px; height: 17px; }
-.s-kiri small { color: #94a3b8; font-size: 12.5px; }
-.s-kanan { display: grid; place-items: center; padding: 48px; }
-.s-kanan > div { width: 100%; max-width: 448px; animation: s-naik calc(260ms * var(--k)) cubic-bezier(.22,.8,.24,1); }
-@keyframes s-naik { from { opacity: 0; transform: translateY(14px); } }
-.s-logo { display: none; width: 150px; margin-bottom: 32px; }
-.s-kanan h1 { font-size: 30px; font-weight: 700; line-height: 1.25; }
-.s-kanan .l-back { margin-bottom: 20px; }
-.s-akun { display: flex; align-items: center; gap: 12px; margin: 18px 0 28px; padding: 12px 14px; border-radius: 18px; background: #f8fafc; }
-.s-akun > span:nth-child(2) { flex: 1; min-width: 0; }
-.s-akun b { display: block; font-weight: 600; }
-.s-akun small { color: #64748b; font-size: 13px; font-variant-numeric: tabular-nums; }
-.s-akun em { padding: 4px 12px; border-radius: 99px; background: #fef3c7; color: #92400e; font-size: 12.5px; font-style: normal; font-weight: 600; white-space: nowrap; }
+/* ---------- Form ganti password (popup Profil dan css/masuk.css) ---------- */
 .s-form { display: grid; gap: 20px; }
 .s-form > .l-field { margin: 0; }
-.s-form > .l-btn { width: 100%; min-height: 50px; margin-top: 4px; }
-.s-kaki { margin-top: 24px; color: #64748b; text-align: center; }
-.s-kaki button { cursor: pointer; color: #0f172a; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-@media (max-width: 1023px) {
-    .s-dua { display: block; } .s-kiri { display: none; } .s-logo { display: block; }
-    .s-kanan { min-height: 100dvh; padding: 32px 20px; }
-}
-@media (max-width: 639px) { .s-kanan { place-items: start center; } .s-kanan h1 { font-size: 25px; } }
-@media (prefers-reduced-motion: reduce) { .s-kanan > div { animation: none; } }
-.s-kanan { grid-template-columns: minmax(0, 1fr); } .s-kanan > div { justify-self: center; } .s-akun { flex-wrap: wrap; } .s-akun > span:nth-child(2) { flex: 1 1 110px; }
 
 /* Toast pesan masuk: hanya di halaman selain Pesan. */
 .toast-pesan strong, .toast-pesan span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

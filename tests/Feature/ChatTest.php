@@ -48,9 +48,10 @@ class ChatTest extends TestCase
     public function test_guest_is_redirected_and_page_renders_for_every_role(): void
     {
         $this->get('/pesan')->assertRedirect(route('login'));
+        $this->get('/login')->assertOk()->assertSee('interactive-widget=resizes-content', false);
 
         foreach (['Operator', 'Leader Area', 'Teknisi', 'Maintenance Support', 'Data Entry', 'CEO'] as $role) {
-            $this->actingAs($this->makeUser($role))->get('/pesan')->assertOk()->assertSee('data-pesan-app=', false);
+            $this->actingAs($this->makeUser($role))->get('/pesan')->assertOk()->assertSee('data-pesan-app=', false)->assertSee('interactive-widget=resizes-content', false);
         }
     }
 

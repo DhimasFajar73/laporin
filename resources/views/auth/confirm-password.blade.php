@@ -130,4 +130,8 @@
         if (window.lucide) lucide.createIcons();
     }
 </script>
+
+{{-- Ikon halaman ini masih Lucide; halaman masuk lainnya memakai Phosphor. --}}
+<script src="https://unpkg.com/lucide@latest"></script>
+<script>if (window.lucide) lucide.createIcons();</script>
 @endsection
