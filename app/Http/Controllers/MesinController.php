@@ -6,6 +6,8 @@ use App\Models\Gedung;
 use App\Models\LineProduksi;
 use App\Models\Mesin;
 use App\Support\AuditLogger;
+use App\Support\BukuExcel;
+use App\Support\ImporMesin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -87,6 +89,43 @@ class MesinController extends Controller
             ->pluck('jumlah', 'kondisi_mesin');
 
         return view('mesin.index', compact('mesin', 'gedungs', 'jumlahKondisi'));
+    }
+
+    /** Excel berisi mesin yang tampil di daftar. Kolomnya sama dengan import, jadi bisa diubah lalu di-import lagi. */
+    public function export(Request $request)
+    {
+        $filter = array_filter($request->only(['search', 'kondisi', 'gedung']), 'filled');
+
+        $baris = $this->filteredMesinQuery($request)
+            ->orderBy('nama_mesin')
+            ->get()
+            ->map(fn (Mesin $mesin) => [
+                $mesin->kode_mesin,
+                $mesin->nama_mesin,
+                $mesin->line?->kode_line,
+                $mesin->line?->gedung?->nama_gedung,
+                config("laporin.machine_conditions.{$mesin->kondisi_mesin}", $mesin->kondisi_mesin),
+                $mesin->tanggal_instalasi,
+            ]);
+
+        if ($baris->isEmpty()) {
+            return redirect()
+                ->route('mesin.index', $filter)
+                ->with('warning', 'Tidak ada mesin yang cocok untuk diunduh.');
+        }
+
+        $buku = new BukuExcel();
+        $buku->lembar('Mesin', array_column(ImporMesin::KOLOM, 0), $baris);
+
+        AuditLogger::record(
+            action: 'EXPORT',
+            module: 'MESIN',
+            description: 'Mengekspor data mesin ke Excel.',
+            subjectType: 'mesin',
+            metadata: ['format' => 'xlsx', 'jumlah' => $baris->count(), 'filter' => $filter],
+        );
+
+        return $buku->unduh('mesin-' . now()->format('Ymd-His') . '.xlsx');
     }
 
 
@@ -489,6 +528,8 @@ class MesinController extends Controller
         $filter = array_filter($request->only(['search', 'kondisi', 'gedung']), 'filled');
 
         $daftarMesin = $this->filteredMesinQuery($request)
+            // Dari halaman import: hanya mesin yang baru saja ditambahkan.
+            ->when($request->boolean('baru'), fn ($query) => $query->whereKey($request->session()->get('mesin_baru_diimpor', [])))
             ->whereNotNull('qr_token')
             ->orderBy('id_line_produksi')
             ->orderBy('kode_mesin')

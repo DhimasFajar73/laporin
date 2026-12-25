@@ -135,7 +135,6 @@ fieldset:has([value^=rusak]:checked) > .k-rusak { display: flex; }
 .k-charts { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; margin: 20px 0; }
 .k-ch { position: relative; height: 300px; }
 .k-charts > :first-child .k-ch { height: 350px; }
-.k-gulir { max-height: 360px; overflow-y: auto; }
 .k-kanan { text-align: right; }
 .k-tbl td { font-variant-numeric: tabular-nums; }
 .k-tbl tbody tr:not([data-href]) { cursor: default; }
@@ -205,7 +204,7 @@ fieldset:has([value^=rusak]:checked) > .k-rusak { display: flex; }
     .k-charts { gap: 12px; margin: 12px 0; }
     .k-ch, .k-charts > :first-child .k-ch { height: 250px; }
     .k-fil { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-    .k-fil label:nth-of-type(3), .k-fil .l-btn { grid-column: 1/-1; }
+    .k-fil label:nth-of-type(3) { grid-column: 1/-1; }
     .k-hero .l-info > div { border-color: #334155; }
     .k-pre .l-btn { flex: 1 1 40%; }
 }

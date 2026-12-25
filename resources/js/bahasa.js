@@ -49,7 +49,7 @@ import KAMUS from './kamus-en.json';
     if (e === undefined) { e = tunggal(isi(s)); if (simpan.size > 4000) simpan.clear(); simpan.set(s, e); if (e !== s) hasil.add(e); } return e;
   }
   window.terjemah = terjemah;
-  const ATR = ['placeholder', 'aria-label', 'title', 'alt', 'data-judul', 'data-satuan', 'label'];
+  const ATR = ['placeholder', 'aria-label', 'title', 'alt', 'data-judul', 'data-satuan', 'data-l', 'label'];
   const teks = (n) => { if (n.parentElement?.closest(DATA)) return; if (n.parentElement?.matches('.c-daftar small')) { const u = n.data.match(/^(\s*Anda: )?([\s\S]*)$/), c = (u[1] ? 'You: ' : '') + (K[u[2].trim()] ?? u[2]); if (c !== n.data) n.data = c; return; } let e = terjemah(n.data); if (e !== n.data) { if (/^\s/.test(e) && n.previousElementSibling?.textContent.trim() === '1') { e = tunggal('1' + e).slice(1); hasil.add(e); } if (e !== n.data) n.data = e; } };
   const atribut = (el) => { for (const a of ATR) { const v = el.getAttribute(a); if (v) { const e = terjemah(v); if (e !== v) el.setAttribute(a, e); } } };
   function pohon(akar) {

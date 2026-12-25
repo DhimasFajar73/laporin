@@ -226,10 +226,33 @@ function initTabs() {
     });
 }
 
+/** Tanggal satunya mengikuti bila urutannya terbalik atau rentangnya melewati batas halaman. */
+function fitRange(field) {
+    const { dari: from, sampai: to } = field.form.elements;
+    const limit = Number(field.form.dataset.maksHari);
+    if (!limit || !from?.value || !to?.value || (field !== from && field !== to)) return;
+
+    const days = (Date.parse(to.value) - Date.parse(from.value)) / 864e5;
+    if (days >= 0 && days < limit) return;
+
+    const shift = days < 0 ? 0 : limit - 1;
+    const other = new Date(Date.parse(field.value) + (field === from ? shift : -shift) * 864e5);
+    (field === from ? to : from).value = other.toISOString().slice(0, 10);
+}
+
+function initAutoSubmit() {
+    $$('[data-kirim-otomatis]').forEach((field) => field.addEventListener('change', () => {
+        // Tanggal yang dikosongkan belum menunjukkan pilihan apa pun.
+        if (field.type === 'date' && !field.value) return;
+        fitRange(field);
+        field.form.requestSubmit();
+    }));
+}
+
 export function initKerja() {
     initClock();
     initDataForm();
     initCheckIn();
     initTabs();
-    $$('[data-kirim-otomatis]').forEach((select) => select.addEventListener('change', () => select.form.requestSubmit()));
+    initAutoSubmit();
 }

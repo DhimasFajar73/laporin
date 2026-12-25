@@ -2,6 +2,7 @@
 /* USERS: password, penempatan line, import Excel, dan          */
 /* Pengaturan NIK. Pengiriman form memakai js/laporan.js.       */
 /* ============================================================ */
+import { geser, pudar } from './gerak';
 import { $, $$, confirmDialog, CONFIRMATIONS, esc, openPanel, RULES, text, toast } from './laporan';
 import { BERISIKO } from './sandi';
 
@@ -89,7 +90,6 @@ Object.assign(RULES, {
             ['penempatan', clash ? `Bentrok dengan penempatan di ${clash.line} mulai ${readable(clash.mulai)}. Ubah tanggalnya atau hapus penempatan itu dulu.` : '', form.elements.tanggal_bergabung],
         ];
     },
-    'impor-user': (form) => [['file', form.elements.file.files.length ? '' : 'Pilih file dulu.']],
     'format-nik': (form) => {
         const prefix = text(form, 'prefix');
         const digits = Number(text(form, 'jumlah_digit'));
@@ -157,11 +157,6 @@ Object.assign(BERISIKO, {
     },
     'reset-sandi': () => ({}),
     'arsip-user': () => ({}),
-    'impor-user': (form) => ({
-        title: 'Import file ini?',
-        body: `User di ${form.elements.file.files[0].name} akan ditambahkan atau diperbarui, termasuk rolenya.`,
-        button: 'Import sekarang',
-    }),
     lengkapi: () => ({
         title: 'Simpan baris ini?',
         body: 'Baris yang sudah lengkap langsung menjadi akun user.',
@@ -317,18 +312,8 @@ function initPanels() {
     if (failed) showPanel(failed);
 }
 
-/* ---------- Import: berkas dan baris yang perlu dilengkapi ---------- */
-function initImport() {
-    const upload = $('form[data-periksa="impor-user"]');
-    if (!upload) return;
-
-    const zone = $('.l-drop', upload);
-    upload.elements.file.addEventListener('change', ({ target }) => {
-        $('[data-nama-file]', zone).textContent = target.files[0]?.name ?? 'Pilih atau tarik file ke sini';
-    });
-    ['dragenter', 'dragover'].forEach((type) => zone.addEventListener(type, () => zone.classList.add('over')));
-    ['dragleave', 'drop'].forEach((type) => zone.addEventListener(type, () => zone.classList.remove('over')));
-
+/* ---------- Import: baris yang perlu dilengkapi. Bagian lainnya di impor.js ---------- */
+function initLengkapi() {
     const form = document.getElementById('lengkapi');
     if (!form) return;
 
@@ -381,7 +366,8 @@ function initImport() {
             const response = await fetch(button.dataset.buang, { method: 'DELETE', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').content } });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const { sisa } = await response.json();
-            row.remove();
+            await pudar(row);
+            geser(() => $$('[data-baris]', form).map((el) => [el, el]), () => row.remove());
             $$('[data-jumlah-tertunda]').forEach((count) => { count.textContent = sisa; });
             if ($('[data-baris]', form)) refresh();
             else location.reload();
@@ -432,6 +418,6 @@ export function initUsers() {
     initPasswords();
     initChoices();
     initPanels();
-    initImport();
+    initLengkapi();
     initNik();
 }

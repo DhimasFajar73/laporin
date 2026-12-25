@@ -4,6 +4,7 @@
 /* css/gerak.css.                                               */
 /* ============================================================ */
 import Lenis from 'lenis';
+import { gulirAngka } from './angka';
 
 const root = document.documentElement;
 const kurang = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -11,6 +12,8 @@ const kali = () => Number(getComputedStyle(root).getPropertyValue('--k')) || 1;
 // Pengali yang lebih ringan, sama dengan --kj.
 const kaliJeda = () => 0.5 + 0.5 * kali();
 const HALUS = 'cubic-bezier(.22, .8, .24, 1)';
+// Easing pegas dari css/gerak.css, untuk animasi yang dijalankan dari sini.
+const pegas = () => getComputedStyle(root).getPropertyValue('--pegas').trim() || HALUS;
 
 /** Jalankan setelah animasi keluar panel atau dialog selesai. */
 export function setelahKeluar(selesai) {
@@ -22,6 +25,60 @@ export function lepasToast(el) {
     if (kurang.matches) return el.remove();
     el.classList.add('g-pergi');
     setTimeout(() => el.remove(), 200 * kali());
+}
+
+/* ---------- Daftar menata diri ---------- */
+/** Item yang dibuang memudar dulu. Tunggu ini sebelum menghapusnya. */
+export async function pudar(el) {
+    if (kurang.matches || !el) return;
+    await el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }], { duration: 150 * kaliJeda(), easing: 'ease-out', fill: 'forwards' }).finished;
+}
+
+/**
+ * Item yang tersisa bergeser ke tempat barunya, tidak melompat.
+ * `ambil` memberi pasangan [kunci, elemen]; dipanggil sebelum dan sesudah `ubah`.
+ */
+export function geser(ambil, ubah) {
+    if (kurang.matches) return ubah();
+
+    const kotak = () => new Map(ambil().map(([kunci, el]) => [kunci, { el, r: el.getBoundingClientRect() }]).filter(([, { r }]) => r.height));
+    const tampak = ({ top, bottom }) => bottom > -80 && top < innerHeight + 80;
+    const lama = kotak();
+    ubah();
+    // Semua posisi dibaca dulu, baru dianimasikan, supaya tata letak dihitung sekali saja.
+    const gerak = [...kotak()].map(([kunci, { el, r }]) => ({ el, r, dulu: lama.get(kunci)?.r })).filter(({ r, dulu }) => tampak(r) || (dulu && tampak(dulu)));
+    gerak.slice(0, 40).forEach(({ el, r, dulu }) => {
+        if (!dulu) {
+            el.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 260 * kaliJeda(), easing: HALUS });
+            return;
+        }
+        const skala = el.currentCSSZoom || 1;
+        const x = (dulu.left - r.left) / skala;
+        const y = (dulu.top - r.top) / skala;
+        if (Math.abs(x) + Math.abs(y) > 1) el.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: 320 * kaliJeda(), easing: HALUS });
+    });
+}
+
+/* ---------- Baris daftar membesar menjadi kepala halaman detailnya ---------- */
+const SAMBUNG = 'laporin-sambung';
+function initSambung() {
+    document.addEventListener('click', (event) => {
+        const baris = event.target.closest('.app-main [data-href]');
+        if (!baris || event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest('button, input, label, select')) return;
+        document.querySelectorAll('[data-sambung]').forEach((el) => el.removeAttribute('data-sambung'));
+        baris.dataset.sambung = '';
+        try { sessionStorage.setItem(SAMBUNG, '1'); } catch { /* penyimpanan ditutup browser */ }
+    }, true);
+}
+/** Kepala halaman yang baru saja disambung tidak ikut animasi muncul. */
+function baruDisambung() {
+    try {
+        const ya = sessionStorage.getItem(SAMBUNG) === '1';
+        sessionStorage.removeItem(SAMBUNG);
+        return ya && 'onpagereveal' in window;
+    } catch {
+        return false;
+    }
 }
 
 /* ---------- Muncul saat dibuka dan saat digulir ---------- */
@@ -58,21 +115,8 @@ function blok(el, hasil = [], dalam = 0) {
 function hitungNaik(kartu) {
     kartu.querySelectorAll('strong, .d-donut b').forEach((el) => {
         const akhir = el.textContent.trim();
-        const jumlah = Number(akhir.replaceAll('.', ''));
-        if (el.children.length || !/^\d{1,3}(\.\d{3})*$/.test(akhir) || jumlah < 2) return;
-
-        const lama = 700 * kaliJeda();
-        const mulai = performance.now();
-        let tampil = akhir;
-        const langkah = (kini) => {
-            // Berhenti bila isinya sudah diperbarui dari tempat lain.
-            if (!el.isConnected || el.textContent !== tampil) return;
-            const maju = Math.min(1, Math.max(0, (kini - mulai) / lama));
-            tampil = maju === 1 ? akhir : Math.round(jumlah * (1 - (1 - maju) ** 4)).toLocaleString('id-ID');
-            el.textContent = tampil;
-            if (maju < 1) requestAnimationFrame(langkah);
-        };
-        langkah(mulai);
+        if (el.children.length || !/^\d{1,3}(\.\d{3})*$/.test(akhir) || Number(akhir.replaceAll('.', '')) < 2) return;
+        gulirAngka(el, akhir);
     });
 }
 
@@ -106,7 +150,8 @@ function masuk(halaman) {
         jeda = setTimeout(() => { antre = 0; }, 60);
     }, { rootMargin: '0px 0px -5% 0px' });
 
-    blok(halaman).filter((el) => el.getBoundingClientRect().bottom > 0).forEach((el) => {
+    const disambung = baruDisambung();
+    blok(halaman).filter((el) => el.getBoundingClientRect().bottom > 0 && !(disambung && el.matches('.l-hero'))).forEach((el) => {
         el.classList.add('g-tunggu');
         pengamat.observe(el);
     });
@@ -119,6 +164,17 @@ function masuk(halaman) {
             mainkan(el, Math.min(i, 5));
         });
     }, { passive: true });
+
+    // HP dan tablet: setelah isi pertama muncul, sisanya langsung terlihat supaya tidak ada animasi yang membebani saat digulir.
+    if (window.matchMedia('(max-width: 1023px)').matches) {
+        const tenang = () => {
+            pengamat.disconnect();
+            halaman.querySelectorAll('.g-tunggu').forEach((el) => el.classList.remove('g-tunggu'));
+        };
+        window.addEventListener('scroll', tenang, { passive: true, once: true });
+        if (document.readyState === 'complete') setTimeout(tenang, 250);
+        else window.addEventListener('load', () => setTimeout(tenang, 250), { once: true });
+    }
 }
 
 /* ---------- Isi daftar berganti: tab, filter, pencarian ---------- */
@@ -140,7 +196,7 @@ function initDaftar() {
         const tab = tabAktif();
         if (!tab || !lama || tab.dataset.nilai === lama.nilai || !tab.offsetWidth || !lama.lebar) return;
         const atur = { duration: 300 * kaliJeda(), easing: HALUS };
-        tab.animate([{ transform: `translateX(${lama.kiri - tab.offsetLeft}px) scaleX(${lama.lebar / tab.offsetWidth})` }, { transform: 'none' }], { ...atur, pseudoElement: '::before' });
+        tab.animate([{ transform: `translateX(${lama.kiri - tab.offsetLeft}px) scaleX(${lama.lebar / tab.offsetWidth})` }, { transform: 'none' }], { duration: 420 * kaliJeda(), easing: pegas(), pseudoElement: '::before' });
         tab.animate([{ color: '#475569' }, { color: '#fff' }], atur);
         lama = null;
     });
@@ -187,8 +243,9 @@ export function initGerak() {
     if (!document.querySelector('.app-shell')) return;
 
     const halaman = document.querySelector('.app-main :is(.lap, .dash)');
-    if (halaman && !kurang.matches) masuk(halaman);
+    if (halaman && !kurang.matches && !root.classList.contains('tp-langsung')) masuk(halaman);
     root.classList.remove('gerak-siap');
     initDaftar();
+    initSambung();
     initScroll();
 }

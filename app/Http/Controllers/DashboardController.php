@@ -367,10 +367,13 @@ class DashboardController extends Controller
         $names = $this->activePlacementLines($user, $relation)
             ->pluck('line.nama_line_produksi')->filter()->unique()->values();
 
+        // Banyak nama line sudah diawali kata "Line"; jangan ditulis dua kali.
+        $awalan = preg_match('/^line\b/i', (string) $names->first()) ? '' : 'Line ';
+
         return match (true) {
             $names->isEmpty() => 'Belum ada penempatan line aktif',
-            $names->count() <= 2 => 'Line ' . $names->implode(' dan '),
-            default => 'Line ' . $names->take(2)->implode(', ') . ' dan ' . ($names->count() - 2) . ' line lain',
+            $names->count() <= 2 => $awalan . $names->implode(' dan '),
+            default => $awalan . $names->take(2)->implode(', ') . ' dan ' . ($names->count() - 2) . ' line lain',
         };
     }
 

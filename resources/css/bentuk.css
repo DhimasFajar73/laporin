@@ -14,7 +14,6 @@
 .d-hot .d-hot-row { padding-top: 10px; }
 .d-head:not(:has(form)) { flex-wrap: nowrap; }
 .d-head .d-link { flex: none; }
-.k-gulir { scrollbar-width: thin; }
 .d-stat.d-kpi { display: flex; flex-direction: row; align-items: center; gap: 14px; min-height: 0; padding: 0; border-radius: 0; background: none; }
 .d-kpi .d-ic { width: 52px; height: 52px; border-radius: 50%; }
 .d-kpi > div { min-width: 0; }
@@ -183,3 +182,30 @@
 .a-baris { padding: 11px 14px; border-radius: 18px; }
 .a-role { justify-self: start; padding: 4px 12px; border-radius: 99px; background: #f1f5f9; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
 button.a-baris:hover .a-role { background: #e2e8f0; }
+
+/* ---------- Dashboard: user baru, dan susunan ringkas di HP ---------- */
+.d-people li > span:nth-child(2) { flex: 1 1 0; }
+.d-people .status-tag { max-width: 50%; white-space: normal; }
+@media (max-width: 639px) {
+    /* Tiga kotak per baris; sisa satu, dua, atau empat kotak tetap memenuhi lebarnya. */
+    .d-card .d-quick { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+    .d-card .d-quick a { grid-column: span 2; flex-direction: column; justify-content: flex-start; gap: 8px; margin: 0; padding: 14px 6px 12px; border-radius: 18px; background: #f8fafc; font-size: 13px; line-height: 1.3; text-align: center; }
+    .d-card .d-quick a > svg.ph { display: none; }
+    .d-card .d-quick a:last-child:nth-child(3n+2), .d-card .d-quick a:nth-last-child(2):nth-child(3n+1), .d-card .d-quick a:first-child:nth-last-child(4), .d-card .d-quick a:first-child:nth-last-child(4) ~ a { grid-column: span 3; }
+    .d-card .d-quick a:last-child:nth-child(3n+1):not(:nth-child(4)) { grid-column: 1 / -1; }
+
+    /* Batang di atasnya sudah memuat angka yang sama. */
+    .d-split .d-donut { display: none; }
+
+    /* Donat di samping rinciannya; turun ke bawah bila tidak muat. Rincian yang panjang tetap di bawah. */
+    .d-card:has(> .d-donut):not(:has(.d-legend li:nth-child(6))) { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+    .d-card:has(> .d-donut) > .d-head { flex: 1 0 100%; }
+    .d-card:not(:has(.d-legend li:nth-child(6))) > .d-donut { flex: none; width: 116px; height: 116px; margin: 0 auto; }
+    .d-card:not(:has(.d-legend li:nth-child(6))) > .d-donut b { font-size: 24px; }
+    .d-card:not(:has(.d-legend li:nth-child(6))) > .d-legend { flex: 1 1 155px; min-width: 0; margin: 8px 0; }
+    .d-card:not(:has(.d-legend li:nth-child(6))) > .d-legend li { gap: 8px; }
+    .d-card:not(:has(.d-legend li:nth-child(6))) > .d-legend small { width: 32px; }
+
+    .d-people li { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 6px 14px; align-items: center; }
+    .d-people .status-tag { grid-column: 2; justify-self: start; max-width: 100%; margin: 0; }
+}

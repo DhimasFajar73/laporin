@@ -20,11 +20,13 @@
     <section class="l-daftar" data-total="{{ $mesin->total() }}" data-satuan="mesin">
         <div class="l-card l-list">
             <x-laporan.saringan :action="route('mesin.index')" :tab="$tab" :filter="$filter" cari="Cari kode, nama, atau line" label-cari="Cari mesin">
-                <div class="push">
+                <div class="push i-tombol-daftar">
                     @if($mesin->total())
                         <a class="l-btn" href="{{ route('mesin.qr.print-all', array_filter(request()->only(['search', 'kondisi', 'gedung']), 'filled')) }}"><x-ph name="printer" />Cetak {{ $mesin->total() }} QR</a>
+                        <a class="l-btn" href="{{ route('mesin.export', array_filter(request()->only(['search', 'kondisi', 'gedung']), 'filled')) }}"><x-ph name="download-simple" />Export</a>
                     @endif
                     @access('mesin.create')
+                        <a class="l-btn" href="{{ route('mesin.import.create') }}"><x-ph name="upload-simple" />Import</a>
                         <a class="l-btn dark" href="{{ route('mesin.create') }}"><x-ph name="plus" />Tambah mesin</a>
                     @endaccess
                 </div>

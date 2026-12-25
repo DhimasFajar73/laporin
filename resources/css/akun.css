@@ -269,6 +269,28 @@
 }
 @media (prefers-reduced-motion: reduce) { .p-putar, .masuk .c-gel, .c-menu, .c-kanan { animation: none !important; } }
 
+/* Pemilih emoji: melayang di atas isian; di HP menempati tempat keyboard. */
+.c-kaki { position: relative; }
+#emoji[aria-expanded=true] { background: #0f172a; color: #bef264; }
+.c-emoji { position: absolute; z-index: 5; right: 20px; bottom: calc(100% - 4px); display: flex; flex-direction: column; gap: 8px; width: 360px; max-width: calc(100% - 40px); height: min(360px, 56vh); padding: 12px; border-radius: 22px; background: #fff; box-shadow: 0 16px 44px #0f172a33; transform-origin: 85% 100%; animation: c-menu calc(170ms * var(--k)) var(--pegas); }
+.c-emoji[hidden], .c-emoji nav[hidden] { display: none !important; }
+.c-emoji .l-search { flex: none; }
+.c-emoji nav { display: flex; gap: 2px; }
+.c-emoji nav button { flex: 1; min-height: 38px; border-radius: 12px; font-size: 19px; cursor: pointer; }
+.c-emoji-isi { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.c-emoji h3 { padding: 6px 4px 4px; color: #64748b; font-size: 13px; font-weight: 600; }
+.c-emoji section > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); }
+.c-emoji section { content-visibility: auto; contain-intrinsic-size: auto 260px; }
+.c-emoji section button { height: 42px; border-radius: 12px; font-size: 25px; line-height: 1; cursor: pointer; }
+.c-emoji :is(nav, section) button:is(:hover, :focus-visible) { background: #f1f5f9; }
+.c-emoji section button:active { scale: .86; }
+.c-emoji-isi > p { padding: 20px 8px; color: #64748b; font-size: 14px; text-align: center; }
+.c-gel > .c-besar { font-size: 36px; line-height: 1.25; }
+@media (max-width: 767px) {
+    .c-emoji { position: static; width: auto; max-width: none; height: min(300px, 44vh); margin-top: 8px; padding: 4px 0 0; border-radius: 0; background: none; box-shadow: none; animation: tampak calc(140ms * var(--k)) ease-out; }
+}
+@media (prefers-reduced-motion: reduce) { .c-emoji { animation: none; } }
+
 /* Pilihan lampiran */
 #klip svg.ph { transition: rotate .3s cubic-bezier(.22,.8,.24,1); }
 #klip[aria-expanded] { background: #0f172a; color: #bef264; }

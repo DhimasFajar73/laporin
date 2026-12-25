@@ -216,7 +216,7 @@ class RedesignOperatorTest extends TestCase
 
         $this->data($this->sesi(), 1, 1300);
         $this->actingAs($leader)->get(route('leader.produksi.index'))->assertOk()
-            ->assertSee('1.300')->assertSee('0,15%')->assertSee('data-grafik', false);
+            ->assertSee('1.300')->assertSee('0,2%')->assertSee('data-grafik', false);
     }
 
     public function test_formatter_writes_indonesian_numbers(): void

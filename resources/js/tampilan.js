@@ -51,6 +51,7 @@ function gambar() {
           [
               ['gradasi', 'Gradasi'],
               ['arsir', 'Arsir'],
+              ['polos', 'Polos'],
           ],
           nilai('latar'),
       )}
@@ -82,17 +83,20 @@ function ganti(ubah, fokus) {
     const jalan = () => {
         ubah();
         pasang();
+        const gulir = panel.querySelector('.tp-isi')?.scrollTop ?? 0;
         gambar();
+        panel.querySelector('.tp-isi').scrollTop = gulir;
         if (fokus) panel.querySelector(fokus).focus({ preventScroll: true });
     };
     if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(jalan);
     else jalan();
 }
 
-// Bahasa dan animasi dipasang saat halaman dimuat, jadi panelnya dibuka lagi sesudahnya.
-function muatUlang() {
+// Bahasa dan animasi dipasang saat halaman dimuat. Panelnya sudah terbuka lagi, di gulir dan tombol yang sama,
+// sebelum halaman baru digambar (lihat views/partials/tampilan), jadi tidak naik dua kali.
+function muatUlang(fokus) {
     try {
-        sessionStorage.setItem('tampilan-buka', '1');
+        sessionStorage.setItem('tampilan-buka', JSON.stringify({ fokus, gulir: panel.querySelector('.tp-isi').scrollTop }));
     } catch {
         /* Panel cukup dibuka lagi sendiri. */
     }
@@ -110,12 +114,12 @@ function pilih(event) {
     }
     if ('awal' in tombol.dataset) {
         Object.keys(BAWAAN).forEach((kunci) => simpan(kunci, null));
-        return muatUlang();
+        return muatUlang('[data-awal]');
     }
     if (!k || nilai(k) === n) return;
     if (k === 'bahasa' || k === 'gerak') {
         simpan(k, n);
-        return muatUlang();
+        return muatUlang(`[data-k="${k}"][data-n="${n}"]`);
     }
     ganti(() => simpan(k, n), `[data-k="${k}"][data-n="${n}"]`);
 }
@@ -153,7 +157,10 @@ export function initTampilan() {
         return;
     }
     panel.addEventListener('beforetoggle', (event) => {
+        // Selama panel terbuka, navbar tidak ikut transisi sendiri: ia akan tampil menembus panel.
+        akar.classList.toggle('tp-buka', event.newState === 'open');
         if (event.newState === 'open') gambar();
+        else akar.classList.remove('tp-langsung');
     });
     panel.addEventListener('click', pilih);
     document.querySelector('.tp-menu')?.addEventListener('click', () => {
@@ -162,9 +169,13 @@ export function initTampilan() {
         setTimeout(() => panel.showPopover(), 60);
     });
     try {
-        if (sessionStorage.getItem('tampilan-buka')) {
+        const buka = sessionStorage.getItem('tampilan-buka');
+        if (buka) {
             sessionStorage.removeItem('tampilan-buka');
             panel.showPopover();
+            const { fokus, gulir } = JSON.parse(buka);
+            panel.querySelector('.tp-isi').scrollTop = gulir;
+            panel.querySelector(fokus)?.focus({ preventScroll: true });
         }
     } catch {
         /* Tanpa penyimpanan, panel tetap bisa dibuka lewat tombolnya. */

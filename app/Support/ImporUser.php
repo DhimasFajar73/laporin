@@ -6,14 +6,11 @@ use App\Models\PengaturanNik;
 use App\Models\Role;
 use App\Models\TemporaryUserPassword;
 use App\Models\User;
-use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
-use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
-use Throwable;
 
 /**
  * Satu baris user dari Excel: dirapikan, diperiksa, lalu disimpan.
@@ -46,9 +43,27 @@ class ImporUser
 
     public const KOLOM_TANGGAL = ['tanggal_lahir', 'tanggal_join', 'tanggal_berakhir_join'];
 
+    public const WAJIB = ['nama_user', 'role'];
+
     private const JUDUL_LAIN = [
         'nama' => 'nama_user',
         'tanggal_keluar' => 'tanggal_berakhir_join',
+    ];
+
+    /** Judul lain yang dikenali saat mencocokkan kolom di halaman import. */
+    public const JUDUL_DIKENALI = [
+        'nama_user' => ['nama', 'nama lengkap', 'nama karyawan', 'name'],
+        'role' => ['jabatan', 'posisi'],
+        'nik' => ['no karyawan', 'nomor induk', 'nomor karyawan'],
+        'password' => ['kata sandi'],
+        'email' => ['e mail', 'alamat email'],
+        'nomor_telepon' => ['no telepon', 'no hp', 'nomor hp', 'telepon'],
+        'tanggal_lahir' => ['tgl lahir'],
+        'kota_lahir' => ['tempat lahir'],
+        'tanggal_join' => ['tanggal masuk', 'tgl masuk', 'tgl join'],
+        'tanggal_berakhir_join' => ['tanggal berakhir join', 'tgl keluar'],
+        'status' => ['status aktif'],
+        'alasan_nonaktif' => ['alasan'],
     ];
 
     private const PANJANG = [
@@ -85,7 +100,7 @@ class ImporUser
 
         foreach (self::KOLOM_TANGGAL as $kunci) {
             try {
-                $data[$kunci] = $this->tanggal($data[$kunci])?->toDateString() ?? '';
+                $data[$kunci] = TanggalImpor::baca($data[$kunci])?->toDateString() ?? '';
             } catch (InvalidArgumentException) {
                 // Biarkan apa adanya; periksa() yang melaporkan salahnya.
             }
@@ -137,7 +152,7 @@ class ImporUser
 
         foreach (self::KOLOM_TANGGAL as $kunci) {
             try {
-                $tanggal[$kunci] = $this->tanggal($data[$kunci]);
+                $tanggal[$kunci] = TanggalImpor::baca($data[$kunci]);
             } catch (InvalidArgumentException $e) {
                 $galat[$kunci] = $e->getMessage();
             }
@@ -168,6 +183,84 @@ class ImporUser
         }
 
         return $galat;
+    }
+
+    /** Hasil pemeriksaan satu baris untuk ditampilkan sebelum disimpan. */
+    public function pratinjau(array $data): array
+    {
+        $galat = $this->periksa($data);
+        $user = $this->userLama($data);
+        $hasil = [
+            'galat' => (object) $galat,
+            'lama' => $user !== null,
+            'tanggal' => array_intersect_key($data, array_flip(self::KOLOM_TANGGAL)),
+        ];
+
+        if ($galat !== []) {
+            return $hasil;
+        }
+
+        $join = TanggalImpor::baca($data['tanggal_join']) ?? $user?->tanggal_join;
+
+        return $hasil + [
+            'beda' => $user ? $this->beda($data, $user) : [],
+            'catatan' => '',
+            'sel' => [
+                [$data['nama_user'], $user?->nik ?? ($this->nikOtomatis($data['nik']) ? 'NIK otomatis' : $data['nik'])],
+                [$this->role($data['role'])?->nama_role ?? $user?->role?->nama_role ?? '-', ''],
+                [$data['email'] ?: ($user?->email ?? '-'), ''],
+                [$join ? Formatter::hari($join) : '-', ''],
+            ],
+        ];
+    }
+
+    /** Yang akan berubah pada user lama: [label, dari, menjadi]. "Dari" kosong berarti tidak perlu disebut. */
+    private function beda(array $data, User $user): array
+    {
+        $beda = [];
+        $catat = function (string $label, ?string $dari, string $ke) use (&$beda) {
+            if ($ke !== '' && $ke !== (string) $dari) {
+                $beda[] = [$label, filled($dari) ? $dari : 'kosong', $ke];
+            }
+        };
+
+        $catat('Nama', $user->nama_user, $data['nama_user']);
+        $catat('Role', $user->role?->nama_role, $this->role($data['role'])?->nama_role ?? '');
+        $catat('Email', mb_strtolower((string) $user->email), $data['email']);
+        $catat('Nomor telepon', $user->nomor_telepon, $data['nomor_telepon']);
+        $catat('Kota lahir', $user->kota_lahir, $data['kota_lahir']);
+
+        foreach (['tanggal_lahir' => 'Tanggal lahir', 'tanggal_join' => 'Tanggal join', 'tanggal_berakhir_join' => 'Tanggal keluar'] as $kunci => $label) {
+            if ($tanggal = TanggalImpor::baca($data[$kunci])) {
+                $catat($label, $user->{$kunci} ? Formatter::hari($user->{$kunci}) : null, Formatter::hari($tanggal));
+            }
+        }
+
+        $status = $this->pilihan($data['status']);
+
+        if ($status !== null) {
+            $catat('Status', $user->status_aktif ? 'Aktif' : 'Nonaktif', $status ? 'Aktif' : 'Nonaktif');
+        }
+
+        if ($status === false || ($status === null && !$user->status_aktif)) {
+            $catat('Alasan nonaktif', $user->alasan_nonaktif, $data['alasan_nonaktif']);
+        }
+
+        if ($data['password'] !== '') {
+            $beda[] = ['Password', '', 'diganti'];
+        }
+
+        $wajibGanti = $this->pilihan($data['wajib_ganti_password']);
+
+        if ($wajibGanti !== null && $wajibGanti !== (bool) $user->wajib_ganti_password) {
+            $beda[] = ['Wajib ganti password', '', $wajibGanti ? 'Ya' : 'Tidak'];
+        }
+
+        if ($user->trashed()) {
+            $beda[] = ['Arsip', '', 'dikembalikan ke daftar user'];
+        }
+
+        return $beda;
     }
 
     /**
@@ -217,7 +310,7 @@ class ImporUser
 
             foreach (self::KOLOM_TANGGAL as $kunci) {
                 if ($data[$kunci] !== '') {
-                    $user->{$kunci} = $this->tanggal($data[$kunci]);
+                    $user->{$kunci} = TanggalImpor::baca($data[$kunci]);
                 }
             }
 
@@ -298,40 +391,6 @@ class ImporUser
             is_scalar($nilai) => trim((string) $nilai),
             default => '',
         };
-    }
-
-    private function tanggal(string $nilai): ?Carbon
-    {
-        if ($nilai === '') {
-            return null;
-        }
-
-        // Angka polos berarti nomor seri tanggal Excel.
-        if (is_numeric($nilai)) {
-            try {
-                return Carbon::instance(ExcelDate::excelToDateTimeObject((float) $nilai));
-            } catch (Throwable) {
-                // Lanjut ke format teks.
-            }
-        }
-
-        foreach (['Y-m-d', 'Y/m/d', 'd-m-Y', 'd/m/Y', 'm-d-Y', 'm/d/Y'] as $format) {
-            try {
-                $tanggal = Carbon::createFromFormat('!' . $format, $nilai);
-
-                if ($tanggal && $tanggal->format($format) === $nilai) {
-                    return $tanggal;
-                }
-            } catch (Throwable) {
-                // Coba format berikutnya.
-            }
-        }
-
-        try {
-            return Carbon::parse($nilai);
-        } catch (Throwable) {
-            throw new InvalidArgumentException('Tanggal "' . Str::limit($nilai, 30) . '" tidak dikenali.');
-        }
     }
 
     /** null berarti kolomnya kosong, bukan Tidak. */

@@ -914,9 +914,17 @@ Pengguna yang lupa password mengisi NIK melalui tautan **Lupa password?** di hal
 ### Alur import/export user
 
 1. **Export** menghasilkan file Excel sesuai filter pencarian, role, dan status.
-2. **Import** menerima file `xlsx`, `xls`, atau `csv` maksimal 10 MB.
+2. **Import** menerima file `xlsx`, `xls`, atau `csv` maksimal 10 MB, atau data yang ditempel dari Excel/Google Sheets. Maksimal 2.000 baris sekali import. Baris yang belum lengkap disimpan sementara dan bisa dilengkapi kapan saja.
 3. Import dapat menghasilkan password sementara.
 4. Daftar password sementara ditampilkan setelah import dan dapat dibersihkan dari halaman users tanpa menghapus data user.
+
+### Alur import/export mesin
+
+1. Buka **Mesin > Import** (izin `mesin.create`), lalu pilih file atau tempel data. Contoh file bisa diunduh di halaman itu.
+2. Periksa hasilnya. Baris yang kurang bisa diperbaiki langsung sebelum disimpan.
+3. Kode mesin yang sudah terdaftar akan diperbarui, dan itu membutuhkan izin `mesin.update`.
+4. Setelah disimpan, stiker QR untuk mesin baru bisa langsung dicetak.
+5. **Export** menghasilkan file Excel sesuai filter dan bisa di-import lagi.
 
 ### Alur pengaturan NIK
 
@@ -1194,6 +1202,8 @@ Audit log dapat diakses oleh role dengan permission `audit.read` (default: Data 
 | GET | `/dashboard` | `dashboard` | `dashboard.view` |
 | GET | `/jadwal-saya` | `shift-rotation.saya` | Login |
 | GET | `/scan` | `qr.scan` | Login |
+| GET | `/mesin/export` | `mesin.export` | `mesin.read` |
+| GET | `/mesin/import` | `mesin.import.create` | `mesin.create` |
 | GET | `/mesin/qr/print` | `mesin.qr.print-all` | `mesin.read` |
 | POST | `/qr-manual` | `qr.handle.manual` | Login |
 | GET | `/notifications` | `notifications.index` | Login |

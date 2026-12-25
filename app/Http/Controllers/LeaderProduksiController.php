@@ -4,9 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\DataMesinPerJam;
 use App\Models\LineProduksi;
+use App\Support\AuditLogger;
+use App\Support\BukuExcel;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class LeaderProduksiController extends Controller
@@ -18,6 +22,108 @@ class LeaderProduksiController extends Controller
      * Rekap hasil produksi pada line penempatan aktif Leader.
      */
     public function index(Request $request)
+    {
+        ['dari' => $dari, 'sampai' => $sampai, 'data' => $data] = $saringan = $this->saringan($request);
+
+        $rincian = $this->rincian($data);
+
+        return view('leader.produksi.index', [
+            ...Arr::except($saringan, 'data'),
+            'maksHari' => self::MAKS_HARI,
+            'ringkasan' => $this->ringkasan($data),
+            'tren' => $this->tren($data, $dari, $sampai),
+            'rincian' => $rincian,
+            'perMesin' => $this->perMesin($rincian),
+        ]);
+    }
+
+    /** Excel dengan periode dan line yang sama seperti di halaman. */
+    public function export(Request $request)
+    {
+        $bagian = $request->validate(['bagian' => ['nullable', Rule::in(['semua', 'waktu', 'mesin', 'operator'])]])['bagian'] ?? 'semua';
+
+        ['dari' => $dari, 'sampai' => $sampai, 'perHari' => $perHari, 'lineDipilih' => $line, 'data' => $data] = $this->saringan($request);
+
+        $rincian = $this->rincian($data);
+
+        if ($rincian === []) {
+            return redirect()
+                ->route('leader.produksi.index', array_filter($request->only(['dari', 'sampai', 'line']), 'filled'))
+                ->with('warning', 'Tidak ada data produksi pada periode ini untuk diunduh.');
+        }
+
+        $buku = new BukuExcel();
+        $rasio = fn (int $reject, int $produksi) => $produksi > 0 ? round($reject / $produksi, 6) : 0.0;
+
+        if (in_array($bagian, ['semua', 'waktu'], true)) {
+            $tren = $this->tren($data, $dari, $sampai);
+
+            $buku->lembar(
+                $perHari ? 'Per hari' : 'Per jam',
+                [$perHari ? 'Tanggal' : 'Jam', 'Produksi', 'Hasil Baik', 'Reject', 'Reject Rate'],
+                array_map(fn ($i, $baik, $reject) => [
+                    $perHari ? $dari->addDays($i) : $tren['labels'][$i],
+                    $baik + $reject,
+                    $baik,
+                    $reject,
+                    $rasio($reject, $baik + $reject),
+                ], array_keys($tren['baik']), $tren['baik'], $tren['reject'])
+            );
+        }
+
+        if (in_array($bagian, ['semua', 'mesin'], true)) {
+            $buku->lembar(
+                'Per mesin',
+                ['Kode Mesin', 'Nama Mesin', 'Line', 'Produksi', 'Hasil Baik', 'Reject', 'Reject Rate'],
+                array_map(fn ($m) => [
+                    $m['kode_mesin'], $m['mesin'], $m['line'], $m['produksi'], $m['produksi'] - $m['reject'], $m['reject'],
+                    $rasio($m['reject'], $m['produksi']),
+                ], $this->perMesin($rincian))
+            );
+        }
+
+        if (in_array($bagian, ['semua', 'operator'], true)) {
+            $buku->lembar(
+                'Mesin dan operator',
+                ['Kode Mesin', 'Nama Mesin', 'Line', 'Operator', 'Jam Terisi', 'Produksi', 'Reject', 'Reject Rate'],
+                array_map(fn ($b) => [
+                    $b['kode_mesin'], $b['mesin'], $b['line'], $b['operator'], $b['jam_terisi'], $b['produksi'], $b['reject'],
+                    $rasio($b['reject'], $b['produksi']),
+                ], $rincian)
+            );
+        }
+
+        AuditLogger::record(
+            action: 'EXPORT',
+            module: 'DATA_MESIN',
+            description: 'Mengekspor hasil produksi ke Excel.',
+            subjectType: 'data_mesin_per_jam',
+            metadata: [
+                'format' => 'xlsx',
+                'bagian' => $bagian,
+                'filter' => ['dari' => $dari->toDateString(), 'sampai' => $sampai->toDateString(), 'line' => $line],
+            ],
+        );
+
+        $periode = $dari->toDateString() . ($perHari ? '-sampai-' . $sampai->toDateString() : '');
+
+        return $buku->unduh("hasil-produksi-{$periode}.xlsx");
+    }
+
+    /** Tingkat reject rate: angka yang tampil (satu desimal) menentukan labelnya. */
+    public static function tingkat(float $rate): string
+    {
+        $rate = round($rate, 1);
+
+        return match (true) {
+            $rate > 5 => 'tinggi',
+            $rate >= 2 => 'pantau',
+            default => 'aman',
+        };
+    }
+
+    /** Periode, line, dan query data yang boleh dilihat Leader ini. */
+    private function saringan(Request $request): array
     {
         [$dari, $sampai] = $this->rentang($request);
 
@@ -39,28 +145,17 @@ class LeaderProduksiController extends Controller
             $lineIds = [$lineDipilih];
         }
 
-        $data = DataMesinPerJam::query()
-            ->whereIn('id_line_produksi', $lineIds)
-            ->whereDate('tanggal', '>=', $dari->toDateString())
-            ->whereDate('tanggal', '<=', $sampai->toDateString());
-
-        $perHari = !$dari->isSameDay($sampai);
-
-        $rincian = $this->rincian($data);
-
-        return view('leader.produksi.index', [
+        return [
             'dari' => $dari,
             'sampai' => $sampai,
+            'perHari' => !$dari->isSameDay($sampai),
             'lines' => $lines,
             'lineDipilih' => $lineDipilih,
-            'perHari' => $perHari,
-            'ringkasan' => $this->ringkasan($data),
-            'tren' => $perHari
-                ? $this->trenHarian($data, $dari, $sampai)
-                : $this->trenPerJam($data),
-            'rincian' => $rincian,
-            'perMesin' => $this->perMesin($rincian),
-        ]);
+            'data' => DataMesinPerJam::query()
+                ->whereIn('id_line_produksi', $lineIds)
+                ->whereDate('tanggal', '>=', $dari->toDateString())
+                ->whereDate('tanggal', '<=', $sampai->toDateString()),
+        ];
     }
 
     private function rentang(Request $request): array
@@ -110,6 +205,13 @@ class LeaderProduksiController extends Controller
             'reject' => $reject,
             'reject_rate' => $this->rejectRate($produksi, $reject),
         ];
+    }
+
+    private function tren(Builder $data, CarbonImmutable $dari, CarbonImmutable $sampai): array
+    {
+        return $dari->isSameDay($sampai)
+            ? $this->trenPerJam($data)
+            : $this->trenHarian($data, $dari, $sampai);
     }
 
     private function trenPerJam(Builder $data): array
@@ -185,24 +287,29 @@ class LeaderProduksiController extends Controller
             ->all();
     }
 
+    /** Total per mesin, dari produksi terbanyak. */
     private function perMesin(array $rincian): array
     {
-        $mesin = collect($rincian)
+        return collect($rincian)
             ->groupBy('id_mesin')
-            ->map(fn ($baris) => [
-                // Chart.js menampilkan array sebagai label multi-baris.
-                'label' => [...explode("\n", wordwrap($baris[0]['mesin'], 18)), $baris[0]['kode_mesin']],
-                'baik' => $baris->sum('produksi') - $baris->sum('reject'),
-                'reject' => $baris->sum('reject'),
-            ])
-            ->sortByDesc(fn ($m) => $m['baik'] + $m['reject'])
-            ->values();
+            ->map(function ($baris, $id) {
+                $produksi = $baris->sum('produksi');
+                $reject = $baris->sum('reject');
 
-        return [
-            'labels' => $mesin->pluck('label')->all(),
-            'baik' => $mesin->pluck('baik')->all(),
-            'reject' => $mesin->pluck('reject')->all(),
-        ];
+                return [
+                    'id_mesin' => $id,
+                    'mesin' => $baris[0]['mesin'],
+                    'kode_mesin' => $baris[0]['kode_mesin'],
+                    // Mesin yang pernah dipindah bisa punya data di lebih dari satu line.
+                    'line' => $baris->pluck('line')->unique()->implode(', '),
+                    'produksi' => $produksi,
+                    'reject' => $reject,
+                    'reject_rate' => $this->rejectRate($produksi, $reject),
+                ];
+            })
+            ->sortByDesc('produksi')
+            ->values()
+            ->all();
     }
 
     private function rejectRate(int $produksi, int $reject): float

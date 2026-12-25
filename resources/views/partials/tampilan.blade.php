@@ -29,5 +29,15 @@
         // Menahan halaman sebentar supaya tidak tampil dalam bahasa Indonesia dulu.
         if (ambil('bahasa', 'id') === 'en') document.write('<script src="{{ Vite::asset('resources/js/bahasa.js') }}"><\/script>');
         @endif
+        @if($panel ?? false)
+
+        // Dimuat ulang dari panel Tampilan: halaman ditahan sampai panelnya terbuka lagi.
+        try {
+            if (sessionStorage.getItem('tampilan-buka')) {
+                akar.classList.add('tp-buka', 'tp-langsung');
+                document.write('<script type="module" blocking="render" src="{{ Vite::asset('resources/js/app.js') }}"><\/script>');
+            }
+        } catch (e) {}
+        @endif
     })(document.documentElement);
 </script>

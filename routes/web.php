@@ -11,6 +11,7 @@ use App\Http\Controllers\LeaderProduksiController;
 use App\Http\Controllers\LaporanKerusakanController;
 use App\Http\Controllers\LineProduksiController;
 use App\Http\Controllers\MesinController;
+use App\Http\Controllers\MesinImportController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OperatorCheckInController;
 use App\Http\Controllers\OperatorMachineDataController;
@@ -446,6 +447,10 @@ Route::middleware(['auth', 'access'])->group(function () {
                 ->name('produksi.index')
                 ->middleware('access:laporan.verify');
 
+            Route::get('/produksi/export', [LeaderProduksiController::class, 'export'])
+                ->name('produksi.export')
+                ->middleware('access:laporan.verify');
+
             // Daftar laporan pada line penempatan aktif Leader.
             Route::get('/laporan', [LeaderLaporanController::class, 'index'])
                 ->name('laporan.index')
@@ -589,6 +594,22 @@ Route::middleware(['auth', 'access'])->group(function () {
 
             Route::post('/users/import', [UserImportController::class, 'store'])
                 ->name('users.import')
+                ->middleware(['access:user.update', 'password.confirm']);
+
+            Route::get('/users/import/contoh', [UserImportController::class, 'contoh'])
+                ->name('users.import.contoh')
+                ->middleware('access:user.update');
+
+            Route::post('/users/import/baca', [UserImportController::class, 'baca'])
+                ->name('users.import.baca')
+                ->middleware('access:user.update');
+
+            Route::post('/users/import/periksa', [UserImportController::class, 'periksa'])
+                ->name('users.import.periksa')
+                ->middleware('access:user.update');
+
+            Route::post('/users/import/simpan', [UserImportController::class, 'simpan'])
+                ->name('users.import.simpan')
                 ->middleware(['access:user.update', 'password.confirm']);
 
             Route::post('/users/import/lengkapi', [UserImportController::class, 'lengkapi'])
@@ -861,6 +882,23 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::post('/mesin', [MesinController::class, 'store'])
         ->name('mesin.store')
         ->middleware('access:mesin.create');
+
+    Route::get('/mesin/export', [MesinController::class, 'export'])
+        ->name('mesin.export')
+        ->middleware('access:mesin.read');
+
+    // Import dari file atau hasil tempel: dibaca, diperiksa, baru disimpan.
+    Route::prefix('mesin/import')
+        ->name('mesin.import.')
+        ->controller(MesinImportController::class)
+        ->middleware('access:mesin.create')
+        ->group(function () {
+            Route::get('/', 'create')->name('create');
+            Route::get('/contoh', 'contoh')->name('contoh');
+            Route::post('/baca', 'baca')->name('baca');
+            Route::post('/periksa', 'periksa')->name('periksa');
+            Route::post('/simpan', 'simpan')->name('simpan');
+        });
 
     Route::post('/mesin/{mesin}/qr/regenerate', [
         MesinController::class,

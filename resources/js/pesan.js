@@ -430,8 +430,10 @@ function gambarKanan() {
                 <input type="file" data-berkas="kamera" hidden accept="image/*" capture="environment">
                 <input type="file" data-berkas="file" multiple hidden accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv">
                 <textarea id="tulis" rows="1" maxlength="4000" placeholder="Tulis pesan" aria-label="Tulis pesan" data-lenis-prevent></textarea>
+                <button type="button" class="c-bundar" id="emoji" aria-label="Emoji" aria-expanded="false" aria-controls="panel-emoji">${ikon('smiley')}</button>
                 <button type="button" class="c-bundar kirim" id="kirim" aria-label="Kirim">${ikon('paper-plane-right', 'fill')}</button>
             </div>
+            <div class="c-emoji" id="panel-emoji" role="group" aria-label="Emoji" hidden></div>
         </footer>`;
     gambarKepala();
     gambarLampiran();
@@ -446,6 +448,8 @@ function gambarKanan() {
         if (kotak.scrollTop < 120) muatLama();
     }, { passive: true });
     tulis.addEventListener('input', ukurIsian);
+    // Di HP panel emoji menempati tempat keyboard, jadi keduanya bergantian.
+    tulis.addEventListener('focus', () => { if (LAYAR.matches) tutupEmoji(); });
     tulis.addEventListener('input', kabariMengetik);
     tulis.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && utasAktif()?.ubah) batalUbah();
@@ -493,9 +497,52 @@ function ukurIsian() {
     $('#kirim').disabled = !tulis.value.trim() && (Boolean(t.ubah) || !t.berkas.length);
 }
 
+/* ---------- Emoji ---------- */
+const emojiTerbuka = () => Boolean($('#panel-emoji:not([hidden])'));
+
+function tutupEmoji(kembalikanFokus = false) {
+    if (!emojiTerbuka()) return;
+    $('#panel-emoji').hidden = true;
+    $('#emoji').setAttribute('aria-expanded', 'false');
+    if (kembalikanFokus) $('#tulis').focus({ preventScroll: true });
+}
+
+async function bukaEmoji() {
+    const panel = $('#panel-emoji');
+    let pasangEmoji;
+    try {
+        ({ pasangEmoji } = await import('./emoji'));
+    } catch {
+        return toast('Emoji belum bisa dimuat', 'Periksa koneksi, lalu coba lagi.');
+    }
+    // Percakapannya bisa sudah berganti selama emoji dimuat.
+    if (!panel.isConnected) return;
+
+    const kotak = $('.c-isi', app);
+    const diBawah = jarakBawah(kotak) < DEKAT_BAWAH;
+    $('#tulis').blur();
+    pasangEmoji(panel, { ikonCari: ikon('magnifying-glass'), pilih: sisipkan });
+    panel.hidden = false;
+    $('#emoji').setAttribute('aria-expanded', 'true');
+    if (LAYAR.matches) {
+        if (diBawah) kotak.scrollTop = kotak.scrollHeight;
+    } else $('input', panel).focus({ preventScroll: true });
+}
+
+/** Emoji masuk di posisi kursor, menggantikan teks yang sedang dipilih. */
+function sisipkan(emoji) {
+    const tulis = $('#tulis');
+    const { selectionStart: awal, selectionEnd: akhir } = tulis;
+    if (tulis.value.length - (akhir - awal) + emoji.length > tulis.maxLength) return;
+    tulis.setRangeText(emoji, awal, akhir, 'end');
+    tulis.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 const galatKirim = (pesan) => { $('#galat-kirim').textContent = pesan; };
 
 /* ---------- Gelembung ---------- */
+// Pesan yang isinya hanya satu sampai tiga emoji ditampilkan besar.
+const HANYA_EMOJI = /^(?:\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic})*\s*){1,3}$/u;
 const bertautan = (teks) => esc(teks).replace(TIKET, (tiket) => `<a href="${dasar}/tiket/${tiket}" target="_blank" rel="noopener">${tiket}</a>`);
 
 function gambarBerkas(berkas, kunci, urutan) {
@@ -526,7 +573,7 @@ function gelembung(m, i, semua, t, grup, baru) {
     const isi = m.dihapus ? '<p>Pesan dihapus</p>' : [
         foto ? `<div class="c-fotos n${Math.min(foto, 2)}">${m.lampiran.map((b, j) => (b.gambar ? gambarBerkas(b, kunci, j) : '')).join('')}</div>` : '',
         m.lampiran.map((b, j) => (b.gambar ? '' : gambarBerkas(b, kunci, j))).join(''),
-        m.isi ? `<p>${bertautan(m.isi)}</p>` : '',
+        m.isi ? `<p ${HANYA_EMOJI.test(m.isi) ? 'class="c-besar"' : ''}>${bertautan(m.isi)}</p>` : '',
     ].join('');
 
     return [
@@ -833,7 +880,7 @@ function kirim() {
     galatKirim('');
     gambarLampiran();
     segarkanPesan(new Set([pesan.kunci]), true);
-    tulis.focus();
+    if (!LAYAR.matches || !emojiTerbuka()) tulis.focus();
     antrekan(aktif, t, pesan);
 }
 
@@ -1138,6 +1185,8 @@ function initKlik() {
         if (opsi) return menuPesan(opsi);
         if (titik) return menuChat(Number(titik.dataset.menu), { tombol: titik, kanan: true });
         if (cari1('#klip')) return menuLampiran(cari1('#klip'));
+        if (cari1('#emoji')) return emojiTerbuka() ? tutupEmoji(true) : bukaEmoji();
+        if (!cari1('.c-kaki')) tutupEmoji();
         if (!cari1('.c-menu')) tutupMenu();
         if (!app.contains(target)) return;
 
@@ -1170,6 +1219,7 @@ function initKlik() {
     });
     document.addEventListener('keydown', ({ key }) => {
         if (key === 'Escape' && $('.c-menu')) tutupMenu(true);
+        else if (key === 'Escape') tutupEmoji(true);
     });
     document.addEventListener('scroll', ({ target }) => {
         if (target === document || target.matches?.('.c-isi, .c-daftar')) tutupMenu();

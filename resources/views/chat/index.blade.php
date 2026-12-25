@@ -27,7 +27,7 @@
 
     <template id="ikon-pesan">
         @foreach([
-            'regular' => ['arrow-down', 'arrow-left', 'bell', 'bell-slash', 'caret-right', 'check', 'checks', 'clock', 'copy', 'dots-three-vertical', 'download-simple', 'magnifying-glass', 'pencil-simple', 'plus', 'push-pin', 'push-pin-slash', 'sign-out', 'trash', 'users-three', 'warning', 'wifi-slash', 'x'],
+            'regular' => ['arrow-down', 'arrow-left', 'bell', 'bell-slash', 'caret-right', 'check', 'checks', 'clock', 'copy', 'dots-three-vertical', 'download-simple', 'magnifying-glass', 'pencil-simple', 'plus', 'push-pin', 'push-pin-slash', 'sign-out', 'smiley', 'trash', 'users-three', 'warning', 'wifi-slash', 'x'],
             'fill' => ['paper-plane-right', 'push-pin', 'users-three'],
             'duotone' => ['camera', 'chat-circle-dots', 'clipboard-text', 'file-pdf', 'file-text', 'file-xls', 'image', 'user-plus', 'users-three'],
         ] as $tebal => $daftar)

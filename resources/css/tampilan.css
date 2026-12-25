@@ -55,6 +55,10 @@
     .tp-panel footer { padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
 }
 
+/* Setelah muat ulang panelnya langsung di tempat, tidak naik lagi. */
+.tp-langsung .tp-panel { transition: none; }
+.tp-buka :is(.tabbar, .tabbar a, .sb, .sb-link, [data-sambung], .l-hero) { view-transition-name: none !important; }
+
 /* ---------- Ukuran teks ---------- */
 [data-teks=besar] { --z: 1.1; }
 [data-teks=jumbo] { --z: 1.2; }

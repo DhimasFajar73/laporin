@@ -4,13 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Imports\UsersImport;
 use App\Models\ImportUserTertunda;
+use App\Models\PengaturanNik;
 use App\Models\Role;
+use App\Support\BacaTabel;
+use App\Support\BukuExcel;
 use App\Support\ImporUser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use Throwable;
 
 class UserImportController extends Controller
@@ -40,8 +44,145 @@ class UserImportController extends Controller
             'baris' => $baris,
             'jumlahTertunda' => $jumlahTertunda,
             'roles' => Role::query()->orderBy('nama_role')->pluck('nama_role'),
-            'hasil' => session('hasil_import'),
+            'hasil' => $request->session()->pull('hasil_import'),
+            'atur' => $this->atur(),
         ]);
+    }
+
+    /** Pengaturan halaman import untuk resources/js/impor.js. */
+    private function atur(): array
+    {
+        $jenis = ['email' => 'email', 'nomor_telepon' => 'tel'] + array_fill_keys(ImporUser::KOLOM_TANGGAL, 'date');
+        $opsi = [
+            'role' => Role::query()->orderBy('nama_role')->pluck('nama_role')->all(),
+            'status' => ['Aktif', 'Nonaktif'],
+            'wajib_ganti_password' => ['Ya', 'Tidak'],
+        ];
+
+        return [
+            'jenis' => 'user',
+            'kolom' => collect(ImporUser::KOLOM)->map(fn ($kolom, $kunci) => array_filter([
+                'label' => $kolom[0],
+                'ket' => $kolom[1],
+                'kenal' => ImporUser::JUDUL_DIKENALI[$kunci] ?? [],
+                'jenis' => $jenis[$kunci] ?? null,
+                'opsi' => isset($opsi[$kunci]) ? array_map(fn ($nama) => ['nilai' => $nama, 'nama' => $nama], $opsi[$kunci]) : null,
+            ], fn ($isi) => $isi !== null))->all(),
+            'wajib' => ImporUser::WAJIB,
+            'inti' => ImporUser::WAJIB,
+            'unik' => 'nik',
+            // NIK ini dibuatkan otomatis, jadi boleh sama di banyak baris.
+            'bebas' => ['epe', mb_strtolower(trim((string) PengaturanNik::current()->prefix))],
+            'kelompok' => 'role',
+            'judul' => ['User', 'Role', 'Email', 'Tanggal join'],
+            // Password diacak satu per satu, jadi kirimannya kecil supaya tidak kehabisan waktu.
+            'perSimpan' => 20,
+            'url' => [
+                'halaman' => route('master.users.import.create'),
+                'daftar' => route('master.users.index'),
+                'contoh' => route('master.users.import.contoh'),
+                'baca' => route('master.users.import.baca'),
+                'periksa' => route('master.users.import.periksa'),
+                'simpan' => route('master.users.import.simpan'),
+            ],
+        ];
+    }
+
+    public function contoh()
+    {
+        $roles = Role::query()->orderBy('nama_role')->pluck('nama_role');
+        $judul = array_column(ImporUser::KOLOM, 0);
+        $kolom = fn (string $kunci) => Coordinate::stringFromColumnIndex(array_search($kunci, array_keys(ImporUser::KOLOM), true) + 1);
+
+        $buku = new BukuExcel();
+        $isian = $buku->lembarIsian('Isi di sini', $judul);
+        $buku->pilihan($isian, $kolom('role'), "'Daftar role'!\$A\$2:\$A\$" . ($roles->count() + 1));
+        $buku->pilihan($isian, $kolom('wajib_ganti_password'), ['Ya', 'Tidak']);
+        $buku->pilihan($isian, $kolom('status'), ['Aktif', 'Nonaktif']);
+
+        $buku->lembar('Daftar role', ['Role'], $roles->map(fn ($role) => [$role]));
+        $buku->lembar('Contoh pengisian', $judul, [array_values(array_merge(array_fill_keys(array_keys(ImporUser::KOLOM), ''), [
+            'nama_user' => 'Budi Contoh',
+            'role' => $roles->first(),
+            'email' => 'budi@contoh.test',
+            'nomor_telepon' => '081200000000',
+            'tanggal_lahir' => '1998-10-11',
+            'kota_lahir' => 'Batam',
+            'tanggal_join' => '2026-01-05',
+            'status' => 'Aktif',
+        ]))]);
+
+        return $buku->unduh('contoh-import-user.xlsx');
+    }
+
+    public function baca(Request $request)
+    {
+        return response()->json(['baris' => BacaTabel::dariRequest($request)]);
+    }
+
+    public function periksa(Request $request, ImporUser $impor)
+    {
+        return response()->json(['hasil' => array_map(
+            fn ($baris) => $impor->pratinjau($impor->rapikan($baris['data'])),
+            $this->kiriman($request, 250)
+        )]);
+    }
+
+    /**
+     * Simpan baris dari halaman import. Yang belum lengkap masuk ke daftar
+     * "Perlu dilengkapi" supaya bisa diteruskan kapan saja.
+     */
+    public function simpan(Request $request, ImporUser $impor)
+    {
+        $kiriman = $this->kiriman($request, 250);
+        $request->validate(['sumber' => ['required', 'string', 'max:180'], 'awal' => ['boolean']]);
+
+        $jumlah = ['baru' => 0, 'diperbarui' => 0];
+        $tertunda = 0;
+
+        foreach ($kiriman as $baris) {
+            $data = $impor->rapikan($baris['data']);
+            // Akun yang ternyata sudah ada (atau hilang) sejak diperiksa tidak langsung ditimpa.
+            $sesuai = ($impor->userLama($data) !== null) === (bool) ($baris['lama'] ?? false);
+
+            if (!($baris['tunda'] ?? false) && $sesuai && $impor->periksa($data) === []) {
+                try {
+                    $jumlah[$impor->simpan($data, $request->user()->id_user) ? 'baru' : 'diperbarui']++;
+
+                    continue;
+                } catch (Throwable $e) {
+                    Log::error('Gagal menyimpan user dari import.', ['baris' => $baris['no'], 'message' => $e->getMessage()]);
+                }
+            }
+
+            $tertunda++;
+            ImportUserTertunda::updateOrCreate(
+                ['created_by' => $request->user()->id_user, 'nama_file' => $request->input('sumber'), 'nomor_baris' => $baris['no']],
+                ['data' => $data]
+            );
+        }
+
+        // Halaman mengirim bertahap; hasilnya dijumlahkan sampai halaman import dibuka lagi.
+        $sebelum = $request->boolean('awal') ? [] : $request->session()->get('hasil_import', []);
+        $request->session()->put('hasil_import', [
+            'baru' => ($sebelum['baru'] ?? 0) + $jumlah['baru'],
+            'diperbarui' => ($sebelum['diperbarui'] ?? 0) + $jumlah['diperbarui'],
+        ]);
+
+        return response()->json($jumlah + ['tertunda' => $tertunda]);
+    }
+
+    /** @return list<array{no: int, data: array<string, ?string>, lama?: bool, tunda?: bool}> */
+    private function kiriman(Request $request, int $maksimal): array
+    {
+        return $request->validate([
+            'baris' => ['required', 'array', 'list', "max:{$maksimal}"],
+            'baris.*.no' => ['required', 'integer', 'min:1', 'max:100000'],
+            'baris.*.lama' => ['nullable', 'boolean'],
+            'baris.*.tunda' => ['nullable', 'boolean'],
+            'baris.*.data' => ['required', 'array'],
+            'baris.*.data.*' => ['nullable', 'string', 'max:500'],
+        ])['baris'];
     }
 
     public function store(Request $request)

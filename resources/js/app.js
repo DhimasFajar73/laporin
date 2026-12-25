@@ -8,6 +8,8 @@ import { initDashboard } from './dashboard';
 import { initLaporan } from './laporan';
 import { initKerja } from './kerja';
 import { initMesin } from './mesin';
+import { initProduksi } from './produksi';
+import { initImpor } from './impor';
 import { initUsers } from './users';
 import { initJadwal } from './jadwal';
 import { initMaster } from './master';
@@ -33,6 +35,8 @@ initGrafik();
 initLaporan();
 initKerja();
 initMesin();
+initProduksi();
+initImpor();
 // Sebelum initUsers(), yang bisa langsung membuka panel.
 initJadwal();
 initUsers();

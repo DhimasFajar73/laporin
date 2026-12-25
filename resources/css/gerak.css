@@ -5,7 +5,12 @@
 /* halaman, yang melambat lebih sedikit supaya tetap sigap.     */
 /* Perilaku ada di js/gerak.js, yang membaca --k dari sini.     */
 /* ============================================================ */
-:root { --k: 2; --kj: calc(.5 + .5 * var(--k)); --halus: cubic-bezier(.22, .8, .24, 1); --tutup: cubic-bezier(.3, .2, .2, 1); --cepat: calc(120ms * var(--kj)); --sedang: calc(260ms * var(--k)); --panjang: calc(460ms * var(--k)); }
+:root { --k: 2; --kj: calc(.5 + .5 * var(--k)); --halus: cubic-bezier(.22, .8, .24, 1); --tutup: cubic-bezier(.3, .2, .2, 1); --pegas: cubic-bezier(.3, 1.35, .5, 1); --cepat: calc(120ms * var(--kj)); --sedang: calc(260ms * var(--k)); --panjang: calc(460ms * var(--k)); }
+
+/* Pegas: lewat sedikit dari tujuan, lalu kembali. Browser lama memakai kurva di atas. */
+@supports (transition-timing-function: linear(0, 1)) {
+    :root { --pegas: linear(0, .013, .05, .108 4.5%, .273 8%, .62 14.8%, .776 18.6%, .897 22.6%, .984 27%, 1.036 32%, 1.056 37.5%, 1.052 43.5%, 1.012 60%, .999 72%, 1); }
+}
 
 /* ---------- Pindah halaman: isi berganti halus, sidebar diam, tanda menu aktif bergeser ---------- */
 /* Izinnya, @view-transition, ada di <head> layouts/app: dari berkas ini terbaca terlambat dan transisinya batal. */
@@ -19,9 +24,16 @@
     /* Selama menu bawah terbuka navbar tertutup, jadi tandanya tidak boleh ikut: ia akan tampil menembus menu. */
     :root:not(.sb-open) .tabbar a[aria-current] { view-transition-name: menu-aktif; }
     .sb-open .sb { view-transition-name: menu-bawah; }
+    /* Navbar tetap di atas baris yang sedang membesar. */
+    :root:not(.sb-open) .tabbar { view-transition-name: navbar; }
+    ::view-transition-group(menu-bawah) { z-index: 1; }
 }
 /* Pindah halaman dari menu bawah: menunya turun seperti saat ditutup. */
 ::view-transition-old(menu-bawah) { animation: turun calc(220ms * var(--k)) var(--tutup) both; }
+/* Baris yang ditekan di daftar menjadi kepala halaman detailnya. */
+[data-sambung], .l-hero { view-transition-name: isi-dibuka; }
+::view-transition-group(isi-dibuka) { animation-duration: calc(320ms * var(--kj)); animation-timing-function: var(--halus); overflow: clip; border-radius: 24px; }
+::view-transition-old(isi-dibuka), ::view-transition-new(isi-dibuka) { animation-duration: calc(200ms * var(--kj)); }
 @keyframes turun { to { transform: translateY(110%); } }
 @keyframes tampak { from { opacity: 0; } }
 
@@ -39,9 +51,9 @@
 
 /* ---------- Tombol, tautan, kartu ---------- */
 .l-btn, .d-cta, .l-x, .sb-link, .app-bell, .app-me, .tabbar a, .tabbar button, .l-opt, .l-chips span, .r-pil span, .l-tabs a, .g-line, .a-baris, .j-baris, .d-quick a, .l-table tbody td, .l-in {
-    transition: background-color var(--cepat) ease-out, color var(--cepat) ease-out, border-color var(--cepat) ease-out, scale var(--cepat) var(--halus), opacity var(--cepat) ease-out;
+    transition: background-color var(--cepat) ease-out, color var(--cepat) ease-out, border-color var(--cepat) ease-out, scale calc(300ms * var(--kj)) var(--pegas), opacity var(--cepat) ease-out;
 }
-:is(.l-btn, .d-cta, .l-x, .app-bell, .tabbar a, .tabbar button, .l-chips label, .r-pil label, .l-opt):active { scale: .965; }
+:is(.l-btn, .d-cta, .l-x, .app-bell, .tabbar a, .tabbar button, .l-chips label, .r-pil label, .l-opt):active { scale: .955; transition-duration: calc(80ms * var(--kj)); transition-timing-function: ease-out; }
 .r-kartu, .j-grup > a, .l-rc { transition: translate var(--sedang) var(--halus), box-shadow var(--sedang) var(--halus), scale var(--cepat) var(--halus); }
 @media (hover: hover) {
     a.r-kartu:hover, .j-grup > a:hover { translate: 0 -3px; }
@@ -50,6 +62,15 @@
 :is(.g-line, .a-baris, .j-baris, .d-quick a) > svg.ph:last-child, .act > svg.ph { transition: translate var(--sedang) var(--halus); }
 a.r-kartu:active, .j-grup > a:active, .l-rc:is([data-href], [data-buka-panel]):active { scale: .985; }
 .g-denyut { animation: denyut calc(280ms * var(--k)) var(--halus); }
+/* Tanda berhasil: meletup sekali. */
+.g-letup { animation: letup calc(340ms * var(--k)) var(--pegas) backwards; }
+.g-letup svg { animation: letup calc(340ms * var(--k)) var(--pegas) calc(90ms * var(--kj)) backwards; }
+@keyframes letup { from { opacity: 0; scale: .4; } }
+
+/* ---------- Angka bergulir (js/angka.js) ---------- */
+.g-digit { position: relative; display: inline-block; overflow: clip; vertical-align: top; }
+.g-digit > span { visibility: hidden; }
+.g-digit > i { position: absolute; inset: 0 0 auto; font-style: inherit; text-align: center; white-space: pre; }
 @keyframes denyut { 40% { scale: 1.05; } }
 
 /* ---------- Tab: latar gelap bergeser ke tab yang dipilih ---------- */
@@ -61,7 +82,8 @@ a.r-kartu:active, .j-grup > a:active, .l-rc:is([data-href], [data-buka-panel]):a
    Keluar langsung bergerak lalu melambat (--tutup), seirama dengan latarnya. */
 .l-sheet, .l-dialog { opacity: 0; transform: translateY(18px) scale(.96); transition: opacity calc(170ms * var(--k)) var(--tutup), transform calc(170ms * var(--k)) var(--tutup), display calc(170ms * var(--k)) allow-discrete, overlay calc(170ms * var(--k)) allow-discrete; animation: none !important; }
 .l-sheet[open], .l-dialog[open] { opacity: 1; transform: none; transition-duration: var(--sedang); transition-timing-function: var(--halus); }
-@starting-style { .l-sheet[open], .l-dialog[open] { opacity: 0; transform: translateY(14px) scale(.975); } }
+@media (min-width: 1024px) { .l-sheet[open], .l-dialog[open] { transition-duration: calc(170ms * var(--k)), calc(300ms * var(--k)); transition-timing-function: ease-out, var(--pegas); } }
+@starting-style { .l-sheet[open], .l-dialog[open] { opacity: 0; transform: translateY(12px) scale(.93); } }
 .l-sheet:not([open]), .l-dialog:not([open]) { pointer-events: none; }
 :is(.l-sheet, .l-dialog)::backdrop { opacity: 0; transition: opacity calc(170ms * var(--k)) var(--tutup), display calc(170ms * var(--k)) allow-discrete, overlay calc(170ms * var(--k)) allow-discrete; }
 :is(.l-sheet, .l-dialog)[open]::backdrop { opacity: 1; transition-duration: calc(200ms * var(--k)); }
@@ -78,7 +100,7 @@ a.r-kartu:active, .j-grup > a:active, .l-rc:is([data-href], [data-buka-panel]):a
 }
 
 /* ---------- Notifikasi, toast, rincian ---------- */
-.toast-root > * { animation: toast-masuk calc(360ms * var(--k)) var(--halus); }
+.toast-root > * { animation: toast-masuk calc(360ms * var(--k)) var(--pegas); }
 .toast-root > .g-pergi { animation: toast-pergi calc(200ms * var(--k)) ease-in forwards; pointer-events: none; }
 /* Toast dari session memakai x-transition Alpine; hanya lamanya yang disamakan. */
 .toast-stack > .ease-out { transition-duration: calc(360ms * var(--k)); transition-timing-function: var(--halus); }

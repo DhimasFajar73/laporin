@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://unpkg.com" crossorigin>
 
-    @include('partials.tampilan')
+    @include('partials.tampilan', ['panel' => true])
 
     {{-- Terapkan status sidebar (collapsed/expanded) SEBELUM render agar tidak kedip --}}
     <script>

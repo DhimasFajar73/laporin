@@ -433,6 +433,16 @@ class PerbaikanAuditTest extends TestCase
         $this->assertSame(1, AuditLog::where('description', 'Menghapus penempatan yang belum mulai')->count());
     }
 
+    public function test_kata_line_di_sapaan_dashboard_tidak_dobel(): void
+    {
+        foreach (['Line Assembly' => 'Line Assembly', 'PCB Assembly' => 'Line PCB Assembly', 'Lineal' => 'Line Lineal'] as $nama => $label) {
+            $this->master['lineA']->update(['nama_line_produksi' => $nama]);
+
+            $this->actingAs($this->pemilik)->get(route('dashboard'))
+                ->assertSee($label)->assertDontSee('Line Line ');
+        }
+    }
+
     public function test_notifikasi_kesalahan_tanpa_titik(): void
     {
         $this->actingAs($this->operator)->withSession(['error' => 'Pesan uji.'])->get(route('dashboard'))

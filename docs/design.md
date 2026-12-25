@@ -486,6 +486,8 @@ Ukuran umum: `px-4 py-2 text-xs`, `px-5 py-3 text-sm`, atau `px-6 py-3.5 text-sm
 - Kartu gelap untuk highlight: `bg-slate-900 text-white` dengan blob `brand-300/20`.
 - Kartu statistik memakai `hover:-translate-y-1`; kartu form tidak.
 
+**Gaya kaca** (`resources/css/kaca.css`): kartu semi-transparan di atas latar bergradasi lembut, untuk semua halaman di dalam aplikasi. Tanpa `backdrop-filter` pada kartu supaya ringan digulir. Di ponsel, daftar tidak memakai kartu pembungkus, jadi antar-kartu ada jarak.
+
 ### 7.6 Form
 
 **Struktur field:**
@@ -676,7 +678,7 @@ Tiap orang bisa mengatur tampilannya sendiri lewat tab di tepi kanan (desktop) a
 |---|---|---|
 | Tema | Terang, Gelap, Ikuti perangkat | Terang |
 | Ukuran teks | Normal, Besar, Terbesar | Normal |
-| Latar halaman | Gradasi, Arsir | Gradasi |
+| Latar halaman | Gradasi, Arsir, Polos | Gradasi |
 | Animasi | Nyala, Kurangi | Nyala |
 | Bahasa | Indonesia, English | Indonesia |
 | Jam dunia | Satu kota di samping WIB | Tidak ada |
@@ -696,6 +698,8 @@ Tiap orang bisa mengatur tampilannya sendiri lewat tab di tepi kanan (desktop) a
 - GSAP dan Lenis dari CDN dimuat melalui `resources/views/partials/motion.blade.php` pada landing dan halaman bergaya lama.
 - Landing page memakai partial yang sama dan menambahkan skrip scroll halus ke anchor.
 
+- **Pegas** (`--pegas` di `gerak.css`): easing `linear()` yang lewat sedikit lalu kembali. Dipakai tombol saat dilepas, tab, popup di desktop, toast, dan tanda berhasil. Panel dari bawah di ponsel tetap memakai `--halus` supaya tepinya tidak terangkat.
+
 ### 8.2 Atribut animasi
 
 | Atribut | Efek |
@@ -711,8 +715,10 @@ Aturan penting: elemen `data-split` disembunyikan (`visibility: hidden`) sampai 
 ### 8.3 Interaksi lain
 
 - **Pindah halaman:** isi berganti halus dan tanda menu aktif bergeser (View Transitions). `@view-transition` ditulis langsung di `<head>` `layouts/app`, karena dari berkas CSS terbaca terlambat dan transisinya batal. Browser yang belum mendukung berpindah seperti biasa.
-- **Kartu dan baris:** muncul bertahap saat dibuka dan saat digulir; batang terisi dari kiri dan angka kartu statistik naik. Isi disembunyikan sampai skrip siap, paling lama 1,5 detik.
+- **Kartu dan baris:** muncul bertahap saat dibuka dan saat digulir; batang terisi dari kiri dan angka kartu statistik bergulir per digit (`js/angka.js`). Selama bergulir hanya `transform` yang bergerak, lalu isinya kembali menjadi teks biasa. Isi disembunyikan sampai skrip siap, paling lama 1,5 detik.
 - **Tab:** latar gelap bergeser ke tab yang dipilih. Teks tab aktif selalu putih dengan angka lime.
+- **Daftar yang berkurang atau disaring:** item yang dibuang memudar (`pudar()`), sisanya bergeser ke tempat barunya (`geser()` di `gerak.js`), tidak melompat.
+- **Daftar ke detail:** baris atau kartu ber-`data-href` yang ditekan membesar menjadi `.l-hero` di halaman detailnya. Satu halaman hanya boleh punya satu `.l-hero`; dua akan membatalkan transisinya.
 - **Panel dan dialog:** masuk dan keluar halus; di ponsel panel naik dari bawah.
 - **Pindah halaman dari menu:** posisi gulir sidebar dipertahankan; di ponsel menu bawah turun, dan tanda menu aktif di navbar hanya bergeser bila menu itu sedang tertutup.
 - **Sidebar collapse:** transisi lebar 0,24 detik; ikon panah berputar 180°. Terbuka 60 ms setelah kursor mendekat, tertutup 160 ms setelah pergi.
@@ -923,6 +929,9 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 - Kelola mesin: kartu gelap dengan stiker, form data, tiga kerusakan terakhir, ganti QR, dan arsip. Tombol arsip hanya jika punya `mesin.delete`.
 - Tambah mesin: form dengan pratinjau stiker yang mengikuti isian. Line dikelompokkan per gedung.
 - Arsip: daftar dengan tombol **Kembalikan**.
+- Import (`<x-impor>`, sama dengan import user): pilih file atau tempel data dari Excel/Google Sheets, cocokkan kolom bila judulnya tidak dikenali, periksa, lalu simpan. Baris yang kurang diperbaiki di halaman itu juga; nilai salah yang sama di banyak baris cukup dipilih sekali. PDF ditolak karena susunan kolomnya tidak bisa dipercaya.
+- Kode yang sudah terdaftar memperbarui mesinnya. Isian kosong tidak menghapus nilai lama, dan kondisi tidak berubah selama laporan kerusakannya masih berjalan.
+- Setelah import, stiker QR mesin baru bisa langsung dicetak. Export mengikuti filter dan hasilnya bisa di-import lagi.
 - Riwayat kerusakan: tiga kartu ringkasan, tab periode, dan batang pembanding jumlah kerusakan. Laporan yang ditolak Leader tidak dihitung.
 
 ### 11.12 Master Data
@@ -966,6 +975,7 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 - Tekan lama, klik kanan, atau tombol titik tiga: sematkan chat (maksimal 5), bisukan chat, dan hapus chat. Hapus chat hanya mengosongkan daftar sendiri.
 - Gelembung sendiri `slate-900`, orang lain putih. Satu centang terkirim, dua centang lime dibaca. Pesan baru dipisah garis lime.
 - Lampiran: foto, kamera (perangkat sentuh), dokumen, dan nomor tiket laporan. Paling banyak 5 berkas, masing-masing 5 MB.
+- Emoji: tombol di sebelah Kirim membuka pemilih berisi pencarian, kelompok, dan yang terakhir dipakai (`js/emoji.js`, dimuat saat dibuka, memakai emoji bawaan perangkat). Di desktop melayang di atas isian; di ponsel menempati tempat keyboard. Pesan berisi satu sampai tiga emoji saja tampil besar.
 - Saat koneksi putus, pesan tetap tampil sebagai belum terkirim dengan pilihan kirim lagi atau hapus. Tulisan yang belum dikirim disimpan sebagai draf per chat selama halaman terbuka.
 - Pesan masuk memunculkan toast di halaman lain dan notifikasi browser bagi yang menyalakan "Browser ini" di Profil. Notifikasi hanya menyebut pengirim atau nama grup dan jumlah pesan, tidak pernah isinya. Chat yang dibisukan (ikon lonceng dicoret) tidak memunculkan keduanya, tetapi angka belum dibaca tetap bertambah. Pesan tidak masuk ke lonceng.
 - Waktu selalu WIB.
@@ -991,7 +1001,9 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 ### 11.15.2 Leader — Hasil Produksi
 
 - Pintasan periode (Hari ini, Kemarin, 7 hari, 30 hari), rentang tanggal, dan line.
-- Empat kartu angka, grafik per jam atau per hari, grafik per mesin, lalu rincian mesin dan operator.
+- Export ke Excel: semua data, atau hanya per hari/jam, per mesin, atau mesin dan operator. Mengikuti periode dan line yang dipilih.
+- Empat kartu angka, grafik produksi, garis reject rate, kartu per mesin, lalu rincian mesin dan operator.
+- Kartu per mesin diwarnai menurut reject rate: Aman di bawah 2%, Perlu dipantau 2 sampai 5%, Tinggi di atas 5%. Tingkatnya selalu ditulis, tidak hanya warna.
 - Warna grafik: hasil baik `#3b82f6`, reject `#ef4444`.
 
 ### 11.16 CEO — Laporan & Analitik
@@ -1038,7 +1050,9 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 | Ikon Phosphor | `resources/icons/phosphor.php`, `app/Support/Phosphor.php`, `resources/views/components/ph.blade.php` |
 | Layout login | `resources/views/layouts/guest.blade.php` |
 | Layout QR | `resources/views/layouts/qr.blade.php` |
-| Animasi dan scroll halus | `resources/css/gerak.css`, `resources/js/gerak.js`; landing dan halaman lama: `resources/views/partials/motion.blade.php` |
+| Gaya kaca | `resources/css/kaca.css` |
+| Import (mesin dan user) | `resources/views/components/impor.blade.php`, `resources/js/impor.js`, `resources/css/impor.css`, `app/Support/{ImporMesin,ImporUser,BacaTabel,TanggalImpor,BukuExcel}.php` |
+| Animasi dan scroll halus | `resources/css/gerak.css`, `resources/js/gerak.js`, `resources/js/angka.js`; landing dan halaman lama: `resources/views/partials/motion.blade.php` |
 | Toast realtime dan refresh statistik | `resources/js/app.js` |
 | Komponen avatar | `resources/views/components/avatar.blade.php` |
 | Nomor halaman | `resources/views/components/laporan/halaman.blade.php`, `resources/css/bentuk.css` |

@@ -3,6 +3,7 @@
 /* peringkat HTML. Data dibaca dari atribut data-*, gaya di     */
 /* css/grafik.css.                                              */
 /* ============================================================ */
+import { gulirAngka } from './angka';
 
 const buat = (tag, kelas, isi) => {
     const e = document.createElement(tag);
@@ -56,23 +57,12 @@ function tampil(x, y, judul, baris) {
 }
 const tutup = () => kabar?.classList.remove('ada');
 
-/* Angka naik dari nol, sekali, hanya saat terlihat. */
-export function hitungNaik(el, akhir, tulis = (v) => angka.format(v)) {
-    cancelAnimationFrame(el.jalan);
+/* Angka bergulir dari nilai sebelumnya, hanya saat terlihat. */
+function hitungNaik(el, akhir) {
     const awal = +el.dataset.kini || 0;
     el.dataset.kini = akhir;
-    if (tenang() || document.hidden || awal === akhir) {
-        el.textContent = tulis(akhir);
-        return;
-    }
-    const mulai = performance.now(),
-        utuh = Number.isInteger(akhir);
-    el.jalan = requestAnimationFrame(function maju(t) {
-        const p = Math.min(1, Math.max(0, t - mulai) / 900),
-            v = awal + (akhir - awal) * (1 - (1 - p) ** 4);
-        el.textContent = tulis(p < 1 && utuh ? Math.round(v) : p < 1 ? v : akhir);
-        if (p < 1) el.jalan = requestAnimationFrame(maju);
-    });
+    if (awal === akhir) el.textContent = angka.format(akhir);
+    else gulirAngka(el, angka.format(akhir), awal ? angka.format(awal) : '');
 }
 const pantau = new IntersectionObserver(
     (c) =>
@@ -324,52 +314,6 @@ function deret(wadah, { label, seri, kalimat, perJam }) {
     new ResizeObserver(jarangkan).observe(bidang);
 }
 
-function peringkat(wadah, d) {
-    const baris = d.labels
-            .map((l, i) => ({ nama: [].concat(l)[0], kode: [].concat(l)[1] || '', baik: +d.baik[i] || 0, reject: +d.reject[i] || 0 }))
-            .sort((a, b) => b.baik + b.reject - a.baik - a.reject),
-        maks = Math.max(1, ...baris.map((b) => b.baik + b.reject));
-    const ol = buat('ol', 'g-rank');
-    baris.forEach((b, u) => {
-        const t = b.baik + b.reject,
-            li = buat('li'),
-            a = buat('div', 'g-nm'),
-            n = buat('span'),
-            pita = buat('div', 'g-pita'),
-            dalam = buat('div'),
-            k = buat('div', 'g-ket');
-        li.style.setProperty('--u', Math.min(u, 14));
-        n.append(buat('b', '', b.nama), buat('small', '', b.kode));
-        a.append(n, buat('strong', '', angka.format(t)));
-        dalam.style.width = (t / maks) * 100 + '%';
-        [
-            [b.baik, '#3b82f6'],
-            [b.reject, '#ef4444'],
-        ].forEach(([v, w]) => {
-            if (v) {
-                const x = buat('i');
-                x.style.cssText = `flex:${v} 0 0;background:${w}`;
-                dalam.append(x);
-            }
-        });
-        pita.append(dalam);
-        [
-            ['#3b82f6', 'Hasil baik', angka.format(b.baik)],
-            ['#ef4444', 'Reject', `${angka.format(b.reject)} (${persen(b.reject, t)})`],
-        ].forEach(([w, l, v]) => {
-            const s = buat('span'),
-                i = buat('i');
-            i.style.background = w;
-            s.append(i, buat('span', '', l), buat('b', '', v));
-            k.append(s);
-        });
-        li.append(a, pita, k);
-        ol.append(li);
-    });
-    wadah.replaceChildren(ol);
-    pantau.observe(ol);
-}
-
 function donat(c) {
     const kotak = c.parentElement,
         nilai = JSON.parse(c.dataset.values).map(Number),
@@ -437,7 +381,6 @@ function garis(c) {
 }
 function produksi(c) {
     const d = JSON.parse(c.dataset.grafik);
-    if (c.hasAttribute('data-mendatar')) return peringkat(c, d);
     const perJam = c.hasAttribute('data-per-jam');
     deret(c, {
         perJam,
@@ -453,12 +396,4 @@ export function initGrafik() {
     document.querySelectorAll('[data-chart=donut]').forEach(donat);
     document.querySelectorAll('[data-chart=line]').forEach(garis);
     document.querySelectorAll('[data-grafik]').forEach(produksi);
-    // Angka ringkasan naik dari nol, kecuali sisa waktu shift dan yang bukan bilangan utuh.
-    document.querySelectorAll('.d-stat strong:not([data-shift-end])').forEach((el) => {
-        const teks = el.textContent.trim();
-        if (/^\d{1,3}(\.\d{3})*$|^\d+$/.test(teks)) {
-            el.dataset.kini = 0;
-            hitungNaik(el, Number(teks.replaceAll('.', '')));
-        }
-    });
 }

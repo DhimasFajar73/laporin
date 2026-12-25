@@ -160,8 +160,7 @@
                 <x-stat-card label="Gedung" :value="$totalGedung" note="Terdaftar" icon="buildings" tone="sky" />
             @endif
             @if($totalLine !== null)
-                <x-stat-card label="Line produksi" :value="$totalLine" note="Terdaftar" icon="factory" tone="indigo"
-                             :lencana="$totalGedung !== null ? 'Di ' . $totalGedung . ' gedung' : null" />
+                <x-stat-card label="Line produksi" :value="$totalLine" note="Terdaftar" icon="factory" tone="indigo" />
             @endif
             @if($totalShift !== null)
                 <x-stat-card label="Shift kerja" :value="$totalShift" note="Terdaftar" icon="clock" tone="amber" />
