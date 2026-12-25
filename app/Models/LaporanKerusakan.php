@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -45,9 +46,10 @@ class LaporanKerusakan extends Model
         return $this->belongsTo(User::class, 'id_user', 'id_user');
     }
 
+    /** Termasuk mesin yang diarsipkan, supaya laporan lama tetap menyebut mesinnya. */
     public function mesin(): BelongsTo
     {
-        return $this->belongsTo(Mesin::class, 'id_mesin', 'id_mesin');
+        return $this->belongsTo(Mesin::class, 'id_mesin', 'id_mesin')->withTrashed();
     }
 
     public function line(): BelongsTo
@@ -109,9 +111,10 @@ class LaporanKerusakan extends Model
     }
 
     /**
-     * Leader yang menyetujui verifikasi awal terbaru menjadi pemilik tetap
+     * Leader yang menyetujui verifikasi awal terbaru menjadi pemilik
      * verifikasi akhir laporan ini. Identitas diambil dari riwayat
-     * verifikasi_laporan, bukan dari penempatan line saat ini.
+     * verifikasi_laporan, bukan dari penempatan line saat ini. Kapan Leader
+     * lain boleh menggantikannya diatur di scopeBolehDiverifikasiAkhir.
      */
     public function approvedInitialVerifierId(): ?int
     {
@@ -124,9 +127,12 @@ class LaporanKerusakan extends Model
         return $idLeader !== null ? (int) $idLeader : null;
     }
 
-    public function isFinalVerificationOwner(int $userId): bool
+    public function bisaDiverifikasiAkhirOleh(User $user): bool
     {
-        return $this->approvedInitialVerifierId() === $userId;
+        return static::query()
+            ->whereKey($this->getKey())
+            ->bolehDiverifikasiAkhir($user)
+            ->exists();
     }
 
     public function riwayatPerbaikan(): HasMany
@@ -136,6 +142,26 @@ class LaporanKerusakan extends Model
             'id_laporan_kerusakan',
             'id_laporan_kerusakan'
         );
+    }
+
+    /**
+     * Kapan pekerjaan yang sedang berjalan dimulai: waktu mulai yang terakhir
+     * dicatat, atau saat Leader meminta perbaikan ulang bila catatan terakhir
+     * sudah selesai.
+     */
+    public function mulaiPerbaikan(): ?CarbonInterface
+    {
+        $terakhir = $this->riwayatPerbaikan()->orderByDesc('id_riwayat')->first();
+
+        if ($terakhir?->status_pekerjaan !== 'selesai') {
+            return $terakhir?->waktu_mulai ?? $terakhir?->created_at;
+        }
+
+        return $this->verifikasi()
+            ->where('jenis_verifikasi', 'verifikasi_akhir')
+            ->where('hasil_verifikasi', 'ditolak')
+            ->orderByDesc('id_verifikasi')
+            ->first()?->created_at;
     }
 
     public function lampiran(): HasMany
@@ -204,8 +230,8 @@ class LaporanKerusakan extends Model
 
     /**
      * Laporan yang bisa ditindaklanjuti Leader ini: verifikasi awal dari semua
-     * line, dan verifikasi akhir yang verifikasi awalnya ia setujui sendiri
-     * (lihat approvedInitialVerifierId).
+     * line, dan verifikasi akhir yang menjadi haknya (lihat
+     * scopeBolehDiverifikasiAkhir).
      */
     public function scopeMenungguVerifikasiOleh(Builder $query, User $user): Builder
     {
@@ -219,17 +245,58 @@ class LaporanKerusakan extends Model
             if ($user->hasPermission('laporan.final_verify')) {
                 $q->orWhere(function ($final) use ($user) {
                     $final->where('status_laporan', 'menunggu_verifikasi_selesai')
-                        ->whereRaw(
-                            "(SELECT vl.id_leader FROM verifikasi_laporan vl
-                              WHERE vl.id_laporan_kerusakan = laporan_kerusakan.id_laporan_kerusakan
-                                AND vl.jenis_verifikasi = 'verifikasi_awal'
-                                AND vl.hasil_verifikasi = 'disetujui'
-                              ORDER BY vl.id_verifikasi DESC LIMIT 1) = ?",
-                            [$user->id_user]
-                        );
+                        ->bolehDiverifikasiAkhir($user);
                 });
             }
         });
+    }
+
+    /** Id Leader pemilik verifikasi akhir, sebagai subquery SQL. */
+    private const SQL_PEMILIK_VERIFIKASI_AKHIR = "(SELECT vl.id_leader FROM verifikasi_laporan vl
+        WHERE vl.id_laporan_kerusakan = laporan_kerusakan.id_laporan_kerusakan
+          AND vl.jenis_verifikasi = 'verifikasi_awal'
+          AND vl.hasil_verifikasi = 'disetujui'
+        ORDER BY vl.id_verifikasi DESC LIMIT 1)";
+
+    /**
+     * Laporan yang verifikasi akhirnya menjadi hak Leader ini: yang verifikasi
+     * awalnya ia setujui sendiri, atau laporan di line penempatan aktifnya
+     * yang pemiliknya sudah tidak ada. Pemilik dianggap tidak ada bila akunnya
+     * nonaktif, keluar, atau diarsipkan, rolenya tidak lagi berhak, atau
+     * penempatannya di line laporan sudah berakhir. Leader dari line lain yang
+     * memang tidak pernah ditempatkan di line itu tidak dianggap pindah.
+     */
+    public function scopeBolehDiverifikasiAkhir(Builder $query, User $user): Builder
+    {
+        $hariIni = now()->toDateString();
+
+        $rolePemilik = Role::all()
+            ->filter(fn (Role $role) => $role->hasAllPermissions(['laporan.verify', 'laporan.final_verify']))
+            ->modelKeys();
+
+        $penempatanDiLine = fn () => LeaderLine::query()
+            ->whereColumn('leader_lines.id_user', 'users.id_user')
+            ->whereColumn('leader_lines.id_line_produksi', 'laporan_kerusakan.id_line_produksi');
+
+        $pemilikMasihAda = User::query()
+            ->whereRaw('users.id_user = ' . self::SQL_PEMILIK_VERIFIKASI_AKHIR)
+            ->where('status_aktif', true)
+            ->where(fn ($q) => $q->whereNull('tanggal_berakhir_join')
+                ->orWhereDate('tanggal_berakhir_join', '>', $hariIni))
+            ->whereIn('id_role', $rolePemilik)
+            ->where(fn ($q) => $q
+                ->whereNotExists($penempatanDiLine()->whereDate('tanggal_berakhir', '<', $hariIni))
+                ->orWhereExists($penempatanDiLine()
+                    ->where(fn ($p) => $p->whereNull('tanggal_bergabung')
+                        ->orWhereDate('tanggal_bergabung', '<=', $hariIni))
+                    ->where(fn ($p) => $p->whereNull('tanggal_berakhir')
+                        ->orWhereDate('tanggal_berakhir', '>=', $hariIni))));
+
+        return $query->where(fn ($q) => $q
+            ->whereRaw(self::SQL_PEMILIK_VERIFIKASI_AKHIR . ' = ?', [$user->id_user])
+            ->orWhere(fn ($pengganti) => $pengganti
+                ->whereIn('id_line_produksi', $user->accessibleLeaderLineIds())
+                ->whereNotExists($pemilikMasihAda)));
     }
 
     /** Status yang sedang dikerjakan teknisi, termasuk perbaikan ulang. */

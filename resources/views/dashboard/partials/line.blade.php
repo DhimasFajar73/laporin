@@ -1,9 +1,9 @@
-{{-- Kartu grafik garis; $slot opsional untuk filter di kanan judul. --}}
+{{-- Kartu grafik per hari. $kata menjadi kalimat di samping angka besar, misalnya "laporan masuk dalam 7 hari". --}}
 <section class="d-card fill {{ $class ?? '' }}">
     <div class="d-head">
         <div>
             <h2>{{ $title }}</h2>
-            <p>{{ $sub }}</p>
+            <p class="sr-only">{{ $sub }}</p>
         </div>
         @isset($filter)
             <form class="d-dates" method="GET" action="{{ route('dashboard') }}">
@@ -14,8 +14,6 @@
             </form>
         @endisset
     </div>
-    <div class="d-chart">
-        <canvas role="img" aria-label="{{ $title }}: {{ $sub }}" data-chart="line" data-label="{{ $label }}"
-                data-labels="{{ json_encode($labels) }}" data-values="{{ json_encode($values) }}"></canvas>
-    </div>
+    <div class="d-chart g-ganti" data-chart="line" data-label="{{ $label }}" data-kata="{{ $kata }}"
+         data-labels="{{ json_encode($labels) }}" data-values="{{ json_encode($values) }}"></div>
 </section>

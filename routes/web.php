@@ -212,6 +212,11 @@ Route::middleware(['auth', 'access'])->group(function () {
                 ->name('send')
                 ->middleware('throttle:60,1,chat-send');
 
+            Route::post('/percakapan/{conversation}/mengetik', [ChatController::class, 'typing'])
+                ->whereNumber('conversation')
+                ->name('typing')
+                ->middleware('throttle:60,1,chat-typing');
+
             Route::post('/percakapan/{conversation}/baca', [ChatController::class, 'markRead'])
                 ->whereNumber('conversation')
                 ->name('read');

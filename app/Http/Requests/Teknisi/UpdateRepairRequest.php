@@ -23,6 +23,7 @@ class UpdateRepairRequest extends FormRequest
 
             'tindakan' => [
                 'nullable',
+                'required_if:status_pekerjaan,selesai',
                 'string',
                 'max:1000',
             ],
@@ -58,6 +59,7 @@ class UpdateRepairRequest extends FormRequest
         return [
             'status_pekerjaan.required' => 'Status pekerjaan wajib dipilih.',
             'status_pekerjaan.in' => 'Status pekerjaan tidak valid.',
+            'tindakan.required_if' => 'Tulis tindakan yang dilakukan sebelum menyelesaikan perbaikan.',
             'waktu_mulai.date' => 'Format tanggal dan waktu mulai tidak valid.',
             'waktu_mulai.required_with' => 'Waktu mulai wajib diisi jika waktu selesai diisi.',
             'waktu_selesai.date' => 'Format tanggal dan waktu selesai tidak valid.',

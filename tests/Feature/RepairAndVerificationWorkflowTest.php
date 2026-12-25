@@ -342,6 +342,7 @@ class RepairAndVerificationWorkflowTest extends TestCase
             ->from(route('laporan.show', $laporan))
             ->post(route('teknisi.laporan.update', $laporan), [
                 'status_pekerjaan' => 'selesai',
+                'tindakan' => 'Perbaikan selesai.',
                 'waktu_mulai' => '2026-12-16 09:00:00',
                 'waktu_selesai' => '2026-12-16 09:20:00',
             ])
@@ -641,6 +642,7 @@ class RepairAndVerificationWorkflowTest extends TestCase
         $this->actingAs($this->teknisi)
             ->post(route('teknisi.laporan.update', $laporan), [
                 'status_pekerjaan' => 'selesai',
+                'tindakan' => 'Perbaikan selesai.',
             ])
             ->assertStatus(422);
 

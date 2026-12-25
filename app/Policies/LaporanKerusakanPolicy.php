@@ -48,11 +48,11 @@ class LaporanKerusakanPolicy
                 || $this->hasActiveLeaderPlacement($user, (int) $laporan->id_line_produksi);
         }
 
-        // Pemegang hak verifikasi akhir yang tercatat sebagai pemilik
-        // verifikasi akhir tetap dapat membuka detail laporan.
+        // Pemegang hak verifikasi akhir atas laporan ini tetap dapat membuka
+        // detail laporan.
         if (
             $user->hasPermission('laporan.final_verify')
-            && $laporan->isFinalVerificationOwner((int) $user->id_user)
+            && $laporan->bisaDiverifikasiAkhirOleh($user)
         ) {
             return true;
         }

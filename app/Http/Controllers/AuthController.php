@@ -206,23 +206,6 @@ class AuthController extends Controller
             $expiredOtomatis = $user->deactivateIfEmploymentExpired();
 
             if ($expiredOtomatis) {
-
-                AuditLogger::write(
-                    'Menonaktifkan user otomatis karena tanggal keluar',
-                    'users',
-                    $user->id_user,
-                    [
-                        'status_aktif' => true,
-                    ],
-                    [
-                        'status_aktif' => false,
-                        'tanggal_berakhir_join' => $user->tanggal_berakhir_join?->toDateString(),
-                        'tanggal_nonaktif' => $user->tanggal_nonaktif?->toDateString(),
-                        'alasan_nonaktif' => $user->alasan_nonaktif,
-                    ],
-                    $user->id_user
-                );
-
                 $user->refresh();
             }
         }

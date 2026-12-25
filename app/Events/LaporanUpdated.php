@@ -94,6 +94,7 @@ class LaporanUpdated implements ShouldBroadcastNow, ShouldRescue
     {
         return [
             'aksi' => $this->aksi,
+            'id_pelaku' => auth()->id(),
             'laporan' => [
                 'id' => $this->laporan->id_laporan_kerusakan,
                 'nomor_tiket' => $this->laporan->nomor_tiket,

@@ -73,6 +73,11 @@
         </div>
     @endif
     {{ $aksi ?? '' }}
+    {{-- Hanya tampil di layar lebar dan bila daftarnya punya versi kartu; tandanya diatur js/tampilan.js. --}}
+    <div class="l-lihat" role="group" aria-label="Tampilan daftar">
+        <button type="button" data-lihat="tabel" aria-pressed="true"><x-ph name="list" />Tabel</button>
+        <button type="button" data-lihat="kartu" aria-pressed="false"><x-ph name="squares-four" />Kartu</button>
+    </div>
 </form>
 
 @if($jumlahTerpakai || $tabBawaan)

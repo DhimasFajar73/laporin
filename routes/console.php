@@ -20,3 +20,8 @@ Artisan::command('inspire', function () {
 Schedule::command('operator:auto-checkout')
     ->everyMinute()
     ->withoutOverlapping();
+
+// User yang tanggal keluarnya sudah tiba menjadi Nonaktif tanpa menunggu ia login.
+Schedule::command('user:nonaktifkan-keluar')
+    ->hourly()
+    ->withoutOverlapping();

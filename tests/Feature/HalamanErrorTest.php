@@ -148,4 +148,23 @@ class HalamanErrorTest extends TestCase
                 ->assertSee('class="rb3 utama"', false);
         }
     }
+
+    public function test_kode_lain_memakai_halaman_sendiri_tanpa_database(): void
+    {
+        $kueri = 0;
+        DB::listen(function () use (&$kueri) { $kueri++; });
+        $this->rute('/uji/besar', fn () => throw new \Illuminate\Http\Exceptions\PostTooLargeException('The POST data is too large.'));
+        $this->rute('/uji/berubah', fn () => abort(422, 'Status laporan telah berubah. Muat ulang halaman.'));
+
+        $this->post('/uji/besar')->assertStatus(413)
+            ->assertSee('Berkasnya kebesaran')->assertDontSee('POST data')->assertDontSee('/build/', false);
+        $this->get('/uji/berubah')->assertStatus(422)->assertSee('Status laporan telah berubah. Muat ulang halaman.');
+
+        foreach ([400, 405, 409, 413, 422, 502, 504] as $kode) {
+            $this->rute("/uji/lain/{$kode}", fn () => abort($kode));
+            $this->get("/uji/lain/{$kode}")->assertStatus($kode)
+                ->assertSee("aria-label=\"Kode {$kode}\"", false)->assertSee('class="rb3 utama"', false);
+        }
+        $this->assertSame(0, $kueri);
+    }
 }

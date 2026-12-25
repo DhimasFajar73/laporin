@@ -116,6 +116,25 @@ class ChatPushTest extends TestCase
         $this->assertStringEndsWith('/pesan?c=' . $this->chat, $satu['url']);
     }
 
+    public function test_typing_is_broadcast_to_others_only_and_never_stored_or_pushed(): void
+    {
+        $this->perangkat($this->leader);
+        Event::fake([ChatUpdated::class]);
+
+        $this->actingAs($this->operator)->postJson("/pesan/percakapan/{$this->chat}/mengetik")->assertNoContent();
+
+        Event::assertDispatchedTimes(ChatUpdated::class, 1);
+        Event::assertDispatched(ChatUpdated::class, fn ($event) => $event->aksi === 'typing'
+            && $event->recipientIds === [(int) $this->leader->id_user]
+            && $event->actorName === $this->operator->nama_user
+            && $event->preview === null);
+        Queue::assertNotPushed(SendChatPushJob::class);
+        $this->assertDatabaseCount('chat_messages', 0);
+
+        $this->actingAs($this->makeUser('Teknisi'))->postJson("/pesan/percakapan/{$this->chat}/mengetik")->assertForbidden();
+        Event::assertDispatchedTimes(ChatUpdated::class, 1);
+    }
+
     public function test_group_push_uses_the_group_name(): void
     {
         $grup = $this->actingAs($this->operator)

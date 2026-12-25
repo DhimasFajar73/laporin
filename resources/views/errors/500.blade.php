@@ -3,7 +3,7 @@
 @section('lampu', 'merah')
 
 @section('content')
-    <x-error.kartu kode="500" lampu="merah" judul="Aduh, servernya sedang sakit">
+    <x-error.kartu :kode="$kode ?? '500'" lampu="merah" judul="Aduh, servernya sedang sakit">
         Ini bukan kesalahan Anda. Kalau tadi sedang menyimpan sesuatu, cek dulu apakah sudah masuk sebelum mengirim ulang.
         <x-slot:catat>
             <div class="er-catat"><x-ph name="clock" /><span>Terjadi <b>{{ now('Asia/Jakarta')->locale('id')->isoFormat('D MMM YYYY, HH:mm') }} WIB</b>. Sebutkan waktu ini kalau melapor ke admin.</span></div>

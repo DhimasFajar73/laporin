@@ -20,7 +20,7 @@
         </fieldset>
 
         <div class="l-field">
-            <label class="l-label" for="tindakan">Tindakan yang Dilakukan <span>(opsional)</span></label>
+            <label class="l-label" for="tindakan">Tindakan yang Dilakukan <span>(wajib jika selesai)</span></label>
             <textarea class="l-in" id="tindakan" name="tindakan" rows="3" maxlength="1000" placeholder="Contoh: memeriksa kelistrikan, mengganti bearing">{{ old('tindakan') }}</textarea>
             <x-laporan.galat untuk="tindakan" />
         </div>
@@ -34,7 +34,7 @@
         <div class="l-fields">
             <div class="l-field">
                 <label class="l-label" for="waktu_mulai">Waktu Mulai</label>
-                <input class="l-in" type="datetime-local" id="waktu_mulai" name="waktu_mulai" value="{{ old('waktu_mulai', now()->format('Y-m-d\TH:i')) }}">
+                <input class="l-in" type="datetime-local" id="waktu_mulai" name="waktu_mulai" value="{{ old('waktu_mulai', ($laporan->mulaiPerbaikan() ?? now())->format('Y-m-d\TH:i')) }}">
                 <x-laporan.galat untuk="waktu_mulai" />
             </div>
             <div class="l-field">

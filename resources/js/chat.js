@@ -57,6 +57,7 @@ export function initChat() {
 
     window.Echo.private(`laporin.user.${userId}`).listen('.chat.updated', async (event) => {
         window.dispatchEvent(new CustomEvent('chat:updated', { detail: event }));
+        if (event.aksi === 'typing') return;
         await refreshBadge();
 
         if (bisu.includes(Number(event.conversation_id))) return;

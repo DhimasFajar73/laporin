@@ -11,6 +11,7 @@ use App\Models\Shift;
 use App\Models\User;
 use App\Models\VerifikasiLaporan;
 use App\Services\DashboardInsightService;
+use App\Services\MasaKerjaService;
 use App\Support\Formatter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -66,6 +67,8 @@ class DashboardController extends Controller
         // JIKA BUKAN LEADER, TAMPILKAN DATA MASTER GLOBAL
         if (!$isLeader) {
             if ($user->hasPermission('dashboard.user_stats')) {
+                app(MasaKerjaService::class)->nonaktifkanYangKeluar();
+
                 $userStats = [
                     'total_user' => User::count(),
                     'user_aktif' => User::where('status_aktif', true)->count(),

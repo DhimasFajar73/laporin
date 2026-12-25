@@ -4,7 +4,8 @@
 --}}
 @props(['kode', 'rupa' => $kode, 'kelas' => ''])
 @php
-    $r = (require resource_path('icons/robot.php'))[$rupa];
+    $semua = require resource_path('icons/robot.php');
+    $r = $semua[$rupa] ?? $semua[(int) $kode >= 500 ? '500' : '404'];
     $antena = $r['antena'] ?? '<path d="M180 142v-16" fill="none" stroke="#64748b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle class="bola" cx="180" cy="118" r="11"/><circle cx="176" cy="114" r="3.4" fill="#fff" opacity=".85"/>';
 @endphp
 <div class="rb3 {{ $kelas }}"><div class="miring"><div class="ayun">

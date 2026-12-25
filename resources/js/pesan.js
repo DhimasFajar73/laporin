@@ -25,6 +25,7 @@ let cari = '';
 let cocok = new Map();
 let putus = false;
 const utas = new Map();
+const mengetik = new Map(); // id percakapan => Map(id orang => { nama, habis })
 
 const ikon = (nama, tebal = 'regular') => $('#ikon-pesan').content.querySelector(`[data-ikon="${nama}:${tebal}"]`)?.outerHTML ?? '';
 const ubin = (nama, nada) => `<span class="d-ic ${nada}">${ikon(nama, 'duotone')}</span>`;
@@ -50,19 +51,42 @@ async function api(path, { method = 'GET', body, json } = {}) {
         aturPutus(true);
         throw new Error('Periksa koneksi, lalu coba lagi.');
     }
-    aturPutus(false);
 
-    const isi = await jawaban.json().catch(() => ({}));
-    if (jawaban.ok) return isi;
+    return periksa(jawaban.status, await jawaban.json().catch(() => ({})));
+}
+
+function periksa(status, isi) {
+    aturPutus(false);
+    if (status >= 200 && status < 300) return isi;
 
     const pesan = {
         401: 'Sesi Anda berakhir. Muat ulang halaman lalu masuk kembali.',
         413: 'Berkasnya terlalu besar untuk server.',
         419: 'Sesi Anda berakhir. Muat ulang halaman lalu masuk kembali.',
         429: 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.',
-    }[jawaban.status] ?? Object.values(isi.errors ?? {})[0]?.[0] ?? (jawaban.status < 500 && isi.message) ?? '';
-    throw Object.assign(new Error(pesan || 'Server sedang bermasalah. Coba lagi sebentar lagi.'), { status: jawaban.status });
+    }[status] ?? Object.values(isi.errors ?? {})[0]?.[0] ?? (status < 500 && isi.message) ?? '';
+    throw Object.assign(new Error(pesan || 'Server sedang bermasalah. Coba lagi sebentar lagi.'), { status });
 }
+
+/** Kirim berkas dengan kabar kemajuan (0 sampai 1). fetch() belum bisa melaporkannya. */
+const unggah = (path, body, maju) => new Promise((selesai, gagal) => {
+    const kirimBerkas = new XMLHttpRequest();
+    kirimBerkas.open('POST', dasar + path);
+    kirimBerkas.setRequestHeader('Accept', 'application/json');
+    kirimBerkas.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    kirimBerkas.setRequestHeader('X-CSRF-TOKEN', $('meta[name="csrf-token"]').content);
+    kirimBerkas.upload.addEventListener('progress', (event) => { if (event.lengthComputable) maju(event.loaded / event.total); });
+    kirimBerkas.addEventListener('error', () => {
+        aturPutus(true);
+        gagal(new Error('Periksa koneksi, lalu coba lagi.'));
+    });
+    kirimBerkas.addEventListener('load', () => {
+        let isi = {};
+        try { isi = JSON.parse(kirimBerkas.responseText); } catch { /* Bukan JSON: pesannya diambil dari status. */ }
+        try { selesai(periksa(kirimBerkas.status, isi)); } catch (galat) { gagal(galat); }
+    });
+    kirimBerkas.send(body);
+});
 
 function aturPutus(nilai) {
     if (putus === nilai) return;
@@ -394,7 +418,7 @@ function gambarKanan() {
     const t = utasAktif();
     kanan.innerHTML = `<header class="c-kepala"></header>
         <div class="c-putus" role="status" ${putus ? '' : 'hidden'}>${ikon('wifi-slash')}<span>Koneksi terputus. Pesan yang belum terkirim tetap tersimpan di sini.</span><button type="button" data-sambung>Coba lagi</button></div>
-        <div class="c-isi" data-lenis-prevent tabindex="0" aria-label="Isi pesan"><div class="c-dalam"><div class="c-muat"><i class="p-putar"></i></div></div></div>
+        <div class="c-isi" data-lenis-prevent tabindex="0" aria-label="Isi pesan"><div class="c-dalam"><div class="c-rangka" role="status" aria-label="Memuat pesan"><span class="sk" style="width:34%"></span><span class="sk aku" style="width:26%"></span><span class="sk aku" style="width:40%"></span><span class="sk" style="width:44%"></span></div></div></div>
         <button type="button" class="c-turun" hidden aria-label="Ke pesan terbaru">${ikon('arrow-down')}</button>
         <footer class="c-kaki">
             <div class="c-edit" hidden>${ikon('pencil-simple')}<span>Mengubah pesan</span><button type="button" data-batal-ubah-pesan>Batal</button></div>
@@ -422,6 +446,7 @@ function gambarKanan() {
         if (kotak.scrollTop < 120) muatLama();
     }, { passive: true });
     tulis.addEventListener('input', ukurIsian);
+    tulis.addEventListener('input', kabariMengetik);
     tulis.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && utasAktif()?.ubah) batalUbah();
         if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !LAYAR.matches) {
@@ -512,6 +537,7 @@ function gelembung(m, i, semua, t, grup, baru) {
         `<div class="c-gel ${m.dihapus ? 'hapus' : ''} ${foto && foto === m.lampiran.length && !m.isi ? 'polos' : ''}">`,
         grup && !aku && awal ? `<b class="c-siapa">${esc(m.sender)}</b>` : '',
         isi,
+        m.mengirim && m.berkas?.length ? `<div class="c-unggah" data-unggah="${m.kunci}" role="progressbar" aria-label="Mengunggah" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round((m.maju ?? 0) * 100)}"><i style="transform:scaleX(${m.maju ?? 0})"></i></div>` : '',
         ujung || m.diedit || m.mengirim || m.gagal ? `<small>${m.diedit ? 'Diedit, ' : ''}${jam(m.waktu)}${tandaKirim(m, t)}</small>` : '',
         '</div>',
         !m.dihapus && !m.kunci ? `<button type="button" class="c-opsi" data-opsi="${m.id}" aria-label="Pilihan pesan" aria-haspopup="menu">${ikon('dots-three-vertical')}</button>` : '',
@@ -537,6 +563,51 @@ function gambarPesan(baru = new Set()) {
     if (kotak.isiTerakhir === inti) return;
     kotak.isiTerakhir = inti;
     kotak.innerHTML = `<div class="c-dalam">${isi}</div>`;
+    gambarMengetik();
+}
+
+/* ---------- Sedang mengetik ---------- */
+let kabarTerakhir = 0;
+
+/** Paling sering sekali tiap 4 detik, dan hanya bila realtime tersambung. */
+function kabariMengetik() {
+    const t = utasAktif();
+    if (!$('#tulis').value.trim() || t?.ubah || Date.now() - kabarTerakhir < 4000) return;
+    if (window.Echo?.connector?.pusher?.connection?.state !== 'connected') return;
+    kabarTerakhir = Date.now();
+    // Hanya hiasan: bila gagal, percakapan tetap berjalan seperti biasa.
+    api(`/percakapan/${aktif}/mengetik`, { method: 'POST' }).catch(() => {});
+}
+
+function catatMengetik({ conversation_id: id, actor_id: siapa, actor_name: nama }) {
+    if (siapa === saya) return;
+    if (!mengetik.has(id)) mengetik.set(id, new Map());
+    mengetik.get(id).set(siapa, { nama, habis: Date.now() + 6000 });
+    if (id !== aktif) return;
+    gambarMengetik(true);
+    setTimeout(gambarMengetik, 6100);
+}
+
+function gambarMengetik(ikutTurun = false) {
+    const kotak = $('.c-isi', app);
+    const dalam = $('.c-dalam', kotak ?? app);
+    const c = chat(aktif);
+    if (!dalam || !c) return;
+    const orang = [...(mengetik.get(aktif)?.values() ?? [])].filter((o) => o.habis > Date.now());
+    let balon = $('.c-sedang', dalam);
+    if (!orang.length) return balon?.remove();
+
+    const nama = orang.map((o) => o.nama).join(', ');
+    if (balon?.dataset.siapa === nama) return;
+    const turun = jarakBawah(kotak) < DEKAT_BAWAH;
+    if (!balon) {
+        balon = document.createElement('div');
+        balon.className = 'c-baris awal ujung c-sedang';
+        dalam.append(balon);
+    }
+    balon.dataset.siapa = nama;
+    balon.innerHTML = `${c.type === 'group' ? '<span class="c-av mini"></span>' : ''}<div class="c-gel">${c.type === 'group' ? `<b class="c-siapa">${esc(nama)}</b>` : ''}<div class="c-ketik" role="img" aria-label="Sedang mengetik"><i></i><i></i><i></i></div></div>`;
+    if (ikutTurun && turun) keBawah(true);
 }
 
 /** Gambar ulang tanpa menggeser yang sedang dibaca; ikut turun bila memang di bawah. */
@@ -715,7 +786,8 @@ function pencarian(panel, ambil, gambar) {
     muat();
 }
 
-const MEMUAT = '<div class="c-muat"><i class="p-putar"></i></div>';
+const RANGKA_ORANG = '<div class="c-rangka-orang" aria-hidden="true"><span class="sk"></span><div><span class="sk" style="width:60%;height:14px"></span><span class="sk" style="width:85%;height:12px;margin-top:8px"></span></div></div>';
+const MEMUAT = `<span class="sr-only" role="status">Memuat</span>${RANGKA_ORANG.repeat(5)}`;
 
 function pilihLaporan() {
     const panel = openPanel('Pilih laporan', `${kotakCari('Cari nomor tiket atau mesin', 'Cari laporan')}<div data-hasil>${MEMUAT}</div>`, '', true);
@@ -774,7 +846,15 @@ async function kirimkan(id, t, pesan) {
     pesan.berkas.forEach((f) => body.append('files[]', f.asli));
 
     try {
-        const { data } = await api(`/percakapan/${id}/pesan`, { method: 'POST', body });
+        const alamat = `/percakapan/${id}/pesan`;
+        const { data } = pesan.berkas.length
+            ? await unggah(alamat, body, (maju) => {
+                pesan.maju = maju;
+                const bar = $(`[data-unggah="${pesan.kunci}"]`, app);
+                bar?.setAttribute('aria-valuenow', Math.round(maju * 100));
+                bar?.firstElementChild.style.setProperty('transform', `scaleX(${maju})`);
+            })
+            : await api(alamat, { method: 'POST', body });
         t.antre = t.antre.filter((p) => p !== pesan);
         gabung(t, [data]);
     } catch (galat) {
@@ -788,7 +868,7 @@ async function kirimkan(id, t, pesan) {
 async function kirimUlang(pesan) {
     const id = aktif;
     const t = utasAktif();
-    Object.assign(pesan, { gagal: '', mengirim: true });
+    Object.assign(pesan, { gagal: '', mengirim: true, maju: 0 });
     segarkanPesan();
 
     // Jawaban server bisa hilang walau pesannya sudah tersimpan; jangan sampai terkirim dua kali.
@@ -1154,7 +1234,13 @@ export async function initPesan() {
     initSeret($('.c-kanan', app));
     initKeyboard($('.c-kanan', app));
     $('.c-atas input', app).addEventListener('input', ({ target }) => saring(target.value));
-    window.addEventListener('chat:updated', sinkron);
+    window.addEventListener('chat:updated', ({ detail }) => {
+        if (detail?.aksi === 'typing') return catatMengetik(detail);
+        // Pesannya sudah datang, jadi titik mengetiknya dihapus.
+        mengetik.get(detail?.conversation_id)?.delete(detail.actor_id);
+        gambarMengetik();
+        sinkron();
+    });
     window.addEventListener('online', sinkron);
     // Notifikasi browser diklik saat halaman ini sudah terbuka (lihat public/sw.js).
     navigator.serviceWorker?.addEventListener('message', async ({ data }) => {

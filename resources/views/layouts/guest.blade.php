@@ -5,6 +5,7 @@
     {{-- interactive-widget: keyboard HP mengecilkan halaman. Tanpa ini Chrome Android menyisakan ruang kosong di atas keyboard. --}}
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @include('partials.tampilan')
     <title>@yield('title', 'Login - LaporIN')</title>
 
     {{-- ============================================ --}}

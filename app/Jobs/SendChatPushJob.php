@@ -81,7 +81,7 @@ class SendChatPushJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
         $conversation = ChatConversation::find($this->conversationId);
         $user = $subscription?->user;
 
-        if (!$user?->status_aktif || !$conversation || !$webPush->isConfigured()) {
+        if (!$user?->isActive() || !$conversation || !$webPush->isConfigured()) {
             return;
         }
 

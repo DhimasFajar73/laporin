@@ -7,6 +7,7 @@ use App\Models\LineProduksi;
 use App\Models\Mesin;
 use App\Support\AuditLogger;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
 
@@ -349,8 +350,26 @@ class MesinController extends Controller
          * Soft delete:
          * Data tidak dihapus permanen dari database.
          * Laravel mengisi kolom deleted_at.
+         *
+         * Mesin dikunci seperti saat laporan dibuat, supaya laporan baru
+         * tidak masuk tepat ketika mesinnya diarsipkan.
          */
-        $mesin->delete();
+        $diarsipkan = DB::transaction(function () use ($mesin) {
+            Mesin::whereKey($mesin->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($mesin->laporan()->masihBerjalan()->exists()) {
+                return false;
+            }
+
+            return (bool) $mesin->delete();
+        });
+
+        if (!$diarsipkan) {
+            return back()->with(
+                'error',
+                "{$mesin->nama_mesin} masih punya laporan kerusakan yang belum selesai. Selesaikan laporannya dulu, baru arsipkan mesin."
+            );
+        }
 
         /*
          * Ambil kondisi data setelah diarsipkan.

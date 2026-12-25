@@ -33,15 +33,20 @@
 
         <template id="panel-sandi" data-judul="Password sementara">
             <div>
-                <ul class="u-sandi">
-                    @foreach($passwordSementara as $item)
-                        <li>
-                            <span><b>{{ $item['nama_user'] }}</b><small>{{ $item['nik'] }}</small></span>
-                            <code>{{ $item['password'] }}</code>
-                            <button type="button" class="l-btn sm" data-salin="{{ $item['password'] }}" aria-label="Salin password {{ $item['nama_user'] }}"><x-ph name="copy" /><span>Salin</span></button>
-                        </li>
-                    @endforeach
-                </ul>
+                <table class="u-tabel">
+                    <thead><tr><th scope="col">NIK</th><th scope="col">Nama</th><th scope="col">Password</th><th scope="col"><span class="sr-only">Salin</span></th></tr></thead>
+                    <tbody>
+                        @foreach($passwordSementara as $item)
+                            <tr data-sandi="{{ json_encode([$item['nik'], $item['nama_user'], $item['password']]) }}">
+                                <td>{{ $item['nik'] }}</td>
+                                <td>{{ $item['nama_user'] }}</td>
+                                <td><code>{{ $item['password'] }}</code></td>
+                                <td><button type="button" class="l-btn sm" data-salin-sandi="satu" aria-label="Salin data {{ $item['nama_user'] }}"><x-ph name="copy" /><span>Salin</span></button></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+                <p class="u-ket">Tempel ke Excel, Word, atau email: langsung jadi tabel. Di WhatsApp: NIK, nama, dan password tersusun per baris.</p>
                 <p class="u-ket">User diminta menggantinya saat pertama login. Hapus daftar ini setelah semua password dibagikan.</p>
             </div>
             <footer>
@@ -51,7 +56,7 @@
                         <button type="submit" class="l-btn">Hapus daftar</button>
                     </form>
                 @endif
-                <button type="button" class="l-btn dark" data-salin="{{ $passwordSementara->map(fn ($item) => "{$item['nik']}\t{$item['nama_user']}\t{$item['password']}")->implode("\n") }}"><x-ph name="copy" /><span>Salin semua</span></button>
+                <button type="button" class="l-btn dark" data-salin-sandi="semua"><x-ph name="copy" /><span>Salin semua</span></button>
             </footer>
         </template>
     @endif

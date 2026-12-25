@@ -501,6 +501,7 @@ class TeknisiGlobalQueueTest extends TestCase
         $this->actingAs($this->teknisiLineA)
             ->post(route('teknisi.laporan.update', $reportB), [
                 'status_pekerjaan' => 'selesai',
+                'tindakan' => 'Perbaikan selesai.',
             ])
             ->assertStatus(422);
 

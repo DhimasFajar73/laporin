@@ -238,7 +238,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | FR-AUTH-02 | Opsi **Ingat saya** | P1 | Ada | Menggunakan remember token Laravel. |
 | FR-AUTH-03 | Tolak akun nonaktif | P0 | Ada | Pesan jelas; tidak membuat sesi. |
 | FR-AUTH-04 | Nonaktifkan akun otomatis bila tanggal keluar telah lewat | P1 | Ada | `deactivateIfEmploymentExpired()` dipanggil saat login dan dicatat ke audit. |
-| FR-AUTH-05 | Paksa ganti password bila `wajib_ganti_password` | P1 | Ada | Dialihkan ke halaman ganti password setelah login. |
+| FR-AUTH-05 | Paksa ganti password bila `wajib_ganti_password` | P1 | Ada | Semua halaman dialihkan ke halaman ganti password sampai password diganti. |
 | FR-AUTH-06 | Batasi percobaan login | P0 | Ada | Maksimal 5 percobaan per menit per pasangan NIK dan IP; halaman menampilkan hitung mundur. |
 | FR-AUTH-07 | Logout aman | P0 | Ada | Sesi diinvalidasi dan token diperbarui. |
 | FR-AUTH-08 | Konfirmasi ulang password untuk aksi sensitif | P1 | Ada | Popup konfirmasi, berlaku 15 menit, terkunci 60 detik setelah 3 kali salah. |
@@ -286,7 +286,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | FR-VER-03 | Setujui laporan | P0 | Ada | Wajib menetapkan urgensi final; status `disetujui_leader`. |
 | FR-VER-04 | Tolak laporan | P0 | Ada | Wajib catatan; status `ditolak_leader`; urgensi tidak berubah. |
 | FR-VER-05 | Notifikasi hasil verifikasi | P0 | Ada | Pelapor selalu diberi notifikasi; saat disetujui, semua teknisi terkait diberi notifikasi antrean. |
-| FR-VER-06 | Verifikasi akhir | P0 | Ada | Dari `menunggu_verifikasi_selesai`; setujui → `selesai`, tolak → `perbaikan_ulang`. |
+| FR-VER-06 | Verifikasi akhir | P0 | Ada | Dari `menunggu_verifikasi_selesai`; setujui → `selesai`, tolak → `perbaikan_ulang`. Dilakukan Leader yang menyetujui verifikasi awal; semua Leader di line laporan boleh menggantikan bila ia nonaktif, keluar, ganti role, atau pindah dari line itu. |
 | FR-VER-07 | Ubah urgensi | P1 | Ada | Dapat dilakukan Leader pada laporan di line-nya. |
 | FR-VER-08 | Riwayat verifikasi | P1 | Ada | Hanya laporan yang pernah diverifikasi Leader yang login; filter jenis verifikasi. |
 | FR-VER-09 | Pengalihan teknisi | P1 | Ada | Lihat FR-HAND. |
@@ -299,7 +299,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | FR-FIX-01 | Antrean teknisi | P0 | Ada | Menampilkan tiket sesuai line penempatan dan/atau yang ditangani; filter dan sort prioritas. |
 | FR-FIX-02 | Ambil tiket | P0 | Ada | Hanya status `disetujui_leader`; wajib password akun; tiket belum boleh punya teknisi aktif. |
 | FR-FIX-03 | Kunci kepemilikan tiket | P0 | Ada | Setelah diambil, `id_teknisi_aktif` diisi; teknisi lain tidak dapat memperbarui (403). |
-| FR-FIX-04 | Update pekerjaan | P0 | Ada | Field: status pekerjaan, tindakan, sparepart, waktu mulai/selesai, catatan. |
+| FR-FIX-04 | Update pekerjaan | P0 | Ada | Field: status pekerjaan, tindakan, sparepart, waktu mulai/selesai, catatan. Tindakan wajib saat status Selesai. |
 | FR-FIX-05 | Validasi waktu | P1 | Ada | Waktu selesai tidak boleh lebih awal dari waktu mulai. |
 | FR-FIX-06 | Status pekerjaan | P0 | Ada | `pending`, `dalam_pengecekan`, `menunggu_sparepart`, `sedang_diperbaiki`, `selesai`. |
 | FR-FIX-07 | Selesai → verifikasi akhir | P0 | Ada | Status pekerjaan `selesai` dipetakan ke `menunggu_verifikasi_selesai`. |
@@ -323,8 +323,8 @@ Operator                 Leader Area              Teknisi                 Leader
 | ID | Kebutuhan | Prioritas | Status | Catatan / kriteria penerimaan |
 |---|---|---|---|---|
 | FR-MACH-01 | Daftar mesin | P0 | Ada | Filter pencarian (kode/nama/line) dan kondisi; pagination dengan go-to-page. |
-| FR-MACH-02 | Tambah/edit mesin | P0 | Ada | Kode mesin unik, nama, line, kondisi, tanggal instalasi. |
-| FR-MACH-03 | Arsip dan pulihkan mesin | P1 | Ada | Arsip memerlukan `mesin.delete`; daftar arsip dapat dipulihkan. |
+| FR-MACH-02 | Tambah/edit mesin | P0 | Ada | Kode mesin unik, nama, line, kondisi, tanggal instalasi. Kondisi juga mengikuti laporan: disetujui → Rusak Berat (urgensi tinggi/kritis) atau Rusak Ringan (rendah/sedang), selesai → Baik. |
+| FR-MACH-03 | Arsip dan pulihkan mesin | P1 | Ada | Arsip memerlukan `mesin.delete`; daftar arsip dapat dipulihkan. Mesin dengan laporan yang belum selesai tidak bisa diarsipkan. |
 | FR-MACH-04 | QR otomatis | P0 | Ada | Setiap mesin baru memperoleh `qr_token` UUID bila belum ada. |
 | FR-MACH-05 | Tampilkan dan unduh QR | P1 | Ada | Gambar QR dirender di halaman edit; tersedia **Unduh PNG** dan **Cetak QR**. |
 | FR-MACH-06 | Regenerasi QR | P1 | Ada | Token baru dibuat; QR lama tidak berlaku; ada konfirmasi. |

@@ -130,15 +130,16 @@
                         @php
                             $tombol = $aksi ? $aksi($item) : null;
                             $kode = Formatter::kodeMesin($item->mesin?->kode_mesin, $item->id_line_produksi);
+                            $status = Formatter::statusLaporanBadge($item->status_laporan);
                             $shift = $shifts[$item->id_laporan_kerusakan] ?? null;
                             $durasi = in_array('durasi', $kolom, true) ? $item->durasiPenyelesaian() : null;
                             $hasil = in_array('hasil', $kolom, true)
                                 ? array_filter(['Verifikasi Awal' => $item->verifikasiAwal, 'Verifikasi Akhir' => $item->verifikasiAkhir])
                                 : [];
                         @endphp
-                        <li class="l-rc" data-href="{{ $detail($item) }}">
+                        <li class="l-rc" data-href="{{ $detail($item) }}" data-s style="--lt:{{ $status['latar'] }};--st:{{ $status['hex'] }}">
                             <div class="l-rc-top">
-                                <x-status-tag :badge="Formatter::statusLaporanBadge($item->status_laporan)" />
+                                <x-status-tag :badge="$status" />
                                 <time datetime="{{ $item->tanggal_lapor?->toIso8601String() }}">{{ Formatter::tanggal($item->tanggal_lapor, false) }}</time>
                             </div>
                             <h3><a href="{{ $detail($item) }}">{{ $item->deskripsi_kerusakan ?: '-' }}</a></h3>

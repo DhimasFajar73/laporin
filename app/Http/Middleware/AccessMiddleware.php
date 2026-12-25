@@ -25,20 +25,7 @@ class AccessMiddleware
         | Tanggal keluar adalah hari pertama user tidak boleh mengakses sistem.
         */
 
-        $tanggalKeluar = $user->tanggal_berakhir_join?->toDateString();
-
-        if (
-            $user->status_aktif &&
-            $tanggalKeluar &&
-            $tanggalKeluar <= now()->toDateString()
-        ) {
-            $user->status_aktif = false;
-            $user->tanggal_nonaktif = now()->toDateString();
-            $user->alasan_nonaktif = $user->alasan_nonaktif
-                ?: 'Masa kerja berakhir sesuai tanggal keluar.';
-
-            $user->save();
-        }
+        $user->deactivateIfEmploymentExpired();
 
         /*
         |--------------------------------------------------------------------------
@@ -72,7 +59,33 @@ class AccessMiddleware
 
         /*
         |--------------------------------------------------------------------------
-        | 3. Jika Tidak Ada Permission, Lanjutkan
+        | 3. Password Sementara Wajib Diganti
+        |--------------------------------------------------------------------------
+        | Sampai password diganti, hanya halaman ganti password yang terbuka.
+        | Logout berada di luar middleware ini sehingga tetap bisa dipakai.
+        */
+
+        if (
+            $user->wajib_ganti_password &&
+            !$request->routeIs('profile.password', 'profile.password.update')
+        ) {
+            $pesan = 'Silakan ganti password Anda terlebih dahulu.';
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $pesan,
+                ], 403);
+            }
+
+            return redirect()
+                ->route('profile.password')
+                ->with('warning', $pesan);
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | 4. Jika Tidak Ada Permission, Lanjutkan
         |--------------------------------------------------------------------------
         | Berguna ketika middleware dipasang pada seluruh route auth.
         */
@@ -83,7 +96,7 @@ class AccessMiddleware
 
         /*
         |--------------------------------------------------------------------------
-        | 4. Pemeriksaan Permission yang Sudah Ada
+        | 5. Pemeriksaan Permission yang Sudah Ada
         |--------------------------------------------------------------------------
         */
 

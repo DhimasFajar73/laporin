@@ -266,7 +266,7 @@ Palet grafik konsisten untuk kategori:
 #0ea5e9  sky
 ```
 
-Tipe grafik yang dipakai: **line** (tren), **bar** (distribusi/peringkat), **doughnut** (proporsi). Library: Chart.js 4.
+Tipe grafik yang dipakai: **line** (tren), **bar** (distribusi/peringkat), **doughnut** (proporsi). Digambar sendiri sebagai HTML dan SVG oleh `resources/js/grafik.js`, tanpa pustaka.
 
 ---
 
@@ -522,7 +522,7 @@ Hints 12 px slate-500
 
 **Form perbaikan teknisi:**
 
-- Status pekerjaan, tindakan, sparepart, waktu mulai/selesai, catatan.
+- Status pekerjaan, tindakan (wajib jika Selesai), sparepart, waktu mulai/selesai, catatan. Waktu mulai terisi sejak laporan diambil, atau sejak Leader meminta perbaikan ulang.
 - Peringatan visual untuk status `pending` (lihat catatan implementasi).
 
 ### 7.7 Tabel
@@ -536,9 +536,8 @@ Daftar laporan, mesin, dan user tidak memakai `.table-standard`, melainkan `.l-t
 - Sel: 14 px, padding `py-3.5 px-4`, `whitespace-nowrap` untuk kolom pendek.
 - Kolom aksi rata kanan; header aksi memakai `text-right`.
 - Empty state di dalam `<td colspan>` berupa ikon + teks + CTA.
-- Pagination: tombol halaman `rounded-xl`, halaman aktif gelap; halaman nonaktif `disabled`.
-- Halaman mesin menyediakan **go-to-page**.
-- Notifikasi memakai pagination bawaan Laravel.
+- Pagination: lihat 7.15.
+- Daftar bisa ditampilkan sebagai Tabel atau Kartu. Pilihannya diingat di perangkat; di HP selalu kartu.
 
 ### 7.8 Alert
 
@@ -602,7 +601,7 @@ Komponen `x-avatar`:
 
 ### 7.13 Grafik
 
-- Chart.js dimuat global lewat `resources/js/app.js`; grafik dashboard dibuat `resources/js/dashboard.js` dari atribut `data-*` pada canvas.
+- Grafik dibuat `resources/js/grafik.js` dari atribut `data-*` pada `<div>`; gayanya di `resources/css/grafik.css`.
 - Grafik proporsi di dashboard berbentuk donat dengan total di tengah dan legenda teks berisi jumlah serta persentase.
 - Canvas berada dalam container dengan tinggi tetap (250–300 px).
 - Sumbu dan grid memakai warna slate muda.
@@ -623,7 +622,7 @@ Komponen `x-avatar`:
 ### 7.15 Pagination
 
 - Halaman notifikasi memakai pagination bawaan Laravel (`$notifications->links()`), sehingga tampil dengan gaya Tailwind default.
-- Sebagian besar halaman daftar memakai pagination kustom: tombol sebelumnya/berikutnya dan input lompat halaman. Navigasi disembunyikan jika hanya ada satu halaman.
+- Halaman daftar memakai `components/laporan/halaman`: panah, paling banyak lima nomor di sekitar halaman yang terbuka, dan isian "Ke halaman". Navigasi disembunyikan jika hanya ada satu halaman.
 - Partial lama `pagination.simple` (tombol `‹`/`›`) sudah tidak dipakai dan dihapus saat perapian.
 
 ### 7.16 Panel QR dan scanner
@@ -658,16 +657,33 @@ Tindakan berisiko meminta password di dialog yang sama, supaya komputer yang dit
 
 ### 7.18 Halaman error
 
-- **Kode:** 403, 404, 419, 429, 500, 503. Robot maskot 3D dengan ekspresi berbeda per kode, angka 3D, dan pemandangan pabrik.
+- **Kode:** 403, 404, 419, 429, 500, 503, ditambah `4xx` dan `5xx` untuk kode lainnya. Robot maskot 3D dengan ekspresi berbeda per kode, angka 3D, dan pemandangan pabrik.
 - **Warna:** biru 404 dan 503, kuning 403, 419, dan 429, merah 500. Hijau saat hitung mundur 429 selesai.
 - **Di dalam aplikasi** (sidebar dan header tetap ada): 403 dan 404 bagi user aktif yang sudah login. Selain itu berdiri sendiri lewat `layouts/error`.
-- **Tanpa database dan tanpa build:** 419, 429, 500, dan 503 tidak boleh menyentuh database atau Vite. CSS dan JS-nya ditanam langsung di halaman dari `resources/css/error.css` dan `resources/js/error.js`.
+- **Tanpa database dan tanpa build:** 419, 429, 500, 503, `4xx`, dan `5xx` tidak boleh menyentuh database atau Vite. CSS dan JS-nya ditanam langsung di halaman dari `resources/css/error.css` dan `resources/js/error.js`.
 - **Pesan khusus** dari `abort(403, '...')` dan `abort(404, '...')` ditampilkan. Pesan teknis framework disembunyikan.
 - **Coba lagi** setelah mengirim form kembali ke halaman formnya, tidak mengirim ulang isian.
 - 429 menghitung mundur sesuai `Retry-After`; 503 mengecek ulang tiap 30 detik; 500 menampilkan waktu kejadian dalam WIB.
 - **Animasi robot** hanya pada pembungkus `<div>`. `translate`, `rotate`, atau `scale` langsung pada `<svg>` dihitung CPU dan membuat HP berat.
 
 ---
+
+### 7.19 Panel Tampilan
+
+Tiap orang bisa mengatur tampilannya sendiri lewat tab di tepi kanan (desktop) atau Menu (HP). Pilihan disimpan di perangkat dengan kunci `laporin:*`, bukan di akun.
+
+| Pilihan | Isi | Bawaan |
+|---|---|---|
+| Tema | Terang, Gelap, Ikuti perangkat | Terang |
+| Ukuran teks | Normal, Besar, Terbesar | Normal |
+| Latar halaman | Gradasi, Arsir | Gradasi |
+| Animasi | Nyala, Kurangi | Nyala |
+| Bahasa | Indonesia, English | Indonesia |
+| Jam dunia | Satu kota di samping WIB | Tidak ada |
+
+- **Mode gelap** dihitung saat build oleh `vite-gelap.js` dari warna mode terang, jadi tulis gaya seperti biasa. Bila hasilnya kurang pas, tambahkan pengecualian di `tampilan.css`. Saat dicetak, halaman selalu terang.
+- **Bahasa Inggris** menerjemahkan teks di browser memakai `kamus-en.json`. Teks baru di aplikasi perlu ditambahkan ke kamus itu; `{}` mewakili angka atau nama. Beri `data-asli` pada elemen yang berisi ketikan pengguna. Excel, PDF, dan notifikasi di luar aplikasi tetap berbahasa Indonesia.
+- Laporan dan shift selalu memakai WIB, apa pun jam dunia yang dipilih.
 
 ## 8. Motion dan Micro-interaction
 
@@ -758,7 +774,7 @@ Yang perlu diperhatikan:
 - Sebagian teks sekunder `slate-400` di atas putih berpotensi rendah kontras untuk body text; sebaiknya hanya untuk metadata.
 - Konfirmasi native tidak dapat diberi gaya, tetapi tetap accessible.
 - Beberapa tombol ikon di tabel mengandalkan tooltip `title`; pastikan tetap memiliki label.
-- Grafik Chart.js memerlukan ringkasan teks alternatif bila data penting.
+- Grafik memerlukan ringkasan teks alternatif bila data penting.
 
 ---
 
@@ -878,7 +894,7 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 - Filter search, gedung, line, status, sort (prioritas/status/urgensi/terbaru).
 - Tabel laporan line Leader.
 - Detail dengan form setujui/tolak dan catatan.
-- Verifikasi akhir dari status `menunggu_verifikasi_selesai`.
+- Verifikasi akhir dari status `menunggu_verifikasi_selesai`; form tampil hanya untuk Leader yang berhak (`LaporanKerusakan::bisaDiverifikasiAkhirOleh`).
 
 ### 11.8 Riwayat Verifikasi
 
@@ -1007,7 +1023,7 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 ### 11.19 Error
 
 - Lihat 7.18. Alamat yang tidak dikenal ditangkap `Route::fallback` di `routes/web.php`, supaya 404 tampil di dalam aplikasi.
-- Kode lain (misalnya 405, 413, 422) masih memakai halaman bawaan Laravel.
+- Kode lain memakai `errors/4xx.blade.php` (kalimat khusus untuk 405, 409, 413, dan 422) dan `errors/5xx.blade.php`.
 
 ---
 
@@ -1025,7 +1041,12 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 | Animasi dan scroll halus | `resources/css/gerak.css`, `resources/js/gerak.js`; landing dan halaman lama: `resources/views/partials/motion.blade.php` |
 | Toast realtime dan refresh statistik | `resources/js/app.js` |
 | Komponen avatar | `resources/views/components/avatar.blade.php` |
-| Pagination sederhana | `resources/views/pagination/simple.blade.php` |
+| Nomor halaman | `resources/views/components/laporan/halaman.blade.php`, `resources/css/bentuk.css` |
+| Grafik | `resources/js/grafik.js`, `resources/css/grafik.css` |
+| Kalender, pemilih jam, dan jam dunia | `resources/js/pemilih.js`, `resources/js/jam-dunia.js`, `resources/css/pemilih.css` |
+| Panel Tampilan | `resources/js/tampilan.js`, `resources/css/tampilan.css`, `resources/views/partials/tampilan.blade.php` |
+| Mode gelap | `vite-gelap.js`; pengecualian di `resources/css/tampilan.css`; halaman error di `resources/css/error.css` |
+| Bahasa Inggris | `resources/js/bahasa.js`, `resources/js/kamus-en.json`; halaman error di `resources/js/error.js` |
 | Komponen kartu dan label dashboard | `resources/views/components/{hot-card,stat-card,status-tag}.blade.php` |
 | Warna status/kondisi/urgensi/role | `app/Support/Formatter.php` |
 | Dashboard | `resources/views/dashboard/dynamic.blade.php`, `resources/views/dashboard/partials/*`, `resources/css/dashboard.css`, `resources/js/dashboard.js` |

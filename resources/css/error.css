@@ -96,6 +96,32 @@
 }
 @media (max-height: 700px) and (max-width: 860px) { .er-panel, .er-luar .er-panel { height: 214px; } .er-luar { padding-block: 18px; } }
 
+/* ---------- Mode gelap: berkas ini tidak dibangun Vite, jadi ditulis sendiri ---------- */
+.er-logo .gelap { display: none; }
+@media screen {
+    :root[data-tema=gelap] { color-scheme: dark; }
+    :root[data-tema=gelap] :is(.er, .er-luar) { --langit1: #0f1d38; --langit2: #1b2c4d; --jauh: #1c355f; --dekat: #26467a; --lantai: #315a99; }
+    :root[data-tema=gelap] :is(.er, .er-luar)[data-lampu=merah] { --langit1: #2a0f18; --langit2: #3f1a24; --jauh: #55222e; --dekat: #6d2b39; --lantai: #8a3645; }
+    :root[data-tema=gelap] :is(.er, .er-luar)[data-lampu=kuning] { --langit1: #261a07; --langit2: #3a2a0f; --jauh: #503a14; --dekat: #694b17; --lantai: #865f1a; }
+    :root[data-tema=gelap] :is(.er, .er-luar)[data-lampu=hijau] { --langit1: #14210a; --langit2: #213310; --jauh: #2f4716; --dekat: #3e5d1b; --lantai: #507821; }
+    :root[data-tema=gelap] .latar .awan { opacity: .1; }
+    :root[data-tema=gelap] .er { background: #162036; color: #e8eef7; }
+    :root[data-tema=gelap] .er p { color: #b3c0d4; }
+    :root[data-tema=gelap] .er-catat { background: #212e49; color: #d3dceb; }
+    :root[data-tema=gelap] .er-catat b { color: #e8eef7; }
+    :root[data-tema=gelap] .er-btn { background: #212e49; color: #e8eef7; }
+    :root[data-tema=gelap] .er-btn:hover { background: #2c3b59; }
+    :root[data-tema=gelap] .er-btn.gelap { background: #a3e635; color: #0f172a; }
+    :root[data-tema=gelap] .er-btn.gelap:hover { background: #bef264; }
+    :root[data-tema=gelap] :is(.er-btn, .er-logo):focus-visible { outline-color: #a9b8cf; }
+    :root[data-tema=gelap] .er-luar .er { background: none; }
+    :root[data-tema=gelap] .er-luar .er-isi { background: #162036; }
+    :root[data-tema=gelap] .er-luar small { color: #d3dceb; }
+    :root[data-tema=gelap] .er-logo .terang { display: none; }
+    :root[data-tema=gelap] .er-logo .gelap { display: block; }
+}
+
 /* Perangkat dengan memori kecil: latarnya diam, robotnya tetap bergerak. */
 .hemat .latar * { animation-play-state: paused; }
+[data-gerak=kurang] :is(.er *, .latar *) { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .er *, .latar * { animation: none !important; transition: none !important; } }

@@ -2,7 +2,7 @@
 /* USERS: password, penempatan line, import Excel, dan          */
 /* Pengaturan NIK. Pengiriman form memakai js/laporan.js.       */
 /* ============================================================ */
-import { $, $$, confirmDialog, CONFIRMATIONS, openPanel, RULES, text, toast } from './laporan';
+import { $, $$, confirmDialog, CONFIRMATIONS, esc, openPanel, RULES, text, toast } from './laporan';
 import { BERISIKO } from './sandi';
 
 const pad = (number) => String(number).padStart(2, '0');
@@ -151,7 +151,7 @@ Object.assign(BERISIKO, {
 
         return role.disabled || role.value === form.dataset.role ? null : {
             title: `Ganti role ${form.dataset.nama}?`,
-            body: `Menjadi ${role.selectedOptions[0].text}. Menu dan izinnya langsung berubah.`,
+            body: `Menjadi ${role.selectedOptions[0].text}. Menu dan izinnya langsung berubah. Kalau tugasnya berbeda, penempatan line yang sekarang ditutup.`,
             button: 'Ganti role',
         };
     },
@@ -248,25 +248,61 @@ function showPanel(template) {
     panel.dispatchEvent(new Event('panel:dibuka', { bubbles: true }));
 }
 
-async function copy(button) {
+/** Sel tabel untuk Excel, Word, dan email. mso-number-format menjaga NIK tetap teks di Excel. */
+const cell = (value, tag = 'td') => `<${tag} style="border:1px solid #cbd5e1;padding:6px 12px;text-align:left;mso-number-format:'\\@'${tag === 'th' ? ';background:#0f172a;color:#ffffff' : ''}">${esc(value)}</${tag}>`;
+
+/** Salin sebagai tabel sekaligus teks berlabel; aplikasi tujuan memilih bentuk yang didukungnya. */
+async function copyTable(columns, rows, heading) {
+    const html = `<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:11pt">${heading ? `<tr>${columns.map((name) => cell(name, 'th')).join('')}</tr>` : ''}${rows.map((row) => `<tr>${row.map((value) => cell(value)).join('')}</tr>`).join('')}</table>`;
+    const text = rows.map((row) => row.map((value, i) => `${columns[i]}: ${value}`).join('\n')).join('\n\n');
+
     try {
-        await navigator.clipboard.writeText(button.dataset.salin);
-    } catch {
-        return toast('Tidak bisa menyalin', 'Browser memblokir. Tandai teksnya lalu salin manual.');
-    }
+        await navigator.clipboard.write([new ClipboardItem({
+            'text/html': new Blob([html], { type: 'text/html' }),
+            'text/plain': new Blob([text], { type: 'text/plain' }),
+        })]);
+
+        return true;
+    } catch { /* Clipboard API hanya ada di HTTPS dan localhost. */ }
+
+    let copied = false;
+    const fill = (event) => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        event.clipboardData.setData('text/html', html);
+        event.clipboardData.setData('text/plain', text);
+        copied = true;
+    };
+    document.addEventListener('copy', fill, true);
+    document.execCommand('copy');
+    document.removeEventListener('copy', fill, true);
+
+    return copied;
+}
+
+async function copyPasswords(button) {
+    const one = button.dataset.salinSandi === 'satu';
+    const rows = one ? [button.closest('tr')] : $$('[data-sandi]', button.closest('dialog'));
+    const copied = await copyTable(['NIK', 'Nama', 'Password'], rows.map((row) => JSON.parse(row.dataset.sandi)), !one);
+    if (!copied) return toast('Tidak bisa menyalin', 'Browser memblokir. Tandai teksnya lalu salin manual.');
 
     const label = $('span', button);
     button.dataset.label ??= label.textContent;
     label.textContent = 'Tersalin';
-    setTimeout(() => { label.textContent = button.dataset.label; }, 1800);
+    button.classList.add('u-tersalin');
+    clearTimeout(button.resetTimer);
+    button.resetTimer = setTimeout(() => {
+        label.textContent = button.dataset.label;
+        button.classList.remove('u-tersalin');
+    }, 1800);
 }
 
 function initPanels() {
     document.addEventListener('click', (event) => {
         const open = event.target.closest('[data-buka-panel]');
-        const copyButton = event.target.closest('[data-salin]');
+        const copyButton = event.target.closest('[data-salin-sandi]');
         if (open) showPanel(document.getElementById(open.dataset.bukaPanel));
-        else if (copyButton) copy(copyButton);
+        else if (copyButton) copyPasswords(copyButton);
     });
 
     document.addEventListener('input', ({ target }) => {

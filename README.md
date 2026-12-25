@@ -69,7 +69,7 @@ Dokumen pendukung:
 | Bahasa | PHP 8.2+ |
 | Database | MySQL / MariaDB (beberapa query memakai fungsi khas MySQL) |
 | Frontend | Blade, Tailwind CSS 4, Vite, Alpine.js |
-| Grafik | Chart.js |
+| Grafik | HTML dan SVG sendiri, tanpa pustaka |
 | PDF | barryvdh/laravel-dompdf |
 | Excel | maatwebsite/excel |
 | Realtime | Laravel Reverb + Laravel Echo |
@@ -152,7 +152,9 @@ Pada server produksi, gunakan cron:
 * * * * * cd /path/to/laporin && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-Perintah yang dijadwalkan adalah `php artisan operator:auto-checkout` (tersedia juga opsi `--dry-run`). Aplikasi tetap menutup sesi yang melewati toleransi secara *lazy* saat halaman operator diakses, sehingga akses data mesin tidak bergantung sepenuhnya pada scheduler.
+Tiap jam scheduler juga menjalankan `php artisan user:nonaktifkan-keluar`, yang menonaktifkan user yang tanggal keluarnya sudah tiba. Tanpa scheduler, hal yang sama terjadi saat daftar Users atau dashboard Data Entry dibuka.
+
+Check out otomatis dijalankan oleh `php artisan operator:auto-checkout` (tersedia juga opsi `--dry-run`). Aplikasi tetap menutup sesi yang melewati toleransi secara *lazy* saat halaman operator diakses, sehingga akses data mesin tidak bergantung sepenuhnya pada scheduler.
 
 Untuk realtime dengan Reverb:
 
@@ -336,7 +338,7 @@ Operator memilih urgensi saat membuat laporan. Leader Area dapat mengubahnya saa
 | `rusak_berat` | Rusak Berat |
 | `maintenance` | Maintenance |
 
-Kondisi mesin diubah manual oleh Maintenance Support. Perubahan status laporan **tidak** otomatis mengubah kondisi mesin.
+Kondisi mesin mengikuti laporan kerusakan: saat Leader menyetujui laporan menjadi `rusak_berat` (urgensi tinggi/kritis) atau `rusak_ringan` (rendah/sedang), dan kembali `baik` saat laporan selesai. Maintenance Support tetap bisa mengubahnya manual.
 
 ---
 
@@ -587,7 +589,7 @@ Operator tidak dapat membuat laporan baru untuk mesin yang sama selama laporan l
 ### Alur verifikasi akhir
 
 1. Teknisi menandai pekerjaan **Selesai**, sehingga status menjadi `menunggu_verifikasi_selesai`.
-2. Leader membuka detail laporan dari menu **Verifikasi**.
+2. Leader yang menyetujui verifikasi awal membuka detail laporan dari menu **Verifikasi**. Bila ia sudah nonaktif, keluar, ganti role, atau pindah dari line itu, semua Leader di line laporan dapat menggantikannya.
 3. Periksa riwayat perbaikan, tindakan, sparepart, waktu mulai/selesai, dan catatan teknisi.
 4. Pilih **Setujui** atau **Tolak**.
 
@@ -801,7 +803,7 @@ Menu **Riwayat Laporan** untuk Teknisi menampilkan laporan yang pernah memiliki 
 
 1. Buka **Arsip Mesin** untuk melihat mesin yang di-soft-delete.
 2. Mesin dapat dipulihkan dari arsip dengan tombol **Pulihkan** (route `mesin.restore` memakai permission `mesin.update`).
-3. Untuk mengarsipkan mesin dari daftar utama, role memerlukan permission `mesin.delete`; tanpa permission itu tombol **Arsipkan** tidak ditampilkan.
+3. Untuk mengarsipkan mesin dari daftar utama, role memerlukan permission `mesin.delete`; tanpa permission itu tombol **Arsipkan** tidak ditampilkan. Mesin yang masih punya laporan belum selesai ditolak.
 
 > **Catatan:** profile `maintenance_support` bawaan tidak memiliki `mesin.delete`. Agar Maintenance Support dapat mengarsipkan mesin, tambahkan permission tersebut melalui menu **Role & Hak Akses** atau buat role kustom.
 
@@ -1132,6 +1134,7 @@ Notifikasi dibuat pada kejadian berikut:
 | Laporan diambil teknisi | Pelapor |
 | Status berubah menjadi menunggu sparepart | Pelapor |
 | Tingkat urgensi diubah saat laporan dikerjakan | Teknisi penanggung jawab |
+| Perbaikan selesai, menunggu verifikasi akhir | Leader yang berhak menutup laporan (pemilik, atau penggantinya di line yang sama) |
 | Verifikasi akhir disetujui | Pelapor + teknisi penanggung jawab |
 | Verifikasi akhir ditolak | Pelapor |
 | Pengalihan teknisi | Teknisi baru, teknisi lama, dan pelapor |
@@ -1277,7 +1280,7 @@ Beberapa hal yang perlu diketahui saat mengembangkan atau mengoperasikan aplikas
 4. **Preventive maintenance belum memiliki route/menu.** Permission `maintenance.read`, `maintenance.create`, dan `maintenance.complete` sudah tersedia dan diberikan ke profile Maintenance Support, tetapi belum ada controller/route yang mengimplementasikan alurnya.
 5. **Status `selesai_perbaikan` belum dipakai oleh service.** Service perbaikan saat ini memetakan status pekerjaan `selesai` langsung ke `menunggu_verifikasi_selesai`.
 6. **Notifikasi verifikasi awal ke Teknisi memakai nama role `Teknisi`.** Jika nama role diubah, penargetan notifikasi ke seluruh teknisi perlu disesuaikan.
-7. **`wajib_ganti_password` diarahkan setelah login.** User diarahkan ke halaman ganti password, tetapi belum ada middleware yang memblokir seluruh navigasi sampai password diganti.
+7. **`wajib_ganti_password` menutup seluruh halaman.** `AccessMiddleware` mengalihkan semua halaman ke `/profile/password` sampai password diganti; hanya logout yang tetap terbuka.
 8. **Konfirmasi password** (middleware `password.confirm`, berlaku 15 menit) dipasang pada tambah/impor/arsip user, reset password, serta tambah dan hapus role. Ganti role user, menonaktifkan user, dan mengubah izin role diperiksa di controller. Konfirmasi password saat mengambil tiket dilakukan secara khusus di form ambil laporan teknisi.
 9. **Realtime membutuhkan konfigurasi Reverb.** Default `.env.example` menggunakan `BROADCAST_CONNECTION=log`, sehingga event tidak disiarkan ke client sampai konfigurasi diubah.
 10. **Pilihan status pekerjaan `pending` dapat memutus alur.** `pending` hanya ada di `repair_statuses`, bukan di `report_statuses`. Jika teknisi memilihnya saat update, status laporan menjadi `pending`, lalu guard update (`diambil_teknisi`, `dalam_pengecekan`, `menunggu_sparepart`, `sedang_diperbaiki`, `perbaikan_ulang`) menolak update berikutnya dan form update tidak lagi tampil. Sementara itu laporan tetap dihitung sebagai laporan aktif sehingga mesin tidak bisa dilaporkan ulang. Perbaikan yang disarankan: hapus opsi `pending` dari form update teknisi atau petakan `pending` ke status laporan yang valid.

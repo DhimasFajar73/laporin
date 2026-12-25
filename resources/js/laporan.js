@@ -268,6 +268,7 @@ export const RULES = {
 
         return [
             ['status_pekerjaan', text(form, 'status_pekerjaan') ? '' : 'Pilih status pekerjaan.'],
+            ['tindakan', text(form, 'status_pekerjaan') === 'selesai' && !text(form, 'tindakan') ? 'Tulis tindakan yang dilakukan sebelum menyelesaikan perbaikan.' : ''],
             ['waktu_mulai', end && !start ? 'Isi waktu mulai lebih dulu.' : ''],
             ['waktu_selesai', start && end && end < start ? 'Waktu selesai harus setelah waktu mulai.' : ''],
         ];
@@ -658,7 +659,7 @@ function initNetwork(page) {
 function initPager() {
     document.addEventListener('change', (event) => {
         const pager = event.target.closest('form[data-halaman]');
-        if (!pager) return;
+        if (!pager || !event.target.value) return;
 
         event.target.value = Math.min(Math.max(1, Math.round(Number(event.target.value)) || 1), Number(event.target.max));
         pager.submit();

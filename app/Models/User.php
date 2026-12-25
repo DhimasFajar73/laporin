@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\AuditLogger;
+use App\Support\Penempatan;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class User extends Authenticatable
@@ -514,16 +517,42 @@ class User extends Authenticatable
             return false;
         }
 
-        $this->status_aktif = false;
+        DB::transaction(function () {
+            $this->status_aktif = false;
+            $this->tanggal_nonaktif = now()->toDateString();
+            $this->alasan_nonaktif = $this->alasan_nonaktif
+                ?: 'Masa kerja berakhir sesuai tanggal keluar.';
+            $this->save();
 
-        $this->tanggal_nonaktif = now()->toDateString();
+            $this->lepasTugas($this->tanggal_berakhir_join->toDateString());
 
-        $this->alasan_nonaktif = $this->alasan_nonaktif
-            ?: 'Masa kerja berakhir sesuai tanggal keluar.';
-
-        $this->save();
+            AuditLogger::write(
+                'Menonaktifkan user otomatis karena tanggal keluar',
+                'users',
+                $this->id_user,
+                ['status_aktif' => true],
+                [
+                    'status_aktif' => false,
+                    'tanggal_berakhir_join' => $this->tanggal_berakhir_join->toDateString(),
+                    'tanggal_nonaktif' => $this->tanggal_nonaktif->toDateString(),
+                    'alasan_nonaktif' => $this->alasan_nonaktif,
+                ],
+                $this->id_user
+            );
+        });
 
         return true;
+    }
+
+    /** Keluarkan user dari semua line dan jadwal rotasi shift. */
+    public function lepasTugas(string $tanggalAkhir): void
+    {
+        Penempatan::tutupSemua($this, $tanggalAkhir);
+
+        AnggotaJadwalRotasi::query()
+            ->where('id_user', $this->id_user)
+            ->where('status_aktif', true)
+            ->update(['status_aktif' => false, 'updated_at' => now()]);
     }
 
     /*

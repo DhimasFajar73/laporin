@@ -30,7 +30,7 @@
     $canVerifyAwal = $bisaVerifikasi && $laporan->status_laporan === 'menunggu_verifikasi_leader';
     $canVerifyAkhir = $user->hasPermission('laporan.final_verify')
         && $laporan->status_laporan === 'menunggu_verifikasi_selesai'
-        && $laporan->isFinalVerificationOwner((int) $user->id_user);
+        && $laporan->bisaDiverifikasiAkhirOleh($user);
     $bisaDialihkan = $bisaVerifikasi && $sedangDikerjakan && $laporan->id_teknisi_aktif
         && in_array((int) $laporan->id_line_produksi, $user->accessibleLeaderLineIds(), true);
     $bisaDiperbaiki = $laporan->status_laporan === 'ditolak_leader'

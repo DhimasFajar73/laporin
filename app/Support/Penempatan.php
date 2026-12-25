@@ -159,6 +159,50 @@ class Penempatan
         };
     }
 
+    /**
+     * Akhiri semua penempatan user, apa pun jenisnya. Yang belum mulai dihapus
+     * karena tidak pernah terjadi; isinya tetap tercatat di Audit Log.
+     */
+    public static function tutupSemua(User $user, string $akhir): int
+    {
+        $hariIni = now()->toDateString();
+        $jumlah = 0;
+
+        foreach (self::JENIS as [, $model, $tabel]) {
+            $berjalan = self::belumBerakhir($model::query())->where('id_user', $user->id_user)->get();
+
+            [$belumMulai, $ditutup] = $berjalan->partition(
+                fn ($p) => $p->tanggal_bergabung?->toDateString() > $hariIni
+            );
+
+            foreach ($ditutup as $p) {
+                // Tidak pernah berakhir sebelum mulai, misalnya penempatan yang baru mulai hari ini.
+                $p->update(['tanggal_berakhir' => max($akhir, $p->tanggal_bergabung?->toDateString() ?? $akhir)]);
+            }
+
+            if ($ditutup->isNotEmpty()) {
+                AuditLogger::write('Menutup penempatan user', $tabel, $user->id_user, null, [
+                    'jumlah_penempatan_ditutup' => $ditutup->count(),
+                    'tanggal_berakhir' => $akhir,
+                ]);
+            }
+
+            self::hapusBelumMulai($belumMulai, $tabel);
+            $jumlah += $berjalan->count();
+        }
+
+        return $jumlah;
+    }
+
+    public static function hapusBelumMulai(iterable $penempatan, string $tabel): void
+    {
+        foreach ($penempatan as $p) {
+            $before = $p->toArray();
+            $p->delete();
+            AuditLogger::write('Menghapus penempatan yang belum mulai', $tabel, $p->getKey(), $before, null);
+        }
+    }
+
     /** @return array<int, int> id line => jumlah user aktif yang sedang bertugas */
     public static function jumlahPerLine(): array
     {

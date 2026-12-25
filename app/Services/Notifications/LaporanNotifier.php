@@ -27,6 +27,11 @@ class LaporanNotifier
         string $message,
         ?string $eventKey = null
     ): void {
+        // User nonaktif atau yang sudah lewat tanggal keluar tidak dikabari.
+        if (!$user->isActive()) {
+            return;
+        }
+
         // Kanal utama: database notification (queued, tidak bergantung kanal eksternal).
         $user->notify(new LaporanStatusNotification($laporan, $message));
 
@@ -103,6 +108,21 @@ class LaporanNotifier
         foreach ($leaderUsers as $leader) {
             $this->notify($leader, $laporan, $message, $eventKey);
         }
+    }
+
+    /** Kabari hanya Leader yang memang bisa menutup laporan ini. */
+    public function notifyFinalVerifiers(
+        LaporanKerusakan $laporan,
+        string $message,
+        string $eventKey
+    ): void {
+        User::with('role')
+            ->where('status_aktif', true)
+            ->get()
+            ->filter(fn (User $user) => $user->hasPermission('laporan.verify')
+                && $user->hasPermission('laporan.final_verify')
+                && $laporan->bisaDiverifikasiAkhirOleh($user))
+            ->each(fn (User $user) => $this->notify($user, $laporan, $message, $eventKey));
     }
 
     public function queueWhatsApp(

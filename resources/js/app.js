@@ -1,6 +1,3 @@
-import Chart from 'chart.js/auto';
-window.Chart = Chart;
-
 import './bootstrap';
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
@@ -18,6 +15,10 @@ import { initAkun } from './akun';
 import { initPesan } from './pesan';
 import { initMasuk } from './masuk';
 import { initGerak, lepasToast } from './gerak';
+import { initGrafik } from './grafik';
+import { initJamDunia } from './jam-dunia';
+import { initPemilih } from './pemilih';
+import { initTampilan } from './tampilan';
 
 window.Pusher = Pusher;
 
@@ -25,7 +26,10 @@ const meta = document.querySelector('meta[name="csrf-token"]');
 
 // Didahulukan supaya menu tetap jalan walau koneksi realtime bermasalah.
 initShell();
+initTampilan();
+initJamDunia();
 initDashboard();
+initGrafik();
 initLaporan();
 initKerja();
 initMesin();
@@ -35,6 +39,7 @@ initUsers();
 initMaster();
 initAkun();
 initMasuk();
+initPemilih();
 initGerak();
 
 window.Echo = new Echo({
@@ -106,8 +111,10 @@ if (currentUserId && !window.__laporinSubscribed) {
         const title  = event?.laporan?.nomor_tiket ?? 'Laporan';
         const status = event?.laporan?.status_label ?? event?.laporan?.status ?? '';
 
+        // Pelakunya sendiri sudah mendapat pesan "Berhasil!" setelah halaman dimuat ulang.
+        const sendiri = String(event?.id_pelaku ?? '') === currentUserId;
         const root = document.getElementById('toast-root');
-        if (root) {
+        if (root && !sendiri) {
             const el = document.createElement('div');
             el.className = 'toast';
             el.innerHTML = `
@@ -117,7 +124,7 @@ if (currentUserId && !window.__laporinSubscribed) {
                 </div>
             `;
             root.appendChild(el);
-            setTimeout(() => lepasToast(el), 4500);
+            setTimeout(() => lepasToast(el), 6000);
         }
 
         if (document.querySelector('[data-realtime-dashboard]')) {

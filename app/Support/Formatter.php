@@ -173,7 +173,7 @@ class Formatter
 
     /**
      * Warna badge untuk status laporan. Setiap status punya satu warna sendiri;
-     * `hex` dipakai grafik supaya sama dengan titik pada badge.
+     * `hex` dipakai grafik supaya sama dengan titik pada badge, `latar` dipakai kartu laporan.
      */
     public static function statusLaporanBadge(?string $status): array
     {
@@ -197,6 +197,7 @@ class Formatter
             'class' => $class,
             'dot' => $dot,
             'hex' => $hex,
+            'latar' => preg_match('/bg-\[(#\w+)\]/', $class, $cocok) ? $cocok[1] : '#f1f5f9',
         ];
     }
 

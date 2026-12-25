@@ -684,6 +684,24 @@ class ChatController extends Controller
             : $this->memberResponse($conversation, $userId);
     }
 
+    /** Kabari peserta lain bahwa user sedang menulis. Tidak disimpan. */
+    public function typing(Request $request, ChatConversation $conversation): JsonResponse
+    {
+        $user = $request->user();
+        $userId = (int) $user->id_user;
+        $this->authorizeParticipant($conversation, $userId);
+
+        event(new ChatUpdated(
+            'typing',
+            (int) $conversation->id_conversation,
+            array_values(array_diff($this->participantIds($conversation), [$userId])),
+            $userId,
+            $user->nama_user
+        ));
+
+        return response()->json(status: 204);
+    }
+
     public function markRead(Request $request, ChatConversation $conversation): JsonResponse
     {
         $userId = (int) $request->user()->id_user;

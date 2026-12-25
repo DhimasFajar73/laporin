@@ -13,6 +13,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://unpkg.com" crossorigin>
 
+    @include('partials.tampilan')
+
     {{-- Terapkan status sidebar (collapsed/expanded) SEBELUM render agar tidak kedip --}}
     <script>
         try {
@@ -92,10 +94,13 @@
                         @endforeach
                     </nav>
 
-                    <form method="POST" action="{{ route('logout') }}" class="sb-out">
-                        @csrf
-                        <button type="submit" class="sb-link"><x-ph name="sign-out" /><span>Keluar</span></button>
-                    </form>
+                    <div class="sb-out">
+                        <button type="button" class="sb-link tp-menu"><x-ph name="sliders-horizontal" /><span>Tampilan</span></button>
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit" class="sb-link"><x-ph name="sign-out" /><span>Keluar</span></button>
+                        </form>
+                    </div>
                 </aside>
                 {{-- Menu tetap di posisi gulir halaman sebelumnya. Langsung di sini, bukan di shell.js, supaya tidak sempat tampil dari atas. --}}
                 <script>
@@ -129,10 +134,13 @@
                     </div>
 
                     @auth
-                        <div class="app-clock" aria-live="off">
-                            <b><span data-clock="time">{{ now()->format('H:i:s') }}</span> WIB</b>
-                            <span data-clock="date">{{ now()->locale('id')->isoFormat('dddd, D MMMM YYYY') }}</span>
-                        </div>
+                        <button type="button" class="app-clock w-jam" title="Jam dunia" aria-haspopup="dialog">
+                            <span class="w-lain" hidden></span>
+                            <span class="w-wib">
+                                <b><span data-clock="time">{{ now()->format('H:i:s') }}</span> WIB</b>
+                                <span data-clock="date">{{ now()->locale('id')->isoFormat('dddd, D MMMM YYYY') }}</span>
+                            </span>
+                        </button>
 
                         <div class="app-notif" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
                             @php $unread = $unreadCount ?? 0; @endphp
@@ -209,6 +217,10 @@
                 <span>Menu</span>
             </button>
         </nav>
+
+        {{-- Panel Tampilan: tab di tepi kanan laptop, dan Menu di ponsel. Isinya dari resources/js/tampilan.js. --}}
+        <button type="button" class="tp-tab" popovertarget="tampilan"><x-ph name="sliders-horizontal" /><span>Tampilan</span></button>
+        <div id="tampilan" class="tp-panel" popover role="dialog" aria-label="Tampilan"></div>
     @endauth
 
 
@@ -287,11 +299,9 @@
                 </div>
                 <div class="flex-1 min-w-0 pt-0.5">
                     <p class="text-sm font-bold text-slate-900">Terjadi Kesalahan</p>
-                    <ul class="list-disc list-inside space-y-1 mt-1 text-sm text-slate-600 leading-relaxed">
-                        @foreach(array_filter([session('error'), ...$errors->all()]) as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
+                    @foreach(array_filter([session('error'), ...$errors->all()]) as $error)
+                        <p class="text-sm text-slate-600 mt-0.5 leading-relaxed">{{ $error }}</p>
+                    @endforeach
                 </div>
                 <button @click="show = false" class="shrink-0 text-slate-400 hover:text-slate-600 transition">
                     <i data-lucide="x" class="w-4 h-4"></i>

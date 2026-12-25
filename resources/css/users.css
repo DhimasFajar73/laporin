@@ -22,11 +22,6 @@
 .u-pw b { display: block; font-weight: 600; font-size: 15px; }
 .u-pw .d-ic { background: #fde68a; color: #78350f; }
 .u-pw .l-btn { background: #fff; }
-.u-sandi li { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid #f1f5f9; }
-.u-sandi li:first-child { border: 0; }
-.u-sandi b { display: block; font-weight: 600; }
-.u-sandi small { color: #64748b; font-size: 13px; }
-.u-sandi code { padding: 8px 12px; border-radius: 10px; background: #f1f5f9; font: 600 15px/1.2 ui-monospace,Consolas,monospace; letter-spacing: .03em; }
 .u-ket { margin-top: 14px; color: #475569; line-height: 1.55; }
 
 /* Satu user */
@@ -111,8 +106,6 @@
     .u-hero dl { grid-template-columns: 1fr 1fr; gap: 16px; }
     .u-hero dl .lebar { grid-column: 1/-1; }
     .u-kini .l-btn { width: 100%; }
-    .u-sandi li { grid-template-columns: minmax(0,1fr) auto; }
-    .u-sandi li > span { grid-column: 1/-1; }
     .u-kolom td { display: block; }
     .u-kolom td:first-child { width: auto; padding-bottom: 0; }
     .u-kolom td+td { padding-top: 2px; border: 0; }

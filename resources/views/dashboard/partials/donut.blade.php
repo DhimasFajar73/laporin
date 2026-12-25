@@ -15,10 +15,10 @@
         <p class="d-empty">Belum ada data.</p>
     @else
         <div class="d-donut">
-            <canvas role="img" aria-label="{{ $title }}, rincian ada di daftar" data-chart="donut"
+            <div role="img" aria-label="{{ $title }}, rincian ada di daftar" data-chart="donut"
                     data-labels="{{ json_encode(array_column($items, 0)) }}"
                     data-values="{{ json_encode(array_column($items, 1)) }}"
-                    data-colors="{{ json_encode(array_column($items, 2)) }}"></canvas>
+                    data-colors="{{ json_encode(array_column($items, 2)) }}"></div>
             <div><b>{{ $total }}</b><span>Total</span></div>
         </div>
         <ul class="d-legend">

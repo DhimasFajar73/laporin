@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Exports\UsersExport;
 use App\Http\Middleware\RequirePassword;
-use App\Models\AnggotaJadwalRotasi;
 use App\Models\DataEntryLine;
 use App\Models\ImportUserTertunda;
 use App\Models\LeaderLine;
@@ -19,6 +18,7 @@ use App\Rules\PhoneNumber;
 use App\Models\User;
 use App\Notifications\PasswordResetRequestNotification;
 use App\Rules\StrongPassword;
+use App\Services\MasaKerjaService;
 use App\Support\AuditLogger;
 use App\Support\DaftarUser;
 use App\Support\NikGenerator;
@@ -38,8 +38,10 @@ class UserController extends Controller
 {
     private const PESAN_SUDAH_KELUAR = 'Tanggal keluar sudah lewat. Kosongkan atau ubah dulu sebelum mengaktifkan user.';
 
-    public function index(Request $request)
+    public function index(Request $request, MasaKerjaService $masaKerja)
     {
+        $masaKerja->nonaktifkanYangKeluar();
+
         $users = DaftarUser::query($request)->paginate(12)->withQueryString();
 
         return view('master.users.index', [
@@ -340,6 +342,8 @@ class UserController extends Controller
         }
 
         $before = $this->auditSnapshot($user);
+        $jenisLama = Penempatan::jenis($user->role);
+        $penempatanRoleLama = 0;
 
         $statusBerubah = (bool) $user->status_aktif !== $statusBaru;
         $tanggalKeluarLama = $user->tanggal_berakhir_join?->toDateString();
@@ -352,7 +356,9 @@ class UserController extends Controller
             $statusBaru,
             $statusBerubah,
             $tanggalKeluarBaru,
-            $tanggalKeluarBerubah
+            $tanggalKeluarBerubah,
+            $jenisLama,
+            &$penempatanRoleLama
         ) {
             $user->tanggal_join = $data['tanggal_join'] ?? null;
             $user->tanggal_berakhir_join = $tanggalKeluarBaru;
@@ -377,15 +383,10 @@ class UserController extends Controller
             $user->save();
 
             if ($statusBerubah && !$statusBaru) {
-                $this->tutupSemuaPenempatan($user);
-
-                AnggotaJadwalRotasi::query()
-                    ->where('id_user', $user->id_user)
-                    ->where('status_aktif', true)
-                    ->update([
-                        'status_aktif' => false,
-                        'updated_at' => now(),
-                    ]);
+                $user->lepasTugas(now()->toDateString());
+            } elseif ($jenisLama !== null && $jenisLama !== Penempatan::jenis($user->load('role')->role)) {
+                // Mulai hari ini user sudah bertugas di role barunya.
+                $penempatanRoleLama = Penempatan::tutupSemua($user, now()->subDay()->toDateString());
             }
 
             // Sinkronkan hanya jika tanggal keluar benar-benar berubah,
@@ -439,6 +440,10 @@ class UserController extends Controller
 
         if ($roleBerubah) {
             $messages[] = 'Role berhasil diubah.';
+        }
+
+        if ($penempatanRoleLama > 0) {
+            $messages[] = 'Penempatan line di role lama ditutup.';
         }
 
         if ($statusBerubah) {
@@ -1124,6 +1129,17 @@ class UserController extends Controller
                         );
                 });
 
+            // Yang baru mulai setelah tanggal keluar tidak akan pernah terjadi.
+            if ($tanggalKeluar !== null) {
+                Penempatan::hapusBelumMulai(
+                    (clone $query)
+                        ->whereDate('tanggal_bergabung', '>', now()->toDateString())
+                        ->whereDate('tanggal_bergabung', '>', $tanggalKeluar)
+                        ->get(),
+                    $tables[$type]
+                );
+            }
+
             $jumlah = $query->count();
 
             if ($jumlah === 0) {
@@ -1145,61 +1161,6 @@ class UserController extends Controller
                     'tanggal_berakhir_baru' => $tanggalKeluar,
                 ]
             );
-        }
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Tutup Semua Penempatan Ketika User Dinonaktifkan
-    |--------------------------------------------------------------------------
-    */
-
-    protected function tutupSemuaPenempatan(User $user): void
-    {
-        $models = [
-            'leader' => LeaderLine::class,
-            'teknisi' => TeknisiLine::class,
-            'maintenance_support' => MaintenanceSupportLine::class,
-            'operator' => OperatorLine::class,
-            'data_entry' => DataEntryLine::class,
-        ];
-
-        $tables = [
-            'leader' => 'leader_lines',
-            'teknisi' => 'teknisi_lines',
-            'maintenance_support' => 'maintenance_support_lines',
-            'operator' => 'operator_lines',
-            'data_entry' => 'data_entry_lines',
-        ];
-
-        foreach ($models as $type => $model) {
-            $jumlahDitutup = $model::query()
-                ->where('id_user', $user->id_user)
-                ->where(function ($q) {
-                    $q->whereNull('tanggal_berakhir')
-                        ->orWhereDate(
-                            'tanggal_berakhir',
-                            '>=',
-                            now()->toDateString()
-                        );
-                })
-                ->update([
-                    'tanggal_berakhir' => now()->toDateString(),
-                    'updated_at' => now(),
-                ]);
-
-            if ($jumlahDitutup > 0) {
-                AuditLogger::write(
-                    'Menutup penempatan user',
-                    $tables[$type],
-                    $user->id_user,
-                    null,
-                    [
-                        'jumlah_penempatan_ditutup' => $jumlahDitutup,
-                        'tanggal_berakhir' => now()->toDateString(),
-                    ]
-                );
-            }
         }
     }
 

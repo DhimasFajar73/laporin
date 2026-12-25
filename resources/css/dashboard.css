@@ -45,11 +45,11 @@
 /* ---------- Daftar laporan dan mesin ---------- */
 .d-rows a, .d-rows .row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 78px 220px; gap: 16px; align-items: center; margin: 0 -12px; padding: 12px; border-radius: 16px; }
 .d-rows.m a, .d-rows.m .row { grid-template-columns: 44px minmax(0, 1fr) 130px; }
-.d-rows a:hover, .d-mini a:hover, .d-quick a:hover { background: #f8fafc; }
+.d-rows a:hover, .d-quick a:hover { background: #f8fafc; }
 .d-rows b { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .d-rows small, .d-mini small, .d-people small { display: block; color: #64748b; font-size: 13px; }
 .d-rows .status-tag, .d-mini .status-tag { justify-self: start; }
-.d-mini a { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 -10px; padding: 9px 10px; border-radius: 14px; }
+.d-mini a { display: flex; }
 .d-mini a > span:first-child { min-width: 0; }
 .d-mini b { display: block; font-weight: 600; }
 .d-big { color: #64748b; }
@@ -102,7 +102,6 @@
 @media (min-width: 1360px) {
     .d-card.fill { display: flex; flex-direction: column; }
     .d-card.fill .d-chart { flex: 1; height: auto; min-height: 270px; }
-    .d-card.fill canvas { position: absolute; inset: 0; }
 }
 
 @media (max-width: 1359px) {

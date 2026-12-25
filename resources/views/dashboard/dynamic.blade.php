@@ -153,13 +153,15 @@
         @if($reportSummary)
             <x-stat-card label="Laporan bulan ini" :value="$reportSummary['bulan']['total']" :note="$bulanIni" icon="file-text" tone="blue" />
             <x-stat-card label="Sedang proses" :value="$reportSummary['proses']" note="Kondisi saat ini" icon="wrench" tone="violet" />
-            <x-stat-card label="Selesai" :value="$reportSummary['bulan']['selesai']" note="Dari laporan bulan ini" icon="check-circle" tone="green" />
+            <x-stat-card label="Selesai" :value="$reportSummary['bulan']['selesai']" note="Dari laporan bulan ini" icon="check-circle" tone="green"
+                         :lencana="$reportSummary['bulan']['total'] ? round($reportSummary['bulan']['selesai'] / $reportSummary['bulan']['total'] * 100) . '%' : null" />
         @elseif($totalGedung !== null || $totalLine !== null || $totalShift !== null)
             @if($totalGedung !== null)
                 <x-stat-card label="Gedung" :value="$totalGedung" note="Terdaftar" icon="buildings" tone="sky" />
             @endif
             @if($totalLine !== null)
-                <x-stat-card label="Line produksi" :value="$totalLine" :note="$totalGedung !== null ? 'Di ' . $totalGedung . ' gedung' : 'Terdaftar'" icon="factory" tone="indigo" />
+                <x-stat-card label="Line produksi" :value="$totalLine" note="Terdaftar" icon="factory" tone="indigo"
+                             :lencana="$totalGedung !== null ? 'Di ' . $totalGedung . ' gedung' : null" />
             @endif
             @if($totalShift !== null)
                 <x-stat-card label="Shift kerja" :value="$totalShift" note="Terdaftar" icon="clock" tone="amber" />
@@ -167,7 +169,8 @@
         @elseif($machineStats)
             <x-stat-card label="Total mesin" :value="$machineStats['total_mesin']" :note="$scopeLabel" icon="cpu" tone="blue" />
             <x-stat-card label="Kondisi baik" :value="$machineStats['mesin_baik']"
-                         :note="round($machineStats['mesin_baik'] / max(1, $machineStats['total_mesin']) * 100) . '% dari total'" icon="check-circle" tone="green" />
+                         note="Dari semua mesin" icon="check-circle" tone="green"
+                         :lencana="round($machineStats['mesin_baik'] / max(1, $machineStats['total_mesin']) * 100) . '%'" />
             <x-stat-card label="Maintenance" :value="$machineStats['mesin_maintenance']" note="Sedang dikerjakan" icon="wrench" tone="indigo" />
         @endif
     </section>
@@ -183,6 +186,7 @@
             @include('dashboard.partials.line', [
                 'title' => 'Tren laporan',
                 'sub' => array_sum($trendData) . ' laporan masuk dalam ' . count($trendData) . ' hari',
+                'kata' => 'laporan masuk',
                 'label' => 'Laporan masuk',
                 'labels' => $trendLabels,
                 'values' => $trendData,
@@ -206,6 +210,7 @@
             @include('dashboard.partials.line', [
                 'title' => 'Aktivitas verifikasi Anda',
                 'sub' => $leaderExtras->totalWeek . ' laporan diverifikasi dalam 7 hari',
+                'kata' => 'laporan diverifikasi',
                 'label' => 'Diverifikasi',
                 'labels' => $leaderExtras->weeklyActivity->pluck('label')->all(),
                 'values' => $leaderExtras->weeklyActivity->pluck('count')->all(),
@@ -337,10 +342,10 @@
                         @endforeach
                     </ul>
                     <div class="d-donut">
-                        <canvas role="img" aria-label="User per role, rincian ada di daftar" data-chart="donut"
+                        <div role="img" aria-label="User per role, rincian ada di daftar" data-chart="donut"
                                 data-labels="{{ json_encode(array_column($perRole, 0)) }}"
                                 data-values="{{ json_encode(array_column($perRole, 1)) }}"
-                                data-colors="{{ json_encode(array_column($perRole, 2)) }}"></canvas>
+                                data-colors="{{ json_encode(array_column($perRole, 2)) }}"></div>
                         <div><b>{{ $totalPengguna }}</b><span>Total</span></div>
                     </div>
                 </div>

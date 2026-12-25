@@ -15,7 +15,12 @@
                 <button type="button" class="l-btn dark" data-pesan-baru aria-label="Pesan baru"><x-ph name="plus" /><span>Baru</span></button>
             </div>
             <nav class="c-tab" aria-label="Saring pesan"></nav>
-            <ul class="c-daftar" data-lenis-prevent><li class="c-muat"><i class="p-putar"></i></li></ul>
+            <ul class="c-daftar" data-lenis-prevent>
+                <li class="sr-only">Memuat pesan</li>
+                @for($i = 0; $i < 5; $i++)
+                    <li class="c-rangka-orang" aria-hidden="true"><span class="sk"></span><div><span class="sk" style="width:60%;height:14px"></span><span class="sk" style="width:85%;height:12px;margin-top:8px"></span></div></li>
+                @endfor
+            </ul>
         </aside>
         <section class="c-kanan" aria-label="Percakapan"></section>
     </div>

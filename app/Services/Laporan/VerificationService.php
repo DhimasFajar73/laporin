@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\DB;
 class VerificationService
 {
     public function __construct(
-        protected LaporanNotifier $notifier
+        protected LaporanNotifier $notifier,
+        protected KondisiMesinService $kondisiMesin
     ) {}
 
     /**
@@ -52,6 +53,10 @@ class VerificationService
             }
 
             $laporanTerkunci->update($perubahan);
+
+            if ($newStatus === 'disetujui_leader') {
+                $this->kondisiMesin->saatDisetujui($laporanTerkunci);
+            }
 
             return VerifikasiLaporan::create([
                 'id_laporan_kerusakan' => $laporanTerkunci->id_laporan_kerusakan,
@@ -135,14 +140,16 @@ class VerificationService
             );
 
             abort_unless(
-                $laporanTerkunci->isFinalVerificationOwner(
-                    (int) $leader->id_user
-                ),
+                $laporanTerkunci->bisaDiverifikasiAkhirOleh($leader),
                 403,
-                'Hanya Leader yang menyetujui verifikasi awal yang dapat melakukan verifikasi akhir.'
+                'Verifikasi akhir dilakukan Leader yang menyetujui verifikasi awal. Leader lain di line yang sama dapat menggantikan bila Leader tersebut sudah keluar atau pindah.'
             );
 
             $laporanTerkunci->update(['status_laporan' => $newStatus]);
+
+            if ($newStatus === 'selesai') {
+                $this->kondisiMesin->saatSelesai($laporanTerkunci);
+            }
 
             return VerifikasiLaporan::create([
                 'id_laporan_kerusakan' => $laporanTerkunci->id_laporan_kerusakan,

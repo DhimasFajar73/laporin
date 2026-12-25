@@ -226,45 +226,10 @@ function initTabs() {
     });
 }
 
-/* ---------- Grafik hasil produksi ---------- */
-function drawChart(canvas) {
-    const data = JSON.parse(canvas.dataset.grafik);
-    const sideways = canvas.hasAttribute('data-mendatar');
-    const [valueAxis, nameAxis] = sideways ? ['x', 'y'] : ['y', 'x'];
-    const series = (label, values, color) => ({ label, data: values, backgroundColor: color, borderRadius: 5, maxBarThickness: 26 });
-
-    window.Chart.defaults.font.family = 'Inter';
-    new window.Chart(canvas, {
-        type: 'bar',
-        data: { labels: data.labels, datasets: [series('Hasil baik', data.baik, '#3b82f6'), series('Reject', data.reject, '#ef4444')] },
-        options: {
-            indexAxis: nameAxis,
-            maintainAspectRatio: false,
-            animation: matchMedia('(prefers-reduced-motion: reduce)').matches ? false : { duration: 500 },
-            interaction: { mode: 'index', axis: nameAxis, intersect: false },
-            scales: {
-                [valueAxis]: { stacked: true, beginAtZero: true, border: { display: false }, grid: { color: '#f1f5f9' }, ticks: { precision: 0, maxTicksLimit: 5, color: '#64748b', callback: (value) => number.format(value) } },
-                [nameAxis]: { stacked: true, border: { display: false }, grid: { display: false }, ticks: { color: '#64748b' } },
-            },
-            plugins: {
-                legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, boxHeight: 8, padding: 16, color: '#475569' } },
-                tooltip: {
-                    callbacks: {
-                        title: ([item]) => [].concat(data.labels[item.dataIndex]).join(' '),
-                        label: (item) => `${item.dataset.label}: ${number.format(item.raw)}`,
-                        footer: (items) => `Total: ${number.format(items.reduce((total, item) => total + item.raw, 0))}`,
-                    },
-                },
-            },
-        },
-    });
-}
-
 export function initKerja() {
     initClock();
     initDataForm();
     initCheckIn();
     initTabs();
-    $$('[data-grafik]').forEach(drawChart);
     $$('[data-kirim-otomatis]').forEach((select) => select.addEventListener('change', () => select.form.requestSubmit()));
 }

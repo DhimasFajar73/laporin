@@ -176,7 +176,7 @@ class RepairService
 
             $waktuMulai = !empty($data['waktu_mulai'])
                 ? Carbon::parse($data['waktu_mulai'])
-                : now();
+                : ($laporanTerkunci->mulaiPerbaikan() ?? now());
 
             $waktuSelesai = !empty($data['waktu_selesai'])
                 ? Carbon::parse($data['waktu_selesai'])
@@ -233,7 +233,7 @@ class RepairService
         );
 
         if ($newReportStatus === 'menunggu_verifikasi_selesai') {
-            $this->notifier->notifyLineLeaders(
+            $this->notifier->notifyFinalVerifiers(
                 $laporan,
                 "Perbaikan laporan {$laporan->nomor_tiket} telah selesai dan menunggu verifikasi akhir.",
                 'repair_selesai:' . $riwayat->id_riwayat

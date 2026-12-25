@@ -63,12 +63,12 @@
             <div class="k-charts">
                 <section class="l-card">
                     <div class="l-head"><div><h2>Produksi {{ $perHari ? 'per hari' : 'per jam' }}</h2><p>{{ $periode }}</p></div></div>
-                    <div class="k-ch"><canvas data-grafik="{{ json_encode($tren) }}" role="img" aria-label="Grafik hasil baik dan reject {{ $perHari ? 'per hari' : 'per jam' }}"></canvas></div>
+                    <div class="k-ch g-ganti" data-grafik="{{ json_encode($tren) }}" @unless($perHari) data-per-jam @endunless></div>
                 </section>
                 <section class="l-card">
                     <div class="l-head"><div><h2>Produksi per mesin</h2><p>{{ $periode }}</p></div></div>
                     <div class="k-gulir">
-                        <div class="k-ch" style="height:{{ max(300, count($perMesin['labels']) * 56 + 70) }}px"><canvas data-grafik="{{ json_encode($perMesin) }}" data-mendatar role="img" aria-label="Grafik hasil baik dan reject per mesin"></canvas></div>
+                        <div class="k-ch g-ganti" data-grafik="{{ json_encode($perMesin) }}" data-mendatar></div>
                     </div>
                 </section>
             </div>

@@ -8,6 +8,7 @@ use App\Models\LaporanKerusakan;
 use App\Models\LeaderLine;
 use App\Models\LineProduksi;
 use App\Models\User;
+use App\Services\Laporan\KondisiMesinService;
 use App\Services\Laporan\RepairService;
 use App\Services\Laporan\VerificationService;
 use App\Services\Notifications\LaporanNotifier;
@@ -462,9 +463,9 @@ class LeaderLaporanController extends Controller
         );
 
         abort_unless(
-            $laporan->isFinalVerificationOwner((int) auth()->user()->id_user),
+            $laporan->bisaDiverifikasiAkhirOleh(auth()->user()),
             403,
-            'Hanya Leader yang menyetujui verifikasi awal yang dapat melakukan verifikasi akhir.'
+            'Verifikasi akhir dilakukan Leader yang menyetujui verifikasi awal. Leader lain di line yang sama dapat menggantikan bila Leader tersebut sudah keluar atau pindah.'
         );
 
         $this->verificationService->verifyFinal(
@@ -658,11 +659,19 @@ class LeaderLaporanController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            $urgensiLama = (string) $laporanTerkunci->tingkat_urgensi;
+
             $laporanTerkunci->update([
                 'tingkat_urgensi' => $data['tingkat_urgensi'],
             ]);
 
-            return $laporanTerkunci->wasChanged('tingkat_urgensi');
+            $berubah = $laporanTerkunci->wasChanged('tingkat_urgensi');
+
+            if ($berubah) {
+                app(KondisiMesinService::class)->saatUrgensiBerubah($laporanTerkunci, $urgensiLama);
+            }
+
+            return $berubah;
         });
 
         $laporan = $laporan->fresh();
