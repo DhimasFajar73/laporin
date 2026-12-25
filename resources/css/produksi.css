@@ -142,3 +142,15 @@
 .kc-mesin em span { display: none; }
 @media (max-width: 767px) { .kc-mesin em span { display: inline; } }
 @media (max-width: 359px) { .kc-mesin { grid-template-columns: 70px minmax(0, 1fr) 44px; gap: 3px 10px; padding: 14px 12px; } .kc-putar { width: 70px; } .kc-putar b { font-size: 16px; } }
+
+/* ---------- Data import ---------- */
+.kc-impor { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 9px; border-radius: 99px; background: #e0e7ff; color: #3730a3; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.kc-impor svg.ph { width: 15px; height: 15px; }
+.kc-mesin .kc-impor { justify-self: start; align-self: flex-start; width: fit-content; margin-top: 8px; }
+.kc .k-card .kc-impor { margin: 16px 0; }
+.kc-info { display: flex; align-items: flex-start; gap: 12px; margin: 20px 0; padding: 14px 20px; border-radius: 20px; background: #e0e7ff; color: #3730a3; line-height: 1.5; }
+.kc-info svg.ph { flex: none; width: 20px; height: 20px; margin-top: 1px; }
+.kc-info b { font-weight: 600; }
+.kc-saring .kc-bawah .d-note { flex: 1 1 260px; width: auto; }
+.kc-bawah { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+@media (max-width: 767px) { .kc-ke-impor { width: 100%; } }

@@ -21,6 +21,7 @@ use App\Http\Controllers\PengaturanNikController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QrController;
 use App\Http\Controllers\RealtimeDashboardController;
+use App\Http\Controllers\RekapProduksiController;
 use App\Http\Controllers\RiwayatKerusakanMesinController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ShiftController;
@@ -441,6 +442,20 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::prefix('leader')
         ->name('leader.')
         ->group(function () {
+
+            // Import hasil produksi harian untuk mesin di line Leader; satu kali import bisa dibatalkan sekaligus.
+            Route::prefix('produksi/import')
+                ->name('produksi.import.')
+                ->controller(RekapProduksiController::class)
+                ->middleware('access:laporan.verify')
+                ->group(function () {
+                    Route::get('/', 'create')->name('create');
+                    Route::get('/contoh', 'contoh')->name('contoh');
+                    Route::post('/baca', 'baca')->name('baca');
+                    Route::post('/periksa', 'periksa')->name('periksa');
+                    Route::post('/simpan', 'simpan')->name('simpan');
+                    Route::delete('/{kode}', 'destroy')->whereUuid('kode')->name('destroy');
+                });
 
             // Rekap hasil produksi pada line penempatan aktif Leader.
             Route::get('/produksi', [LeaderProduksiController::class, 'index'])

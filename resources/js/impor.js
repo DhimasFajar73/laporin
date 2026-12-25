@@ -1,11 +1,11 @@
 /* ============================================================ */
-/* IMPORT mesin dan user: pilih file atau tempel data, cocokkan  */
-/* kolom, periksa, lalu simpan. Aturan pemeriksaannya ada di     */
-/* server (App\Support\ImporMesin dan ImporUser); di sini hanya  */
-/* mengurai, mencocokkan kolom, dan mencari kunci yang sama.     */
+/* IMPORT mesin, user, dan hasil produksi: pilih file atau       */
+/* tempel data, cocokkan kolom, periksa, lalu simpan. Aturannya  */
+/* ada di server (App\Support\Impor*); di sini hanya mengurai,   */
+/* mencocokkan kolom, dan mencari kunci yang sama.               */
 /* ============================================================ */
 import { geser, pudar } from './gerak';
-import { $, $$, esc, icon, toast } from './laporan';
+import { $, $$, confirmDialog, esc, icon, toast } from './laporan';
 import { BERISIKO, setujui } from './sandi';
 
 const MAKS_BARIS = 2000;
@@ -68,7 +68,21 @@ async function kirim(url, isi) {
     throw new Galat(jawaban.status, pertama ?? (jawaban.status < 500 && data.message) ?? 'Server belum bisa memproses. Coba lagi.');
 }
 
+/** Riwayat import produksi: satu kali import dibatalkan sekaligus. */
+function initBatal() {
+    $$('[data-batal-impor]').forEach((form) => form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        // Pencegah kirim ganda di layout akan mengunci tombolnya walau popup dibatalkan.
+        event.stopPropagation();
+        const { sumber, baris } = form.dataset;
+        if (!await confirmDialog({ title: 'Batalkan import ini?', body: `${baris} baris dari ${sumber} dihapus dari Hasil Produksi. Data yang diisi operator tidak berubah.`, button: 'Batalkan import', danger: true })) return;
+        $('button', form).disabled = true;
+        form.submit();
+    }));
+}
+
 export function initImpor() {
+    initBatal();
     const root = $('#impor');
     if (!root) return;
 
@@ -82,8 +96,20 @@ export function initImpor() {
     const label = (kunci) => C.kolom[kunci].label;
     const wajib = (kunci) => C.wajib.includes(kunci);
     const lain = $$('[data-selain-impor]');
+    // Hasil produksi unik menurut mesin, tanggal, dan shift; lainnya menurut satu kode.
+    const rekap = C.jenis === 'produksi';
+    const kunciUnik = ({ d, h }) => (rekap ? h?.hari && `${h.hari}|${d.shift.toLowerCase()}` : d[C.unik].toLowerCase());
+    /** Buka Hasil Produksi di tanggal yang baru disimpan; paling banyak 92 hari, sama dengan batas halamannya. */
+    const alamatHasil = () => {
+        const tanggal = [...S.tersimpan.keys()].map((kunci) => kunci.split('|')[1]).sort();
+        const sampai = tanggal.at(-1);
+        const batas = new Date(Date.parse(sampai) - 91 * 864e5).toISOString().slice(0, 10);
 
-    const S = { tahap: 'isi', cara: 'berkas', sumber: '', tabel: [], judul: -1, peta: [], baris: [], batas: 20, batasSiap: 10, dibuang: null, pesan: '', selesai: null, tersimpan: new Map(), sibuk: '', maju: 0, disentuh: false };
+        return `${C.url.daftar}?dari=${tanggal[0] > batas ? tanggal[0] : batas}&sampai=${sampai}`;
+    };
+    const satuan = rekap ? 'baris' : C.jenis;
+
+    const S = { tahap: 'isi', cara: 'berkas', sumber: '', tabel: [], judul: -1, peta: [], baris: [], batas: 20, batasSiap: 10, dibuang: null, pesan: '', selesai: null, tersimpan: new Map(), impor: '', sibuk: '', maju: 0, disentuh: false };
 
     /* ---------- Mengenali kolom ---------- */
     const kenal = (sel) => KUNCI.find((kunci) => C.kolom[kunci].kenal.includes(rapi(sel)));
@@ -168,7 +194,7 @@ export function initImpor() {
             tampil: new Set(),
             perlu: false,
         })).filter(({ d }) => Object.values(d).some(Boolean));
-        Object.assign(S, { batas: 20, batasSiap: 10, dibuang: null, selesai: null, tersimpan: new Map(), disentuh: false });
+        Object.assign(S, { batas: 20, batasSiap: 10, dibuang: null, selesai: null, tersimpan: new Map(), impor: '', disentuh: false });
         if (!S.baris.length) return salah('Tidak ada data yang terbaca.');
 
         try {
@@ -205,12 +231,22 @@ export function initImpor() {
     /** Gabungkan hasil server dengan kunci yang sama di dalam kiriman ini. */
     function nilai() {
         const terlihat = new Map(S.tersimpan);
+        const perHari = new Map();
+        if (rekap) terlihat.forEach((no, kunci) => perHari.set(kunci.slice(0, kunci.lastIndexOf('|')), { no, shift: !kunci.endsWith('|') }));
         S.baris.forEach((baris) => {
             baris.galat = { ...baris.h?.galat };
-            const kunci = baris.d[C.unik].toLowerCase();
+            const kunci = kunciUnik(baris);
             if (kunci && !C.bebas.includes(kunci)) {
-                if (terlihat.has(kunci)) baris.galat[C.unik] ??= `${label(C.unik)} sama dengan baris ${terlihat.get(kunci)}.`;
-                else terlihat.set(kunci, baris.no);
+                if (terlihat.has(kunci)) {
+                    if (rekap) baris.galat.tanggal ??= `Mesin, tanggal, dan shift sama dengan baris ${terlihat.get(kunci)}.`;
+                    else baris.galat[C.unik] ??= `${label(C.unik)} sama dengan baris ${terlihat.get(kunci)}.`;
+                } else terlihat.set(kunci, baris.no);
+            }
+            if (rekap && kunci) {
+                // Jumlah sehari penuh dan jumlah per shift untuk hari yang sama akan terhitung dua kali.
+                const lain = perHari.get(baris.h.hari);
+                if (!lain) perHari.set(baris.h.hari, { no: baris.no, shift: Boolean(baris.d.shift) });
+                else if (lain.shift !== Boolean(baris.d.shift)) baris.galat.shift ??= `Baris ${lain.no} ${lain.shift ? 'memakai shift' : 'tidak memakai shift'} di mesin dan tanggal yang sama. Samakan dulu.`;
             }
             baris.oke = Boolean(baris.h) && !Object.keys(baris.galat).length;
             baris.sama = baris.oke && baris.h.lama && !baris.h.beda.length;
@@ -226,6 +262,7 @@ export function initImpor() {
         ubah: S.baris.filter((b) => b.oke && b.h.lama && !b.sama).length,
         sama: S.baris.filter((b) => b.sama).length,
         kurang: S.baris.filter((b) => !b.oke).length,
+        tumpuk: S.baris.filter((b) => b.oke && b.h.tumpuk && !b.sama).length,
     });
 
     /* ---------- Tampilan ---------- */
@@ -297,7 +334,7 @@ export function initImpor() {
         return `<div class="i-massal">${isi.map(([nilaiSalah, n], i) => `<div><label for="massal-${i}"><span>${nilaiSalah ? `${esc(label(kunci))} "${esc(nilaiSalah)}" belum dikenali` : `${esc(label(kunci))} kosong`}</span><small>Pilih sekali untuk ${n} baris</small></label><select class="l-in" id="massal-${i}" data-massal="${esc(nilaiSalah)}">${opsiHtml(kunci, '', 'Pilih dulu')}</select></div>`).join('')}</div>`;
     }
 
-    const nama = ({ d }) => d[C.inti.find((kunci) => kunci.startsWith('nama'))] || d[C.unik] || 'Tanpa nama';
+    const nama = ({ d, h }) => (rekap && h?.sel?.[0][0]) || d[C.inti.find((kunci) => kunci.startsWith('nama'))] || d[C.unik] || 'Tanpa nama';
     const keterangan = ({ h }) => h.beda.map(([apa, dari, ke]) => {
         // Nama tidak boleh ikut diterjemahkan.
         const asli = apa.startsWith('Nama') ? 'data-asli' : '';
@@ -310,7 +347,7 @@ export function initImpor() {
 
     function barisTabel(baris) {
         const { h, sama } = baris;
-        const tanda = !h.lama ? ['baru', 'Baru'] : sama ? ['tetap', 'Tidak berubah'] : ['ubah', 'Diperbarui'];
+        const tanda = h.tumpuk && !sama ? ['tetap', 'Tidak dihitung'] : !h.lama ? ['baru', 'Baru'] : sama ? ['tetap', rekap ? 'Sudah ada' : 'Tidak berubah'] : ['ubah', 'Diperbarui'];
         const rinci = keterangan(baris);
 
         return `<tr>${h.sel.map(([utama, kecil], i) => `<td ${i ? `data-l="${esc(C.judul[i])}"` : ''}>${i ? `<span>${esc(utama)}</span>` : `<b data-asli>${esc(utama)}</b>`}${kecil ? `<small>${esc(kecil)}</small>` : ''}</td>`).join('')}<td class="st"><span class="i-tag ${tanda[0]}">${tanda[1]}</span></td></tr>${rinci ? `<tr class="i-rinci"><td colspan="${C.judul.length + 1}"><div class="i-beda">${rinci}</div></td></tr>` : ''}`;
@@ -320,13 +357,13 @@ export function initImpor() {
         if (S.selesai) {
             const { baru, ubah } = S.selesai;
 
-            return `<div class="i-jadi"><span class="d-ic green g-letup">${icon('check-circle')}</span><div><h2>${baru + ubah} ${C.jenis} tersimpan</h2><p><span>${baru} baru, ${ubah} diperbarui.</span>${n.kurang ? ` <span>${n.kurang} baris lagi masih perlu dilengkapi.</span>` : ''}</p></div></div>
-                <div class="i-tombol">${baru && C.url.cetak ? `<a class="l-btn dark" href="${esc(C.url.cetak)}">${icon('printer')}<span>Cetak QR ${baru} mesin baru</span></a>` : ''}<a class="l-btn" href="${esc(C.url.daftar)}">Lihat daftar ${C.jenis}</a><button type="button" class="l-btn" data-ulang>Import lagi</button></div>`;
+            return `<div class="i-jadi"><span class="d-ic green g-letup">${icon('check-circle')}</span><div><h2>${baru + ubah} ${satuan} tersimpan</h2><p><span>${rekap ? 'Sudah masuk ke Hasil Produksi.' : `${baru} baru, ${ubah} diperbarui.`}</span>${n.kurang ? ` <span>${n.kurang} baris lagi masih perlu dilengkapi.</span>` : ''}</p></div></div>
+                <div class="i-tombol">${baru && C.url.cetak ? `<a class="l-btn dark" href="${esc(C.url.cetak)}">${icon('printer')}<span>Cetak QR ${baru} mesin baru</span></a>` : ''}<a class="l-btn" href="${esc(rekap ? alamatHasil() : C.url.daftar)}">${rekap ? 'Lihat Hasil Produksi' : `Lihat daftar ${C.jenis}`}</a><button type="button" class="l-btn" data-ulang>Import lagi</button></div>`;
         }
         const kotak = (kunci, teks, kelas = '') => `<div class="${kelas}"><b data-n="${kunci}">${n[kunci]}</b><small>${teks}</small></div>`;
 
         return `<div class="i-sumber"><p><b ${S.cara === 'berkas' ? 'data-asli' : ''}>${esc(S.sumber)}</b> <span>${S.baris.length} baris. Belum ada yang disimpan.</span></p><button type="button" class="l-btn sm" data-cocok>Atur kolom</button><button type="button" class="l-btn sm" data-ulang>Ganti data</button></div>
-            <div class="i-angka">${kotak('baru', C.jenis === 'user' ? 'User baru' : 'Mesin baru', 'baru')}${kotak('ubah', 'Diperbarui')}${kotak('sama', 'Tidak berubah')}${kotak('kurang', 'Perlu dilengkapi', n.kurang ? 'kurang' : '')}</div>`;
+            <div class="i-angka">${kotak('baru', { user: 'User baru', mesin: 'Mesin baru', produksi: 'Siap disimpan' }[C.jenis], 'baru')}${rekap ? kotak('tumpuk', 'Tidak dihitung') : kotak('ubah', 'Diperbarui')}${kotak('sama', rekap ? 'Sudah ada' : 'Tidak berubah')}${kotak('kurang', 'Perlu dilengkapi', n.kurang ? 'kurang' : '')}</div>`;
     }
 
     function tahapPeriksa() {
@@ -357,7 +394,7 @@ export function initImpor() {
         const sibuk = Boolean(S.sibuk);
         root.setAttribute('aria-busy', sibuk);
         tombol.disabled = sibuk || !jadi;
-        tombol.textContent = sibuk ? 'Menyimpan' : jadi ? `Simpan ${jadi} ${C.jenis}` : 'Belum ada yang siap';
+        tombol.textContent = sibuk ? 'Menyimpan' : jadi ? `Simpan ${jadi} ${satuan}` : 'Belum ada yang siap';
         $('.i-maju', root).hidden = !sibuk;
         $('.i-maju i', root).style.transform = `scaleX(${S.maju})`;
         $('[data-kaki]', root).textContent = sibuk ? S.sibuk
@@ -415,11 +452,13 @@ export function initImpor() {
                 S.maju = i / daftar.length;
                 kaki();
 
-                const { hasil } = await kirim(C.url.simpan, {
+                const { hasil, impor } = await kirim(C.url.simpan, {
                     awal: i === 0,
+                    impor: S.impor || null,
                     sumber: S.sumber.slice(0, 180),
                     baris: bagian.map(({ no, d, h, oke }) => (user ? { no, data: d, lama: Boolean(h?.lama), tunda: !oke } : { ...d, lama: h.lama })),
                 });
+                S.impor = impor ?? '';
                 bagian.forEach((baris, n) => {
                     const satu = hasil?.[n];
                     if (satu && !satu.status) {
@@ -428,7 +467,7 @@ export function initImpor() {
                         return;
                     }
                     beres.add(baris);
-                    S.tersimpan.set(baris.d[C.unik].toLowerCase(), baris.no);
+                    S.tersimpan.set(kunciUnik(baris), baris.no);
                     if (baris.oke) jumlah[baris.h.lama ? 'ubah' : 'baru'] += 1;
                 });
             }

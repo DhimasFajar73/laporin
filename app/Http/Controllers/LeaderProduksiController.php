@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\DataMesinPerJam;
 use App\Models\LineProduksi;
+use App\Models\RekapProduksi;
 use App\Support\AuditLogger;
 use App\Support\BukuExcel;
 use Carbon\CarbonImmutable;
@@ -19,19 +20,21 @@ class LeaderProduksiController extends Controller
     private const MAKS_HARI = 92;
 
     /**
-     * Rekap hasil produksi pada line penempatan aktif Leader.
+     * Rekap hasil produksi pada line penempatan aktif Leader: isian operator ditambah data import
+     * untuk mesin dan tanggal yang belum diisi operator.
      */
     public function index(Request $request)
     {
-        ['dari' => $dari, 'sampai' => $sampai, 'data' => $data] = $saringan = $this->saringan($request);
+        ['dari' => $dari, 'sampai' => $sampai, 'data' => $data, 'rekap' => $rekap] = $saringan = $this->saringan($request);
 
-        $rincian = $this->rincian($data);
+        $rincian = $this->rincian($data, $rekap);
 
         return view('leader.produksi.index', [
-            ...Arr::except($saringan, 'data'),
+            ...Arr::except($saringan, ['data', 'rekap']),
             'maksHari' => self::MAKS_HARI,
-            'ringkasan' => $this->ringkasan($data),
-            'tren' => $this->tren($data, $dari, $sampai),
+            'ringkasan' => $this->ringkasan($rincian),
+            'tren' => $this->tren($data, $rekap, $dari, $sampai),
+            'impor' => $this->ringkasan(array_filter($rincian, fn ($b) => $b['impor'])) + ['hari' => (clone $rekap)->distinct()->count('tanggal')],
             'rincian' => $rincian,
             'perMesin' => $this->perMesin($rincian),
         ]);
@@ -42,9 +45,9 @@ class LeaderProduksiController extends Controller
     {
         $bagian = $request->validate(['bagian' => ['nullable', Rule::in(['semua', 'waktu', 'mesin', 'operator'])]])['bagian'] ?? 'semua';
 
-        ['dari' => $dari, 'sampai' => $sampai, 'perHari' => $perHari, 'lineDipilih' => $line, 'data' => $data] = $this->saringan($request);
+        ['dari' => $dari, 'sampai' => $sampai, 'perHari' => $perHari, 'lineDipilih' => $line, 'data' => $data, 'rekap' => $rekap] = $this->saringan($request);
 
-        $rincian = $this->rincian($data);
+        $rincian = $this->rincian($data, $rekap);
 
         if ($rincian === []) {
             return redirect()
@@ -56,7 +59,14 @@ class LeaderProduksiController extends Controller
         $rasio = fn (int $reject, int $produksi) => $produksi > 0 ? round($reject / $produksi, 6) : 0.0;
 
         if (in_array($bagian, ['semua', 'waktu'], true)) {
-            $tren = $this->tren($data, $dari, $sampai);
+            $tren = $this->tren($data, $rekap, $dari, $sampai);
+
+            // Data import tidak punya jam, tetapi totalnya tetap harus sama dengan lembar lain.
+            if (!$perHari && ($impor = $this->ringkasan(array_filter($rincian, fn ($b) => $b['impor'])))['produksi'] > 0) {
+                $tren['labels'][] = 'Data import';
+                $tren['baik'][] = $impor['baik'];
+                $tren['reject'][] = $impor['reject'];
+            }
 
             $buku->lembar(
                 $perHari ? 'Per hari' : 'Per jam',
@@ -87,7 +97,7 @@ class LeaderProduksiController extends Controller
                 'Mesin dan operator',
                 ['Kode Mesin', 'Nama Mesin', 'Line', 'Operator', 'Jam Terisi', 'Produksi', 'Reject', 'Reject Rate'],
                 array_map(fn ($b) => [
-                    $b['kode_mesin'], $b['mesin'], $b['line'], $b['operator'], $b['jam_terisi'], $b['produksi'], $b['reject'],
+                    $b['kode_mesin'], $b['mesin'], $b['line'], $b['impor'] ? 'Data import' : $b['operator'], $b['jam_terisi'], $b['produksi'], $b['reject'],
                     $rasio($b['reject'], $b['produksi']),
                 ], $rincian)
             );
@@ -155,6 +165,10 @@ class LeaderProduksiController extends Controller
                 ->whereIn('id_line_produksi', $lineIds)
                 ->whereDate('tanggal', '>=', $dari->toDateString())
                 ->whereDate('tanggal', '<=', $sampai->toDateString()),
+            'rekap' => RekapProduksi::dihitung()
+                ->whereIn('id_line_produksi', $lineIds)
+                ->whereDate('tanggal', '>=', $dari->toDateString())
+                ->whereDate('tanggal', '<=', $sampai->toDateString()),
         ];
     }
 
@@ -193,11 +207,10 @@ class LeaderProduksiController extends Controller
         return [$dari, $sampai];
     }
 
-    private function ringkasan(Builder $data): array
+    private function ringkasan(array $rincian): array
     {
-        $produksi = (int) (clone $data)->sum('jumlah_produksi');
-
-        $reject = (int) (clone $data)->sum('jumlah_reject');
+        $produksi = array_sum(array_column($rincian, 'produksi'));
+        $reject = array_sum(array_column($rincian, 'reject'));
 
         return [
             'produksi' => $produksi,
@@ -207,11 +220,11 @@ class LeaderProduksiController extends Controller
         ];
     }
 
-    private function tren(Builder $data, CarbonImmutable $dari, CarbonImmutable $sampai): array
+    private function tren(Builder $data, Builder $rekap, CarbonImmutable $dari, CarbonImmutable $sampai): array
     {
         return $dari->isSameDay($sampai)
             ? $this->trenPerJam($data)
-            : $this->trenHarian($data, $dari, $sampai);
+            : $this->trenHarian($data, $rekap, $dari, $sampai);
     }
 
     private function trenPerJam(Builder $data): array
@@ -231,35 +244,39 @@ class LeaderProduksiController extends Controller
 
     private function trenHarian(
         Builder $data,
+        Builder $rekap,
         CarbonImmutable $dari,
         CarbonImmutable $sampai
     ): array {
-        $baris = (clone $data)
+        $perTanggal = fn (Builder $query) => (clone $query)
             ->selectRaw('tanggal, SUM(jumlah_produksi) AS produksi, SUM(jumlah_reject) AS reject')
             ->groupBy('tanggal')
             ->get()
             ->keyBy(fn ($b) => $b->tanggal->toDateString());
 
+        [$operator, $impor] = [$perTanggal($data), $perTanggal($rekap)];
+
         $tren = ['labels' => [], 'baik' => [], 'reject' => []];
 
         // Hari tanpa input tetap ditampilkan agar jedanya terlihat.
         for ($hari = $dari; $hari->lessThanOrEqualTo($sampai); $hari = $hari->addDay()) {
-            $b = $baris->get($hari->toDateString());
+            [$a, $b] = [$operator->get($hari->toDateString()), $impor->get($hari->toDateString())];
+            $reject = (int) $a?->reject + (int) $b?->reject;
 
             $tren['labels'][] = $hari->translatedFormat('d M');
-            $tren['baik'][] = (int) ($b?->produksi) - (int) ($b?->reject);
-            $tren['reject'][] = (int) ($b?->reject);
+            $tren['baik'][] = (int) $a?->produksi + (int) $b?->produksi - $reject;
+            $tren['reject'][] = $reject;
         }
 
         return $tren;
     }
 
     /**
-     * Total per pasangan mesin dan operator.
+     * Total per pasangan mesin dan operator, lalu data import per mesin.
      */
-    private function rincian(Builder $data): array
+    private function rincian(Builder $data, Builder $rekap): array
     {
-        return (clone $data)
+        $operator = (clone $data)
             ->selectRaw(
                 'id_mesin, id_user, id_line_produksi, COUNT(*) AS jam_terisi, '
                 . 'SUM(jumlah_produksi) AS produksi, SUM(jumlah_reject) AS reject'
@@ -271,15 +288,29 @@ class LeaderProduksiController extends Controller
                 'line',
             ])
             ->groupBy('id_mesin', 'id_user', 'id_line_produksi')
-            ->orderByDesc('produksi')
-            ->get()
+            ->get();
+
+        $impor = (clone $rekap)
+            ->selectRaw(
+                'id_mesin, id_line_produksi, COUNT(DISTINCT tanggal) AS hari_impor, '
+                . 'SUM(jumlah_produksi) AS produksi, SUM(jumlah_reject) AS reject'
+            )
+            ->with(['mesin' => fn ($q) => $q->withTrashed(), 'line'])
+            ->groupBy('id_mesin', 'id_line_produksi')
+            ->get();
+
+        return $operator->concat($impor)
+            ->sortByDesc(fn ($b) => (int) $b->produksi)
+            ->values()
             ->map(fn ($b) => [
                 'id_mesin' => $b->id_mesin,
                 'mesin' => $b->mesin?->nama_mesin ?? '-',
                 'kode_mesin' => $b->mesin?->kode_mesin ?? '-',
                 'line' => $b->line?->nama_line_produksi ?? '-',
-                'operator' => $b->user?->nama_user ?? '-',
-                'jam_terisi' => (int) $b->jam_terisi,
+                'impor' => $b instanceof RekapProduksi,
+                'operator' => $b instanceof RekapProduksi ? null : ($b->user?->nama_user ?? '-'),
+                'jam_terisi' => $b instanceof RekapProduksi ? null : (int) $b->jam_terisi,
+                'hari_impor' => (int) $b->hari_impor,
                 'produksi' => (int) $b->produksi,
                 'reject' => (int) $b->reject,
                 'reject_rate' => $this->rejectRate((int) $b->produksi, (int) $b->reject),
@@ -302,6 +333,7 @@ class LeaderProduksiController extends Controller
                     'kode_mesin' => $baris[0]['kode_mesin'],
                     // Mesin yang pernah dipindah bisa punya data di lebih dari satu line.
                     'line' => $baris->pluck('line')->unique()->implode(', '),
+                    'impor' => $baris->contains('impor', true),
                     'produksi' => $produksi,
                     'reject' => $reject,
                     'reject_rate' => $this->rejectRate($produksi, $reject),

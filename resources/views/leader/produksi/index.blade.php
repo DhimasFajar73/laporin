@@ -2,7 +2,7 @@
 
 @section('title', 'Hasil Produksi')
 @section('heading', 'Hasil Produksi')
-@section('subheading', 'Dari data yang diisi operator di line Anda')
+@section('subheading', 'Dari isian operator dan data import di line Anda')
 @section('bare_content', '1')
 
 @section('content')
@@ -53,11 +53,11 @@
                 </label>
             </form>
             <x-laporan.galat untuk="sampai" />
-            <p class="d-note">Shift malam dihitung pada tanggal shift dimulai.</p>
+            <div class="kc-bawah"><p class="d-note">Shift malam dihitung pada tanggal shift dimulai.</p><a class="l-btn kc-ke-impor" href="{{ route('leader.produksi.import.create') }}"><x-ph name="upload-simple" /><span>Import data</span></a></div>
         </section>
 
         @if(empty($rincian))
-            <section class="l-card l-empty k-gap"><b>Belum ada data produksi</b>Tidak ada data pada {{ $periode }}. Data muncul setelah operator mengisi Data Mesin.</section>
+            <section class="l-card l-empty k-gap"><b>Belum ada data produksi</b>Tidak ada data pada {{ $periode }}. Data muncul setelah operator mengisi Data Mesin, atau setelah Anda meng-import hasil produksinya.</section>
         @else
             @php
                 $total = $ringkasan['produksi'];
@@ -79,7 +79,7 @@
 
                 $ekspor = [
                     ['semua', 'Semua data', null],
-                    ['waktu', "Per {$satuan}", count($tren['labels'])],
+                    ...($aktif || $perHari ? [['waktu', "Per {$satuan}", count($tren['labels'])]] : []),
                     ['mesin', 'Per mesin', count($perMesin)],
                     ['operator', 'Mesin dan operator', count($rincian)],
                 ];
@@ -95,12 +95,16 @@
                 </nav>
             </section>
 
+            @if($impor['produksi'] > 0)
+                <p class="kc-info"><x-ph name="upload-simple" /><span><b>{{ $impor['produksi'] === $total ? 'Semua' : Formatter::angka($impor['produksi']) . ' dari ' . Formatter::angka($total) }}</b> <span>produksi berasal dari data import{{ $perHari ? ", di {$impor['hari']} hari" : '' }}. Mesin dan tanggal yang sudah diisi operator memakai data operator.</span></span></p>
+            @endif
+
             <div class="kc-kpis">
                 <article class="kc-kpi gelap">
                     <header><span>Total produksi</span><i><x-ph name="package" /></i></header>
                     <strong>{{ Formatter::angka($total) }}</strong>
-                    <small>Tertinggi {{ $tren['labels'][$puncak] }}, {{ Formatter::angka($terisi[$puncak]) }}</small>
-                    <x-produksi.garis-kecil :nilai="$terisi" class="limau" />
+                    <small>{{ $aktif ? "Tertinggi {$tren['labels'][$puncak]}, " . Formatter::angka($terisi[$puncak]) : 'Semuanya dari data import' }}</small>
+                    @if($aktif)<x-produksi.garis-kecil :nilai="$terisi" class="limau" />@endif
                 </article>
                 <article class="kc-kpi">
                     <header><span>Hasil baik</span><i><x-ph name="check-circle" /></i></header>
@@ -111,8 +115,8 @@
                 <article class="kc-kpi">
                     <header><span>Reject</span><i><x-ph name="x-circle" /></i></header>
                     <strong>{{ Formatter::angka($ringkasan['reject']) }}</strong>
-                    <small>Rata-rata {{ Formatter::angka(round($ringkasan['reject'] / max(1, count($aktif)))) }} per {{ $satuan }} terisi</small>
-                    <x-produksi.garis-kecil :nilai="$tren['reject']" class="merah" />
+                    <small>{{ $aktif ? 'Rata-rata ' . Formatter::angka(round(array_sum($tren['reject']) / count($aktif))) . " per {$satuan} terisi" : $rate($porsi($ringkasan['reject'], $total)) . ' dari produksi' }}</small>
+                    @if($aktif)<x-produksi.garis-kecil :nilai="$tren['reject']" class="merah" />@endif
                 </article>
                 <article class="kc-kpi t-{{ $tingkatTotal }}">
                     <header><span>Reject rate</span><i><x-ph name="percent" /></i></header>
@@ -123,9 +127,10 @@
                 </article>
             </div>
 
+            @if($aktif)
             <div class="k-charts">
                 <section class="l-card">
-                    <div class="l-head"><div><h2>Produksi per {{ $satuan }}</h2><p>{{ $periode }}</p></div></div>
+                    <div class="l-head"><div><h2>Produksi per {{ $satuan }}</h2><p>{{ $periode }}@if(!$perHari && $impor['produksi'] > 0){{ '. Data import tidak punya jam, jadi tidak ada di grafik ini.' }}@endif</p></div></div>
                     <div class="k-ch g-ganti" data-grafik="{{ json_encode($tren) }}" @unless($perHari) data-per-jam @endunless></div>
                 </section>
                 @if($titik)
@@ -135,6 +140,9 @@
                     </section>
                 @endif
             </div>
+            @else
+                <section class="l-card l-empty"><b>Tidak ada rincian per jam</b>Data import hanya punya jumlah per hari.</section>
+            @endif
 
             <section class="kc-bagian">
                 <div class="kc-judul">
@@ -154,6 +162,7 @@
                             <em>{{ $namaTingkat[$m['tingkat']] }}<span> {{ $rate($m['reject_rate']) }}</span></em>
                             <h3>{{ $m['mesin'] }}</h3>
                             <p>{{ $m['kode_mesin'] }}, {{ $m['line'] }}</p>
+                            @if($m['impor'])<span class="kc-impor"><x-ph name="upload-simple" /><span>Data import</span></span>@endif
                             <dl>
                                 <div><dt>Produksi</dt><dd>{{ Formatter::angka($m['produksi']) }}</dd></div>
                                 <div><dt>Reject</dt><dd>{{ Formatter::angka($m['reject']) }}</dd></div>
@@ -179,8 +188,8 @@
                             @foreach($rincian as $b)
                                 <tr data-mesin="{{ $b['id_mesin'] }}">
                                     <td><b>{{ $b['mesin'] }}</b><small>{{ $b['kode_mesin'] }}, {{ $b['line'] }}</small></td>
-                                    <td><span class="kc-orang"><i aria-hidden="true">{{ $inisial($b['operator']) }}</i>{{ $b['operator'] }}</span></td>
-                                    <td>{{ Formatter::angka($b['jam_terisi']) }}</td>
+                                    <td>@if($b['impor'])<span class="kc-impor"><x-ph name="upload-simple" /><span>Data import</span></span>@else<span class="kc-orang"><i aria-hidden="true">{{ $inisial($b['operator']) }}</i>{{ $b['operator'] }}</span>@endif</td>
+                                    <td>{{ $b['impor'] ? "{$b['hari_impor']} hari" : Formatter::angka($b['jam_terisi']) }}</td>
                                     <td><span class="kc-pro">{{ Formatter::angka($b['produksi']) }}<span class="kc-batang"><u style="width:{{ round($b['produksi'] / $terbanyak * 100, 1) }}%"></u></span></span></td>
                                     <td>{{ Formatter::angka($b['reject']) }}</td>
                                     <td><span class="kc-rate t-{{ Produksi::tingkat($b['reject_rate']) }}">{{ $rate($b['reject_rate']) }}</span></td>
@@ -196,11 +205,11 @@
                                 <span><b>{{ $b['mesin'] }}</b><small>{{ $b['kode_mesin'] }}, {{ $b['line'] }}</small></span>
                                 <span class="kc-rate t-{{ Produksi::tingkat($b['reject_rate']) }}">{{ $rate($b['reject_rate']) }}</span>
                             </header>
-                            <span class="kc-orang"><i aria-hidden="true">{{ $inisial($b['operator']) }}</i>{{ $b['operator'] }}</span>
+                            @if($b['impor'])<span class="kc-impor"><x-ph name="upload-simple" /><span>Data import</span></span>@else<span class="kc-orang"><i aria-hidden="true">{{ $inisial($b['operator']) }}</i>{{ $b['operator'] }}</span>@endif
                             <dl>
                                 <div><dt>Produksi</dt><dd>{{ Formatter::angka($b['produksi']) }}</dd></div>
                                 <div><dt>Reject</dt><dd>{{ Formatter::angka($b['reject']) }}</dd></div>
-                                <div><dt>Jam terisi</dt><dd>{{ Formatter::angka($b['jam_terisi']) }}</dd></div>
+                                <div><dt>{{ $b['impor'] ? 'Hari' : 'Jam terisi' }}</dt><dd>{{ Formatter::angka($b['impor'] ? $b['hari_impor'] : $b['jam_terisi']) }}</dd></div>
                             </dl>
                         </article>
                     @endforeach

@@ -7,11 +7,13 @@ use App\Models\ImportUserTertunda;
 use App\Models\LaporanKerusakan;
 use App\Models\LineProduksi;
 use App\Models\Mesin;
+use App\Models\RekapProduksi;
 use App\Models\Role;
 use App\Models\SesiShiftOperator;
 use App\Models\User;
 use App\Support\BukuExcel;
 use App\Support\TanggalImpor;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Testing\TestResponse;
@@ -277,5 +279,151 @@ class ImporEksporTest extends TestCase
         $this->get(route('leader.produksi.export', ['line' => $this->master['lineB']->id_line_produksi]))->assertForbidden();
         $this->get(route('leader.produksi.export', ['dari' => '2020-01-01', 'sampai' => '2020-01-02']))->assertRedirect()->assertSessionHas('warning');
         $this->actingAs($operator)->get(route('leader.produksi.export'))->assertForbidden();
+    }
+
+    /** Leader di line A, dan operator yang mengisi 200 (reject 12) di mesin A pada tanggal itu. */
+    private function leaderDenganIsianOperator(string $tanggal): User
+    {
+        $leader = $this->makeUser('Leader Area');
+        $this->placeLeader($leader, $this->master['lineA']->id_line_produksi);
+        $operator = $this->makeUser('Operator');
+        $mulai = CarbonImmutable::parse($tanggal)->setTime(6, 0);
+        $sesi = SesiShiftOperator::create([
+            'id_user' => $operator->id_user, 'id_shift' => $this->master['shift']->id_shift, 'id_mesin' => $this->master['mesinA']->id_mesin,
+            'tanggal_shift' => $tanggal, 'shift_mulai_at' => $mulai, 'shift_selesai_at' => $mulai->addHours(8),
+            'batas_check_out_at' => $mulai->addHours(9), 'check_in_at' => $mulai, 'status' => SesiShiftOperator::STATUS_SELESAI,
+        ]);
+        DataMesinPerJam::create([
+            'id_sesi' => $sesi->id_sesi, 'id_user' => $operator->id_user, 'id_mesin' => $this->master['mesinA']->id_mesin,
+            'id_line_produksi' => $this->master['lineA']->id_line_produksi, 'tanggal' => $tanggal, 'jam_ke' => 1,
+            'slot_mulai_at' => $mulai, 'slot_selesai_at' => $mulai->addHour(), 'jumlah_produksi' => 200, 'jumlah_reject' => 12,
+        ]);
+
+        return $leader;
+    }
+
+    private function rekap(string $tanggal, string $produksi, string $reject = '0', array $isi = []): array
+    {
+        return $isi + ['mesin' => $this->master['mesinA']->kode_mesin, 'tanggal' => $tanggal, 'produksi' => $produksi, 'reject' => $reject, 'shift' => ''];
+    }
+
+    private function imporRekap(array $baris, ?string $impor = null): TestResponse
+    {
+        return $this->postJson(route('leader.produksi.import.simpan'), ['sumber' => 'rekap.xlsx', 'impor' => $impor, 'baris' => $baris])->assertOk();
+    }
+
+    public function test_pemeriksaan_import_produksi(): void
+    {
+        $this->actingAs($this->leaderDenganIsianOperator('2026-01-05'));
+        $periksa = fn (array ...$baris) => $this->postJson(route('leader.produksi.import.periksa'), ['baris' => $baris])->assertOk()->json('hasil');
+
+        [$rapi, $tumpuk, $salah, $lineLain, $kosong, $pecahan] = $periksa(
+            $this->rekap('06/01/2026', '1.200', '1,000', ['mesin' => 'mesin bubut a']),
+            $this->rekap('2026-01-05', '900'),
+            $this->rekap(now()->addDay()->toDateString(), '10', '11'),
+            $this->rekap('2026-01-06', '10', '0', ['mesin' => $this->master['mesinB']->kode_mesin]),
+            $this->rekap('', '', '', ['mesin' => '']),
+            $this->rekap('2026-01-06', '1.5', '-1'),
+        );
+
+        $this->assertSame([[], '2026-01-06', '1200', '1000', false], [$rapi['galat'], $rapi['tanggal']['tanggal'], $rapi['tanggal']['produksi'], $rapi['tanggal']['reject'], $rapi['tumpuk']]);
+        $this->assertTrue($tumpuk['tumpuk']);
+        $this->assertStringContainsString('data operator', $tumpuk['catatan']);
+        $this->assertSame(['tanggal', 'reject'], array_keys($salah['galat']));
+        $this->assertStringContainsString('tidak ada di line Anda', $lineLain['galat']['mesin']);
+        $this->assertSame(['mesin', 'tanggal', 'produksi', 'reject'], array_keys($kosong['galat']));
+        $this->assertSame(['produksi', 'reject'], array_keys($pecahan['galat']));
+    }
+
+    public function test_import_produksi_tampil_di_hasil_produksi_tanpa_dihitung_dua_kali(): void
+    {
+        $this->actingAs($this->leaderDenganIsianOperator('2026-01-05'));
+        $this->imporRekap([
+            $this->rekap('2026-01-05', '9000', '90'),
+            $this->rekap('2026-01-06', '600', '6', ['shift' => 'Pagi']),
+            $this->rekap('2026-01-06', '400', '4', ['shift' => 'Malam']),
+        ])->assertJsonPath('hasil.0.status', 'baru')->assertJsonPath('hasil.2.status', 'baru');
+
+        $rentang = ['dari' => '2026-01-05', 'sampai' => '2026-01-07'];
+        $this->get(route('leader.produksi.index', $rentang))->assertOk()
+            ->assertSee('Data import')
+            ->assertViewHas('ringkasan', fn ($r) => [$r['produksi'], $r['reject']] === [1200, 22])
+            ->assertViewHas('impor', fn ($i) => [$i['produksi'], $i['hari']] === [1000, 1])
+            ->assertViewHas('tren', fn ($t) => $t['baik'] === [188, 990, 0] && $t['reject'] === [12, 10, 0])
+            ->assertViewHas('perMesin', fn ($m) => count($m) === 1 && $m[0]['produksi'] === 1200)
+            ->assertViewHas('rincian', fn ($r) => array_column($r, 'impor') === [true, false]);
+
+        // Satu hari yang hanya punya data import: tidak ada jam, tetapi totalnya tetap ada.
+        $this->get(route('leader.produksi.index', ['dari' => '2026-01-06', 'sampai' => '2026-01-06']))->assertOk()
+            ->assertSee('Tidak ada rincian per jam')
+            ->assertViewHas('ringkasan', fn ($r) => $r['produksi'] === 1000);
+
+        $buku = $this->buku($this->get(route('leader.produksi.export', ['dari' => '2026-01-06', 'sampai' => '2026-01-06'])));
+        $this->assertEquals(['Data import', 1000, 990, 10], $buku->getSheet(0)->rangeToArray('A2:D2', null, false, false)[0]);
+        $this->assertSame('Data import', $buku->getSheet(2)->getCell('D2')->getValue());
+    }
+
+    public function test_import_produksi_tidak_menimpa_data_lama(): void
+    {
+        $this->actingAs($this->leaderDenganIsianOperator('2026-01-05'));
+        $kode = $this->imporRekap([$this->rekap('2026-01-06', '100', '1')])->json('impor');
+
+        $hasil = $this->imporRekap([
+            $this->rekap('2026-01-06', '100', '1'),
+            $this->rekap('2026-01-06', '150', '1'),
+            $this->rekap('2026-01-06', '50', '1', ['shift' => 'Pagi']),
+            $this->rekap('2026-01-07', '70'),
+        ], $kode)->assertJsonPath('impor', $kode)->json('hasil');
+
+        $this->assertSame(['sama', null, null, 'baru'], array_column($hasil, 'status'));
+        $this->assertStringContainsString('Batalkan import itu dulu', $hasil[1]['galat']['tanggal']);
+        $this->assertStringContainsString('tanpa shift', $hasil[2]['galat']['tanggal']);
+        $this->assertSame([100, 70], RekapProduksi::orderBy('tanggal')->pluck('jumlah_produksi')->all());
+
+        // Kode import milik orang lain tidak bisa disusupi.
+        $lain = $this->makeUser('Leader Area');
+        $this->placeLeader($lain, $this->master['lineA']->id_line_produksi);
+        $this->assertNotSame($kode, $this->actingAs($lain)->imporRekap([$this->rekap('2026-01-08', '5')], $kode)->json('impor'));
+    }
+
+    public function test_batalkan_import_produksi_hanya_menghapus_import_itu(): void
+    {
+        $leader = $this->leaderDenganIsianOperator('2026-01-05');
+        $this->actingAs($leader);
+        $salah = $this->imporRekap([$this->rekap('2026-01-06', '100'), $this->rekap('2026-01-07', '100')])->json('impor');
+        $this->imporRekap([$this->rekap('2026-01-08', '80')]);
+
+        $leaderB = $this->makeUser('Leader Area');
+        $this->placeLeader($leaderB, $this->master['lineB']->id_line_produksi);
+        $this->actingAs($leaderB)->get(route('leader.produksi.import.create'))->assertOk()->assertDontSee('rekap.xlsx');
+        $this->delete(route('leader.produksi.import.destroy', $salah))->assertNotFound();
+
+        $this->actingAs($leader)->get(route('leader.produksi.import.create'))->assertOk()
+            ->assertViewHas('riwayat', fn ($r) => $r->total() === 2)->assertSee('rekap.xlsx');
+        $this->delete(route('leader.produksi.import.destroy', $salah))
+            ->assertRedirect(route('leader.produksi.import.create'))->assertSessionHas('success');
+
+        $this->assertSame([80], RekapProduksi::pluck('jumlah_produksi')->all());
+        $this->assertSame(1, DataMesinPerJam::count());
+        $this->assertDatabaseHas('audit_logs', ['module' => 'DATA_MESIN', 'action' => 'DELETE']);
+
+        // Line yang punya data import tidak bisa dihapus walau mesinnya sudah dipindah.
+        $this->master['mesinA']->update(['id_line_produksi' => $this->master['lineB']->id_line_produksi]);
+        $this->actingAs($this->makeUser('Data Entry'))->delete(route('master.line.destroy', $this->master['lineA']))->assertSessionHas('error');
+    }
+
+    public function test_izin_import_produksi_dan_contoh_filenya(): void
+    {
+        foreach (['Data Entry', 'Operator', 'Maintenance Support', 'CEO'] as $role) {
+            $this->actingAs($this->makeUser($role))->get(route('leader.produksi.import.create'))->assertForbidden();
+        }
+
+        $leader = $this->makeUser('Leader Area');
+        $this->actingAs($leader)->get(route('leader.produksi.import.create'))->assertOk()->assertSee('belum memiliki penempatan');
+
+        $this->placeLeader($leader, $this->master['lineA']->id_line_produksi);
+        $contoh = $this->buku($this->actingAs($leader->fresh())->get(route('leader.produksi.import.contoh')));
+        $this->assertSame(['Isi di sini', 'Daftar mesin', 'Contoh pengisian'], $contoh->getSheetNames());
+        $this->assertSame(2, $contoh->getSheet(1)->getHighestDataRow());
     }
 }

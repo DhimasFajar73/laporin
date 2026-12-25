@@ -1,5 +1,5 @@
 /* ============================================================ */
-/* IMPORT mesin dan user: pilih file atau tempel data, cocokkan */
+/* IMPORT mesin, user, dan hasil produksi: pilih file atau tempel data, cocokkan */
 /* kolom, periksa, lalu simpan. Perilakunya di js/impor.js.     */
 /* ============================================================ */
 .i-impor [hidden] { display: none !important; }
@@ -111,3 +111,21 @@
 .i-impor[aria-busy=true] :is(.u-lkp, .i-massal, .i-buang) { opacity: .55; pointer-events: none; }
 /* Baris yang sedang bergeser tidak keluar dari kartunya. */
 .l-card:has(> .u-lkp) { overflow: clip; }
+
+/* ---------- Riwayat import produksi ---------- */
+.i-riwayat { display: grid; gap: 12px; }
+.i-riwayat li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 16px 20px; padding: 18px 20px 20px; border: 1px solid #e2e8f0; border-radius: 20px; }
+.i-riwayat h3 { font-size: 15px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.i-riwayat p { margin-top: 4px; color: #64748b; font-size: 13px; line-height: 1.5; }
+.i-riwayat dl { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(max-content, 2fr) repeat(3, minmax(max-content, 1fr)); gap: 12px 24px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
+.i-riwayat dt { color: #64748b; font-size: 13px; line-height: 1.4; }
+.i-riwayat dd { margin-top: 4px; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.i-riwayat .i-tag { grid-column: 1 / -1; justify-self: start; white-space: normal; }
+.i-riwayat .l-btn { color: #b91c1c; }
+@media (max-width: 639px) {
+    .i-riwayat li { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+    .i-riwayat dl { grid-template-columns: repeat(3, auto); justify-content: space-between; }
+    .i-riwayat dl div:first-child { grid-column: 1 / -1; }
+    .i-riwayat form { order: 9; }
+    .i-riwayat .l-btn { width: 100%; }
+}

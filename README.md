@@ -926,6 +926,13 @@ Pengguna yang lupa password mengisi NIK melalui tautan **Lupa password?** di hal
 4. Setelah disimpan, stiker QR untuk mesin baru bisa langsung dicetak.
 5. **Export** menghasilkan file Excel sesuai filter dan bisa di-import lagi.
 
+### Alur import hasil produksi
+
+1. Leader membuka **Hasil Produksi > Import data** (izin `laporan.verify`), lalu memilih file atau menempel data. Hanya mesin di line penempatannya yang diterima.
+2. Kolom yang dibaca: mesin, tanggal, jumlah produksi, jumlah reject, dan shift (boleh kosong). Satu baris untuk satu mesin per hari, atau per shift.
+3. Datanya disimpan di tabel `rekap_produksi`, terpisah dari isian operator di `data_mesin_per_jam`. Kalau mesin dan tanggalnya sudah diisi operator, yang dihitung data operator.
+4. Data yang sudah di-import tidak ditimpa. Kalau ada yang salah, batalkan import-nya di **Riwayat import**, lalu import lagi.
+
 ### Alur pengaturan NIK
 
 1. Buka **Pengaturan NIK**.
@@ -1204,6 +1211,7 @@ Audit log dapat diakses oleh role dengan permission `audit.read` (default: Data 
 | GET | `/scan` | `qr.scan` | Login |
 | GET | `/mesin/export` | `mesin.export` | `mesin.read` |
 | GET | `/mesin/import` | `mesin.import.create` | `mesin.create` |
+| GET | `/leader/produksi/import` | `leader.produksi.import.create` | `laporan.verify` |
 | GET | `/mesin/qr/print` | `mesin.qr.print-all` | `mesin.read` |
 | POST | `/qr-manual` | `qr.handle.manual` | Login |
 | GET | `/notifications` | `notifications.index` | Login |

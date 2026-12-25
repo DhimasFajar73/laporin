@@ -1005,6 +1005,11 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 - Empat kartu angka, grafik produksi, garis reject rate, kartu per mesin, lalu rincian mesin dan operator.
 - Kartu per mesin diwarnai menurut reject rate: Aman di bawah 2%, Perlu dipantau 2 sampai 5%, Tinggi di atas 5%. Tingkatnya selalu ditulis, tidak hanya warna.
 - Warna grafik: hasil baik `#3b82f6`, reject `#ef4444`.
+- **Import data** (tombol di kartu filter): hasil produksi harian yang sudah dimiliki perusahaan, dari file atau tempelan, hanya untuk mesin di line Leader. Kolomnya mesin, tanggal, jumlah produksi, jumlah reject, dan shift (boleh kosong).
+- Data import selalu bertanda "Data import" (`#e0e7ff`/`#3730a3`, ikon `upload-simple`). Mesin dan tanggal yang sudah diisi operator memakai data operator, jadi tidak dihitung dua kali.
+- Data import tidak punya jam: pada periode satu hari ia masuk ke total dan kartu mesin, tetapi tidak ke grafik per jam.
+- Data yang sudah di-import tidak ditimpa. Riwayat import di halaman yang sama bisa membatalkan satu kali import sekaligus; hanya Leader yang memegang semua line di import itu yang melihatnya.
+- Di bawah 1200px tabel mesin dan operator menjadi kartu, dua kolom bila cukup lebar.
 
 ### 11.16 CEO — Laporan & Analitik
 
@@ -1051,7 +1056,7 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 | Layout login | `resources/views/layouts/guest.blade.php` |
 | Layout QR | `resources/views/layouts/qr.blade.php` |
 | Gaya kaca | `resources/css/kaca.css` |
-| Import (mesin dan user) | `resources/views/components/impor.blade.php`, `resources/js/impor.js`, `resources/css/impor.css`, `app/Support/{ImporMesin,ImporUser,BacaTabel,TanggalImpor,BukuExcel}.php` |
+| Import (mesin, user, dan hasil produksi) | `resources/views/components/impor.blade.php`, `resources/js/impor.js`, `resources/css/impor.css`, `app/Support/{ImporMesin,ImporUser,ImporRekapProduksi,BacaTabel,TanggalImpor,BukuExcel}.php` |
 | Animasi dan scroll halus | `resources/css/gerak.css`, `resources/js/gerak.js`, `resources/js/angka.js`; landing dan halaman lama: `resources/views/partials/motion.blade.php` |
 | Toast realtime dan refresh statistik | `resources/js/app.js` |
 | Komponen avatar | `resources/views/components/avatar.blade.php` |
