@@ -460,7 +460,7 @@ Isi navbar bawah adalah Dashboard, paling banyak tiga menu terpenting, lalu tomb
 
 Ukuran umum: `px-4 py-2 text-xs`, `px-5 py-3 text-sm`, atau `px-6 py-3.5 text-sm font-bold`. Semua memakai `rounded-xl` atau `rounded-2xl`, `gap-2`, dan ikon Lucide 16–20 px.
 
-**Tombol legacy (`app.css`):** `.btn`, `.btn-primary`, `.btn-success`, `.btn-danger`, `.btn-ghost`, `.btn-sm`, `.btn-block`. Masih dipakai pada halaman error dan sebagian tampilan lama.
+**Tombol legacy (`app.css`):** `.btn`, `.btn-primary`, `.btn-success`, `.btn-danger`, `.btn-ghost`, `.btn-sm`, `.btn-block`. Masih dipakai pada sebagian tampilan lama.
 
 **Aturan:**
 
@@ -656,12 +656,16 @@ Tindakan berisiko meminta password di dialog yang sama, supaya komputer yang dit
 - Isian memakai `autocomplete="new-password"` supaya browser tidak mengisi password tersimpan.
 - **Menambah tindakan baru:** pasang middleware `password.confirm` di rute, `<x-konfirmasi-sandi />` di halamannya, dan jenis formnya di `BERISIKO` (`resources/js/sandi.js`).
 
-### 7.18 Halaman error 403
+### 7.18 Halaman error
 
-- Halaman sederhana dengan kode besar “403”.
-- Pesan “Anda tidak memiliki hak akses ke halaman ini.”
-- Penjelasan bahwa akses ditentukan role dan kolom `hak_akses`.
-- Tombol kembali ke dashboard.
+- **Kode:** 403, 404, 419, 429, 500, 503. Robot maskot 3D dengan ekspresi berbeda per kode, angka 3D, dan pemandangan pabrik.
+- **Warna:** biru 404 dan 503, kuning 403, 419, dan 429, merah 500. Hijau saat hitung mundur 429 selesai.
+- **Di dalam aplikasi** (sidebar dan header tetap ada): 403 dan 404 bagi user aktif yang sudah login. Selain itu berdiri sendiri lewat `layouts/error`.
+- **Tanpa database dan tanpa build:** 419, 429, 500, dan 503 tidak boleh menyentuh database atau Vite. CSS dan JS-nya ditanam langsung di halaman dari `resources/css/error.css` dan `resources/js/error.js`.
+- **Pesan khusus** dari `abort(403, '...')` dan `abort(404, '...')` ditampilkan. Pesan teknis framework disembunyikan.
+- **Coba lagi** setelah mengirim form kembali ke halaman formnya, tidak mengirim ulang isian.
+- 429 menghitung mundur sesuai `Retry-After`; 503 mengecek ulang tiap 30 detik; 500 menampilkan waktu kejadian dalam WIB.
+- **Animasi robot** hanya pada pembungkus `<div>`. `translate`, `rotate`, atau `scale` langsung pada `<svg>` dihitung CPU dan membuat HP berat.
 
 ---
 
@@ -672,7 +676,7 @@ Tindakan berisiko meminta password di dialog yang sama, supaya komputer yang dit
 - **Halaman bergaya baru** memakai satu lapisan sendiri: `resources/css/gerak.css` dan `resources/js/gerak.js`, tanpa GSAP. Hanya `opacity`, `transform`, dan `clip-path` yang dianimasikan (kecuali tinggi `<details>`).
 - **Kecepatan** diatur di satu tempat, `--k` di `gerak.css`. Nilainya 2 (makin besar makin lambat). `--kj` ikut dihitung dari `--k` dan melambat separuhnya untuk jeda, tombol, tab, dan pindah halaman.
 - **GSAP 3.12.5** + **ScrollTrigger** dari CDN.
-- **Lenis 1.1.20** untuk scroll halus, 1,15 detik. Di dalam aplikasi dibundel lewat npm dan dijalankan `gerak.js`; panel, dialog, dan kotak yang bergulir sendiri memakai scroll bawaan.
+- **Lenis 1.1.20** untuk scroll halus, 1,15 detik. Di dalam aplikasi dibundel lewat npm dan dijalankan `gerak.js`; panel, dialog, dan kotak yang bergulir sendiri memakai scroll bawaan. Putaran `requestAnimationFrame`-nya hanya berjalan selama bergulir; jangan dibuat berjalan terus, karena setiap frame akan dihitung ulang walau halaman diam.
 - GSAP dan Lenis dari CDN dimuat melalui `resources/views/partials/motion.blade.php` pada landing dan halaman bergaya lama.
 - Landing page memakai partial yang sama dan menambahkan skrip scroll halus ke anchor.
 
@@ -785,7 +789,7 @@ Yang perlu diperhatikan:
 
 - Empty state menjelaskan **mengapa** kosong dan **apa langkah berikutnya**.
 - Error validasi menyebut nama field dan batasannya.
-- Error 403 menjelaskan bahwa akses ditentukan role.
+- Halaman error memakai bahasa santai, menjelaskan sebabnya, dan selalu memberi satu langkah berikutnya.
 - Lockout login menyebut waktu tunggu.
 - Konfirmasi destruktif menjelaskan konsekuensi, bukan hanya “Yakin?”.
 
@@ -1002,8 +1006,8 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 
 ### 11.19 Error
 
-- 403: kode besar, pesan akses, tombol dashboard.
-- 404/500 mengikuti halaman error Laravel/default bila belum dikustomisasi.
+- Lihat 7.18. Alamat yang tidak dikenal ditangkap `Route::fallback` di `routes/web.php`, supaya 404 tampil di dalam aplikasi.
+- Kode lain (misalnya 405, 413, 422) masih memakai halaman bawaan Laravel.
 
 ---
 
@@ -1041,7 +1045,7 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 | Profil, password, notifikasi, dan pesan | `resources/views/{profile,notifications,chat}/*`, `resources/views/components/akun/*`, `resources/css/akun.css`, `resources/js/akun.js`, `resources/js/pesan.js`, `app/Support/KabarNotifikasi.php`, `app/Support/Perangkat.php` |
 | CEO | `resources/views/ceo/*` |
 | Audit log | `resources/views/system/audit-log/*`, `app/Support/AuditLogPresenter.php`, `resources/css/master.css`, `resources/js/master.js` |
-| Error 403 | `resources/views/errors/403.blade.php` |
+| Halaman error | `resources/views/errors/*`, `resources/views/layouts/error.blade.php`, `resources/views/components/error/*`, `resources/icons/robot.php`, `resources/css/error.css`, `resources/js/error.js`, `app/Support/HalamanError.php` |
 
 Konvensi kelas yang dipakai berulang:
 
@@ -1061,14 +1065,14 @@ Bagian ini penting agar perubahan berikutnya tidak menambah variasi baru.
 2. **Warna status harus dari `Formatter`.** Dashboard dan halaman laporan sudah memakainya; jangan menulis warna status langsung di view.
 3. **Warna kondisi mesin** diambil dari `Formatter::kondisiMesinBadge()`, termasuk indigo untuk `maintenance` di halaman QR.
 4. **Dashboard memakai satu view dinamis.** `DashboardController` selalu mengembalikan `dashboard.dynamic`; tidak ada view dashboard terpisah per role. Variasi tampilan ditangani oleh kondisi permission dan flag `isLeader` di dalam view tersebut. View dashboard lama sudah dihapus saat perapian.
-5. **Halaman error 403 memakai class legacy.** Tampilannya berbeda dari halaman kerja modern. Kandidat untuk diseragamkan.
+5. **Landing masih memakai GSAP.** ScrollTrigger tetap berputar walau halaman diam, jadi landing lebih berat daripada halaman aplikasi. Kandidat untuk dilepas saat landing didesain ulang.
 6. **Pagination belum konsisten.** Daftar laporan dan notifikasi sudah menampilkan navigasi halaman; periksa halaman daftar lain yang memakai `paginate()`.
 7. **Konfirmasi** di dalam aplikasi memakai `<dialog>`; jangan menambah `window.confirm()` baru.
 8. **Judul halaman memakai dua pola.** Sebagian halaman memakai header (`@yield('heading')`), sebagian menyembunyikan header dan memakai hero sendiri (`hide_header`). Pastikan halaman baru memilih salah satu dengan sadar.
 9. **`data-split` menyembunyikan judul sebelum GSAP siap.** Jika GSAP gagal dimuat (CDN diblokir), judul bisa tetap tersembunyi. Perlu fallback `visibility` berbasis `no-js` atau timeout.
 10. **Ketergantungan CDN.** Alpine, Lucide, GSAP, font Inter, dan library QR/scanner dimuat dari CDN. Ikon Phosphor dan Lenis untuk halaman aplikasi sudah tersimpan di proyek; landing masih memuat Lenis dari CDN. Untuk lingkungan pabrik dengan internet terbatas, pertimbangkan bundling lokal.
 11. **Aksesibilitas grafik.** Donat dashboard sudah disertai legenda angka, tetapi grafik lain belum memiliki deskripsi tekstual alternatif; tambahkan ringkasan atau tabel data jika grafik menjadi sumber informasi utama.
-12. **Dua gaya dan dua set ikon.** Kerangka, dashboard, halaman laporan, halaman kerja Operator (termasuk Jadwal Saya dan Hasil Produksi), halaman mesin dan QR, halaman user dan Pengaturan NIK, halaman shift dan jadwal, gedung, line, role, audit log, Profil, Notifikasi, Pesan, login, dan lupa password memakai gaya baru dengan Phosphor; landing dan halaman error masih bergaya lama.
+12. **Dua gaya dan dua set ikon.** Kerangka, dashboard, halaman laporan, halaman kerja Operator (termasuk Jadwal Saya dan Hasil Produksi), halaman mesin dan QR, halaman user dan Pengaturan NIK, halaman shift dan jadwal, gedung, line, role, audit log, Profil, Notifikasi, Pesan, login, dan lupa password memakai gaya baru dengan Phosphor; halaman error juga bergaya baru; hanya landing yang masih bergaya lama.
 13. **Kontras teks sekunder.** `slate-400` pada latar putih sebaiknya dibatasi untuk metadata, bukan paragraf penting.
 
 ---

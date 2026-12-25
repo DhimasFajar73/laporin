@@ -163,11 +163,23 @@ function initScroll() {
         smoothWheel: true,
         prevent: (el) => bergulirSendiri(el) || Boolean(document.querySelector('dialog[open]')),
     });
+
+    // Putarannya tidur saat halaman diam. Bila terus berjalan, setiap frame dihitung ulang walau tidak ada yang bergerak.
+    const gulirKe = window.lenis.scrollTo.bind(window.lenis);
+    let bangun = false;
     const putar = (waktu) => {
         window.lenis.raf(waktu);
+        bangun = window.lenis.isScrolling === 'smooth';
+        if (bangun) requestAnimationFrame(putar);
+    };
+    // Roda mouse juga lewat scrollTo, jadi di sinilah satu-satunya tempat membangunkannya.
+    window.lenis.scrollTo = (...isi) => {
+        gulirKe(...isi);
+        if (bangun) return;
+        bangun = true;
+        window.lenis.time = 0;
         requestAnimationFrame(putar);
     };
-    requestAnimationFrame(putar);
 }
 
 export function initGerak() {

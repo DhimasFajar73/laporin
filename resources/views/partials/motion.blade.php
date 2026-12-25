@@ -50,8 +50,21 @@
         if (typeof Lenis !== 'undefined' && !window.lenis) {
             const lenis = new Lenis({ duration: 1.15, smoothWheel: true });
             lenis.on('scroll', ScrollTrigger.update);
-            gsap.ticker.add(function (time) { lenis.raf(time * 1000); });
-            gsap.ticker.lagSmoothing(0);
+            // Berputar hanya selama bergulir, sama dengan resources/js/gerak.js.
+            const gulirKe = lenis.scrollTo.bind(lenis);
+            let bangun = false;
+            const putar = function (waktu) {
+                lenis.raf(waktu);
+                bangun = lenis.isScrolling === 'smooth';
+                if (bangun) requestAnimationFrame(putar);
+            };
+            lenis.scrollTo = function (tujuan, opsi) {
+                gulirKe(tujuan, opsi);
+                if (bangun) return;
+                bangun = true;
+                lenis.time = 0;
+                requestAnimationFrame(putar);
+            };
             window.lenis = lenis;
         }
 

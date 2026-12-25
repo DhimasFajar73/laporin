@@ -931,3 +931,15 @@ Route::middleware(['auth', 'access'])->group(function () {
         });
 
 });
+
+
+/*
+|--------------------------------------------------------------------------
+| Alamat yang Tidak Dikenal
+|--------------------------------------------------------------------------
+| Lewat grup web supaya sesi terbaca dan halaman 404 tampil di dalam
+| aplikasi bagi user yang sudah login.
+|--------------------------------------------------------------------------
+*/
+
+Route::fallback(fn () => abort(404));
