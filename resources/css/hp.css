@@ -4,9 +4,10 @@
 /* Tetap putih di tema gelap: kartu detail laporan gelap di kedua tema (nilai di blok ini tidak dibalik vite-gelap.js). */
 :root, :root[data-tema=gelap] { --tahap-kini: #fff; }
 @media (max-width: 1023px) {
-    /* Isian di bawah 16px membuat iPhone memperbesar halaman saat disentuh. Petunjuknya tetap 14px. */
-    input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), select, textarea, .t-isian { font-size: 16px !important; }
-    :is(input, textarea)::placeholder, .t-isian.kosong { font-size: 14px; }
+    /* Isian di bawah 16px membuat iPhone memperbesar halaman saat disentuh. Petunjuknya tetap 14px.
+       Isian angka yang memang besar (.k-num, .t-ang, .j-angka) tidak diubah. */
+    input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]):not(:is(.k-num, .t-ang, .j-angka) *), select, textarea, .t-isian { font-size: 16px !important; }
+    :is(input:not(:is(.k-num, .t-ang, .j-angka) *), textarea)::placeholder, .t-isian.kosong { font-size: 14px; }
     input::placeholder { text-overflow: ellipsis; }
     input:placeholder-shown { text-overflow: ellipsis; }
     /* Tinggi sentuh 44px tanpa mengubah jarak yang terlihat. */
@@ -42,3 +43,5 @@
     .tabbar a, .tabbar button { flex-direction: row; gap: 7px; min-height: 44px; border-radius: 16px; }
     .tabbar .nav-badge { left: 24px; top: 1px; }
 }
+/* Jam terpilih di Data Mesin: cincin tetap putih, di layar apa pun. */
+:root .k-jam [aria-current] { outline-color: var(--tahap-kini); }
