@@ -164,6 +164,16 @@ php artisan reverb:start
 
 Aktifkan konfigurasi broadcasting Reverb di `.env` (`BROADCAST_CONNECTION=reverb`) dan jalankan `npm run dev` atau `npm run build`.
 
+### Mencoba kamera dari HP
+
+Browser hanya memberi izin kamera lewat HTTPS. Dengan `php artisan serve --host=0.0.0.0` dan `php artisan reverb:start` tetap berjalan, buka satu terminal lagi:
+
+```bash
+php artisan https:lokal
+```
+
+Buka alamat yang ditampilkannya di HP yang memakai jaringan yang sama. Browser memperingatkan sertifikatnya karena dibuat sendiri; pilih Lanjutan, lalu lanjutkan. Perintah ini hanya untuk Windows dengan Laragon dan `APP_ENV=local`. Notifikasi browser tetap butuh sertifikat sungguhan.
+
 ### Halaman depan dan demo
 
 | Isi `.env` | Kegunaan |

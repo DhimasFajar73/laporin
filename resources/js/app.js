@@ -46,14 +46,18 @@ initMasuk();
 initPemilih();
 initGerak();
 
+// Halaman dibuka lewat proxy HTTPS sedangkan Reverb tanpa TLS (`php artisan https:lokal`): realtime lewat alamat yang sama.
+const lewatProxy = location.protocol === 'https:' && import.meta.env.VITE_REVERB_SCHEME !== 'https';
+const portReverb = lewatProxy ? Number(location.port || 443) : Number(import.meta.env.VITE_REVERB_PORT ?? 8080);
+
 // Hanya untuk yang sudah masuk dan bila server realtime dipakai; selain itu halaman memeriksa pembaruan berkala.
 if (document.querySelector('meta[name="realtime"]')) window.Echo = new Echo({
     broadcaster: 'reverb',
     key: import.meta.env.VITE_REVERB_APP_KEY,
-    wsHost: import.meta.env.VITE_REVERB_HOST,
-    wsPort: Number(import.meta.env.VITE_REVERB_PORT ?? 8080),
-    wssPort: Number(import.meta.env.VITE_REVERB_PORT ?? 8080),
-    forceTLS: (import.meta.env.VITE_REVERB_SCHEME ?? 'http') === 'https',
+    wsHost: lewatProxy ? location.hostname : import.meta.env.VITE_REVERB_HOST,
+    wsPort: portReverb,
+    wssPort: portReverb,
+    forceTLS: lewatProxy || (import.meta.env.VITE_REVERB_SCHEME ?? 'http') === 'https',
     enabledTransports: ['ws', 'wss'],
     authEndpoint: '/broadcasting/auth',
     auth: { headers: { 'X-CSRF-TOKEN': meta?.content ?? '' } },
