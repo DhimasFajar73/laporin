@@ -125,8 +125,10 @@
     .mk-kartu { padding: 26px 22px; }
 }
 @media (min-width: 600px) and (max-width: 1023px) { .mk-kartu { padding: 40px; } }
+/* Di bawah 16px, iPhone memperbesar halaman saat isian disentuh. */
+@media (max-width: 1023px) { .mk .u-ik .l-in { font-size: 16px; } }
 @media (max-width: 599px) {
-    .mk .u-ik .l-in { font-size: 16px; } .s-akun em { display: none; }
+    .s-akun em { display: none; }
     .mk form[data-periksa] { margin-top: 20px; } .mk-kaki { margin-top: 14px; }
 }
 /* Tanpa tempat untuk ilustrasi: layar pendek, atau form password sementara yang panjang. */

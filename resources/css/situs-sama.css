@@ -64,4 +64,7 @@
     .d-panggung { min-height: 0; }
     .z-lain { grid-template-columns: 1fr 1fr; gap: 20px 12px; } .z-mini h3 { margin-top: 16px; font-size: 16px; line-height: 1.3; } .z-mini p { display: none; } .z-sisa .s-btn { width: 100%; }
     .s-bagian { padding-block: 52px; } .m-dua { gap: 26px; }
+    /* Tautan privasi di baris sendiri, rata dengan tahun. */
+    .s-kaki-bawah p { display: grid; } .s-kaki-bawah p a { margin-left: 0; } .s-kaki-bawah { align-items: flex-start; } .s-kaki-bawah button { margin-top: -11px; }
 }
+@media (max-width: 359px) { .m-kontak a { gap: 12px; padding-inline: 14px; } .m-kontak b { font-size: 15px; } }

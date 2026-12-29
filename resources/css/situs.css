@@ -49,7 +49,7 @@ h3 { font-size: 18px; line-height: 1.35; letter-spacing: -.015em; }
 /* Garis kemajuan: seberapa jauh halaman sudah dibaca. */
 .s-nav::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; background: #84cc16; transform: scaleX(0); transform-origin: 0 50%; pointer-events: none; }
 .s-nav > .s-lebar { display: flex; align-items: center; gap: 10px; height: 68px; }
-.s-logo { flex: none; margin-right: auto; }
+.s-logo { display: flex; align-items: center; flex: none; min-height: 44px; margin-right: auto; }
 .s-logo img { width: auto; height: 32px; }
 .s-nav nav { position: relative; display: flex; margin-right: auto; }
 .s-nav nav::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--nl, 0px); border-radius: 10px; background: var(--gelembung); transform: translateX(var(--nx, 0px)); opacity: var(--no, 0); transition: transform .45s var(--halus), width .45s var(--halus), opacity .25s; }
@@ -70,6 +70,8 @@ h3 { font-size: 18px; line-height: 1.35; letter-spacing: -.015em; }
 .s-buka { display: none; }
 .s-menu { position: fixed; inset: 69px 0 auto; width: auto; margin: 0; padding: 10px 20px 20px; border: 0; background: var(--muka); color: var(--tinta); box-shadow: 0 30px 50px -30px rgb(15 23 42 / .5); opacity: 0; transform: translateY(-8px); transition: opacity .2s, transform .25s var(--halus), display .25s allow-discrete, overlay .25s allow-discrete; }
 .s-menu:popover-open { opacity: 1; transform: none; }
+/* Layar rebah: menu bisa digulir sampai pilihan terakhir. */
+.s-menu { max-height: calc(100dvh - 69px); overflow-y: auto; overscroll-behavior: contain; }
 @starting-style { .s-menu:popover-open { opacity: 0; transform: translateY(-8px); } }
 .s-menu > a { display: block; margin-inline: -12px; padding: 13px 12px; border-radius: 12px; font-weight: 500; }
 .s-menu > a:is(:hover, :active) { background: var(--gelembung); }
@@ -388,7 +390,7 @@ h3 { font-size: 18px; line-height: 1.35; letter-spacing: -.015em; }
 .k-masuk form { display: grid; gap: 18px; width: min(420px, 100%); padding: 34px 30px 30px; border-radius: 36px; background: var(--muka); }
 .k-masuk h1 { font-size: 32px; letter-spacing: -.04em; }
 .k-masuk .rb3 { width: 210px; margin: 0 auto -4px; }
-.k-masuk p { color: var(--redup); }
+.k-masuk p { margin-top: 10px; color: var(--redup); }
 .s-nav.k-nav form { margin: 0; }
 .k-halaman { padding: 48px 0 80px; }
 .k-masuk { background: var(--abu); }
@@ -474,7 +476,7 @@ h3 { font-size: 18px; line-height: 1.35; letter-spacing: -.015em; }
     .s-nav nav, .s-masuk { display: none; }
     .s-buka { display: grid; }
 }
-@media (min-width: 640px) { .s-menu .s-alat { display: none; } }
+@media (min-width: 640px) { .s-menu .s-alat { display: none; } .s-menu:popover-open { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; } }
 @media (max-width: 1023px) {
     .s-buka-kata, .m-dua, .q-dua { grid-template-columns: 1fr; }
     .a-izin, .a-daftar { grid-template-columns: 1fr 1fr; }
@@ -494,7 +496,7 @@ h3 { font-size: 18px; line-height: 1.35; letter-spacing: -.015em; }
 @media (max-width: 639px) {
     .s-lebar { width: calc(100% - 32px); }
     .s-nav > .s-lebar { height: 60px; }
-    .s-menu { inset: 61px 0 auto; padding-inline: 16px; }
+    .s-menu { inset: 61px 0 auto; max-height: calc(100dvh - 61px); padding-inline: 16px; }
     .s-nav > .s-lebar > .s-alat { display: none; }
     .s-logo img { height: 28px; }
     .s-buka-kata p, .s-kepala p, .m-kata > p { font-size: 16.5px; }
