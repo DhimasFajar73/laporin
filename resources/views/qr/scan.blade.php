@@ -19,7 +19,7 @@
         @endif
         <label class="l-label" for="kode_mesin">QR rusak atau kamera tidak bisa?</label>
         <div class="q-kode">
-            <input class="l-in" type="text" name="kode_mesin" id="kode_mesin" value="{{ old('kode_mesin') }}" maxlength="30" placeholder="Ketik kode, contoh CNC-01" autocomplete="off" required aria-describedby="galat-kode_mesin" @error('kode_mesin') aria-invalid="true" @enderror>
+            <input class="l-in" type="text" name="kode_mesin" id="kode_mesin" value="{{ old('kode_mesin') }}" maxlength="30" placeholder="Contoh: CNC-01" autocomplete="off" required aria-describedby="galat-kode_mesin" @error('kode_mesin') aria-invalid="true" @enderror>
             <button type="submit" class="l-btn dark">Buka</button>
         </div>
         <x-laporan.galat untuk="kode_mesin" />

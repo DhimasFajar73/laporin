@@ -31,7 +31,7 @@
             <div class="j-baris j-kepala" aria-hidden="true">
                 <span>Shift</span>
                 <span class="j-skala pt">
-                    <span>00</span><span>06</span><span>12</span><span>18</span><span>24</span>
+                    @foreach([0, 6, 12, 18, 24] as $j)<span @class(['dekat' => abs($j / 24 * 100 - $sekarang) < 13])>{{ sprintf('%02d', $j) }}</span>@endforeach
                     <span class="j-kini" style="left:clamp(26px,{{ $sekarang }}%,calc(100% - 26px))">{{ now()->format('H:i') }}</span>
                 </span>
                 <span>Dipakai di</span><span></span>
