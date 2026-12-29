@@ -7,7 +7,7 @@
     // Sisa waktu dari percobaan terakhir (session) atau dari pemeriksaan saat halaman dibuka.
     $kunci = max(0, (int) session('lockout_seconds', $lockoutSeconds ?? 0));
 @endphp
-<x-masuk kata="Laporkan kerusakan mesin, pantau sampai selesai diperbaiki" isi="Operator, leader, dan teknisi melihat status yang sama, dari laporan masuk sampai mesin jalan lagi.">
+<x-masuk rupa="login" kata="Selamat bekerja." isi="Lihat kondisi mesin di line Anda sebelum shift dimulai.">
     <h1>Masuk ke LaporIN</h1>
     <p class="mk-ket">Pakai NIK dan password Anda.</p>
 

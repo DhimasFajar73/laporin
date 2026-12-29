@@ -2,8 +2,11 @@
 
 use App\Http\Middleware\AccessMiddleware;
 use App\Http\Middleware\EnsureOperatorSessionActive;
+use App\Http\Middleware\ParameterAlamat;
 use App\Http\Middleware\RequirePassword;
+use App\Http\Middleware\RuangDemo;
 use App\Http\Middleware\SecurityHeaders;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -17,6 +20,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(SecurityHeaders::class);
+
+        // Ruang demo harus terpasang sebelum user dan model dibaca.
+        $middleware->web(append: [ParameterAlamat::class, RuangDemo::class]);
+        $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: RuangDemo::class);
 
         // Webhook Telegram tidak memakai CSRF token; autentikasinya melalui
         // header X-Telegram-Bot-Api-Secret-Token yang divalidasi controller.

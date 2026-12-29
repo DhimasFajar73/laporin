@@ -46,7 +46,8 @@ initMasuk();
 initPemilih();
 initGerak();
 
-window.Echo = new Echo({
+// Hanya untuk yang sudah masuk dan bila server realtime dipakai; selain itu halaman memeriksa pembaruan berkala.
+if (document.querySelector('meta[name="realtime"]')) window.Echo = new Echo({
     broadcaster: 'reverb',
     key: import.meta.env.VITE_REVERB_APP_KEY,
     wsHost: import.meta.env.VITE_REVERB_HOST,
@@ -111,7 +112,7 @@ const currentUserId = document.querySelector('meta[name="user-id"]')?.content;
 if (currentUserId && !window.__laporinSubscribed) {
     window.__laporinSubscribed = true;
 
-    window.Echo.private(`laporin.user.${currentUserId}`).listen('.laporan.updated', (event) => {
+    window.Echo?.private(`laporin.user.${currentUserId}`).listen('.laporan.updated', (event) => {
         const title  = event?.laporan?.nomor_tiket ?? 'Laporan';
         const status = event?.laporan?.status_label ?? event?.laporan?.status ?? '';
 

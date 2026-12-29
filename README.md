@@ -164,6 +164,30 @@ php artisan reverb:start
 
 Aktifkan konfigurasi broadcasting Reverb di `.env` (`BROADCAST_CONNECTION=reverb`) dan jalankan `npm run dev` atau `npm run build`.
 
+### Halaman depan dan demo
+
+| Isi `.env` | Kegunaan |
+|---|---|
+| `SITUS_DEMO` | Kosong: demo hanya menyala saat `APP_ENV=local`. Isi `true` untuk menyalakannya di hosting publik, `false` untuk mematikannya |
+| `SITUS_SANDI` | Password halaman `/tim`. Selama kosong, halaman itu tidak bisa dibuka |
+| `SITUS_MAKS_RUANG` | Batas ruang demo yang terbuka bersamaan (bawaan 200) |
+| `APP_URL` | Dipakai alamat di `/sitemap.xml` dan pratinjau tautan, jadi isi dengan domain asli |
+
+Setiap pengunjung demo bekerja di database SQLite sendiri (`storage/app/demo`), terpisah dari database perusahaan, dan dihapus setelah dua jam tidak dipakai. Perintah `situs:bersihkan` dijalankan scheduler tiap jam untuk menyiapkan data demo, menghapus ruang lama, dan menghapus permintaan demo serta masukan yang lebih dari 12 bulan.
+
+### Di server yang dipakai banyak orang
+
+```bash
+php artisan migrate --force
+npm run build
+php artisan optimize
+```
+
+- Ulangi `php artisan optimize` setiap kali kode atau `.env` berubah. Selama mengembangkan di komputer sendiri, hapus dengan `php artisan optimize:clear`.
+- Di Windows dengan Apache (Laragon), langkah ini wajib. Tanpa cache konfigurasi, permintaan yang datang bersamaan bisa saling mengosongkan isi `.env` dan sesekali gagal dengan "No application encryption key has been specified".
+- Aktifkan OPcache di `php.ini` (`zend_extension=opcache`), dan pakai `memory_limit` minimal 256M karena ekspor Excel ribuan laporan memerlukannya.
+- Isi `APP_ENV=production` dan `APP_DEBUG=false`.
+
 ---
 
 ## Akun Demo
@@ -1202,6 +1226,10 @@ Audit log dapat diakses oleh role dengan permission `audit.read` (default: Data 
 | Method | URL | Nama Route | Akses |
 |---|---|---|---|
 | GET | `/` | `landing` | Publik |
+| GET | `/privasi`, `/sitemap.xml` | `situs.privasi`, `situs.peta` | Publik |
+| POST | `/mampir`, `/kontak`, `/masukan` | `situs.mampir`, `situs.kontak`, `situs.masukan` | Publik |
+| POST | `/demo/{peran}`, `/demo/keluar` | `demo.mulai`, `demo.keluar` | Publik, bila `SITUS_DEMO` menyala |
+| GET | `/tim`, `/tim/ekspor` | `situs.tim`, `situs.tim.ekspor` | Tim, dengan `SITUS_SANDI` |
 | GET | `/qr/{token}` | `qr.handle` | Publik |
 | GET/POST | `/login` | `login`, `login.store` | Guest |
 | GET/POST | `/lupa-password` | `password.forgot`, `password.forgot.store` | Guest |

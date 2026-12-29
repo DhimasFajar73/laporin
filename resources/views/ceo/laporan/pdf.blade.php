@@ -9,7 +9,7 @@
         h1 { font-size: 16px; font-weight: bold; margin-bottom: 4px; color: #0f172a; }
         .meta { font-size: 8.5px; color: #64748b; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0; }
         .meta span { margin-right: 12px; display: inline-block; }
-        table { width: 100%; border-collapse: collapse; }
+        table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
         thead th { background: #0f172a; color: #ffffff; padding: 8px 6px; text-align: left; font-size: 8px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: bold; }
         tbody td { padding: 6px; border-bottom: 1px solid #f1f5f9; font-size: 8.5px; vertical-align: top; color: #334155; }
         tbody tr:nth-child(even) { background: #f8fafc; }
@@ -27,7 +27,8 @@
     <h1>Laporan Kerusakan Mesin</h1>
     <div class="meta">
         <span><strong>Dicetak:</strong> {{ $generatedAt->format('d M Y H:i') }}</span>
-        <span><strong>Total:</strong> {{ $laporan->count() }} laporan</span>
+        <span><strong>Total:</strong> {{ $total }} laporan</span>
+        @if($total > $laporan->count()) <span><strong>PDF ini memuat {{ $laporan->count() }} laporan terbaru.</strong> Unduh Excel untuk semuanya, atau persempit filternya.</span> @endif
         @if(!empty($filters['periode'])) <span><strong>Periode:</strong> {{ ucfirst($filters['periode']) }}</span> @endif
         @if(!empty($filters['status'])) <span><strong>Status:</strong> {{ config('laporin.report_statuses.' . $filters['status'], $filters['status']) }}</span> @endif
         @if(!empty($filters['urgensi'])) <span><strong>Urgensi:</strong> {{ config('laporin.urgencies.' . $filters['urgensi'], $filters['urgensi']) }}</span> @endif

@@ -395,12 +395,14 @@ class DashboardAndCeoScopeTest extends TestCase
         // PDF view menampilkan produk terisi dan '-' bila kosong.
         $html = view('ceo.laporan.pdf', [
             'laporan' => collect([$this->reportA, $emptyProduct]),
+            'total' => 302,
             'filters' => ['periode' => 'all'],
             'generatedAt' => now(),
         ])->render();
 
         $this->assertStringContainsString('Produk', $html);
         $this->assertStringContainsString('Poros Spesial', $html);
+        $this->assertStringContainsString('PDF ini memuat 2 laporan terbaru.', $html);
 
         $this->actingAs($this->ceo)
             ->get(route('ceo.laporan.export.pdf', ['periode' => 'all']))

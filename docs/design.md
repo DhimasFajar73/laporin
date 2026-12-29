@@ -43,7 +43,7 @@ LaporIN adalah aplikasi operasional pabrik dengan enam peran: Operator, Leader A
 
 Karena itu desain memakai satu design system dengan dua ekspresi:
 
-- **Landing page dan login** — ekspresif, gelap, ilustratif, dan animatif.
+- **Landing page dan login** — terang, tenang, dengan ilustrasi lantai pabrik isometrik.
 - **Dashboard dan halaman kerja** — tenang, terang, berlapis kartu, dan sangat bergantung pada permission.
 
 Tujuan dokumen:
@@ -129,7 +129,7 @@ Token utama didefinisikan di `resources/css/app.css` melalui `@theme` Tailwind C
 Penggunaan paling penting:
 
 - **Menu aktif (sidebar dan navbar bawah):** latar `brand-300`, teks `slate-900`.
-- **CTA landing/hero:** latar `brand-300`, teks `slate-900`.
+- **CTA landing:** utama `slate-900` dengan teks putih; `brand-300` hanya untuk tombol masuk demo.
 - **Ikon pada kartu gelap:** `brand-300`.
 - **Seleksi teks:** latar `#bef264`, teks `#0f172a`.
 
@@ -220,7 +220,7 @@ Halaman QR publik memakai biru untuk `maintenance`, bukan indigo.
 | Angka statistik | 24–36 px, `font-bold`, sering `tabular-nums` |
 | Kode tiket/mesin | `font-mono`, tebal |
 
-Judul besar pada landing memakai `data-split` sehingga dipecah per kata oleh GSAP. Jam dan angka dinamis memakai `tabular-nums` agar tidak bergeser.
+Jam dan angka dinamis memakai `tabular-nums` agar tidak bergeser.
 
 ### 4.8 Radius
 
@@ -322,21 +322,17 @@ Tailwind default yang dipakai:
 
 ### 5.4 Landing page
 
-- Latar putih, teks `slate-900`.
-- Navbar fixed dengan kapsul gelap transparan dan blur; berubah lebih pekat saat scroll (`scrolled`).
-- Hero gelap `slate-900` dengan grid halus, blob `brand-300` dan biru, ilustrasi dashboard HTML (bukan gambar).
-- Bagian: `#fitur` (bento), `#alur` (4 langkah), `#peran` (6 kartu role), `#faq` (`<details>`), CTA gelap, footer gelap.
-- Container `max-w-6xl`, padding `px-4 sm:px-6`.
-- Section padding `py-20 sm:py-28`.
+- Latar polos tanpa gradasi. Bagian bergantian putih dan abu muda; hanya bagian Demo dan footer yang navy.
+- Kedalaman berasal dari ilustrasi isometrik (`App\Support\Iso`, SVG yang disusun di server) dan bayangan tepi bawah pada kartu dan tombol, tanpa garis tepi tebal.
+- Navbar menempel di atas, dengan garis kemajuan gulir. Di bawah 1024 px menunya masuk ke tombol menu.
+- Logo LaporIN hanya hitam atau putih. Robot Lapo hanya muncul di bagian Tanya Lapo.
+- Warna gelap dibuat otomatis oleh `vite-gelap.js`. Warna yang tidak boleh dibalik ditulis sebagai variabel di `:root, :root[data-tema=gelap]`.
 
 ### 5.5 Login, lupa password, dan password sementara
 
-- Ketiganya memakai `<x-masuk>`: foto pabrik dan satu kartu kaca (`.mk-kartu`) dengan cahaya lime di belakangnya.
-- Mulai `lg`: foto membulat di kiri (54%) dengan keterangan di atas kaca gelap, form di kanan. Latar bercahaya membentang di belakang keduanya, tanpa garis pemisah. Logo dan foto diam saat halaman digulir.
-- Di bawah `lg`: foto memenuhi layar; logo, tagline, dan kartu berada di tengah. Saat keyboard terbuka (tinggi ≤ 520 px), logo, penjelasan, dan kaki disembunyikan supaya isian dan tombol muat.
-- Laptop dengan tinggi ≤ 820 px memakai jarak yang lebih rapat supaya form password sementara tidak perlu digulir.
-- Isian tetap hampir putih supaya terbaca di atas kaca. Dengan `prefers-reduced-transparency` kartunya putih penuh.
-- Foto: `public/images/masuk-pabrik.webp`, dan versi 48 px untuk cahaya latar (`masuk-pabrik-kecil.webp`). Ini foto sementara berlisensi CC0 (rawpixel.com/image/3303789), bukan pabrik perusahaan. Ganti kedua berkas bila foto perusahaan sudah ada: mendatar, lebar minimal 1920 px.
+- Ketiganya memakai `<x-masuk>` dengan ilustrasi lantai pabrik yang sama dengan landing (`App\Support\Iso`), tanpa foto dan tanpa garis pemisah antara ilustrasi dan form.
+- Di ponsel form didahulukan. Saat keyboard terbuka, bagian selain isian dan tombol disembunyikan.
+
 
 ### 5.5.1 Password sementara (`/profile/password`)
 
@@ -423,7 +419,7 @@ Isi navbar bawah adalah Dashboard, paling banyak tiga menu terpenting, lalu tomb
 **Isi:**
 
 - Chip kaca (`glass-chip`) berisi ikon + label konteks.
-- Judul `data-split` 24–48 px.
+- Judul 24–48 px.
 - Deskripsi `text-slate-500`.
 - Slot kanan untuk filter tanggal, jam, atau tombol utama.
 
@@ -451,7 +447,7 @@ Isi navbar bawah adalah Dashboard, paling banyak tiga menu terpenting, lalu tomb
 | Varian | Gaya | Contoh |
 |---|---|---|
 | Primer gelap | `bg-slate-900 text-white hover:bg-slate-800` | Simpan, Terapkan, Export |
-| Brand | `bg-brand-300 text-slate-900 hover:brightness-110` | CTA landing, Buka Dashboard |
+| Brand | `bg-brand-300 text-slate-900 hover:brightness-110` | Buka Dashboard, masuk demo |
 | Biru aksi | `bg-blue-600 text-white hover:bg-blue-700` | Ambil Laporan |
 | Outline | `border border-slate-200 bg-white text-slate-700 hover:bg-slate-50` | Kembali, Reset |
 | Danger | `bg-red-600 text-white` atau `text-red-600` | Tolak, Hapus |
@@ -693,24 +689,14 @@ Tiap orang bisa mengatur tampilannya sendiri lewat tab di tepi kanan (desktop) a
 
 - **Halaman bergaya baru** memakai satu lapisan sendiri: `resources/css/gerak.css` dan `resources/js/gerak.js`, tanpa GSAP. Hanya `opacity`, `transform`, dan `clip-path` yang dianimasikan (kecuali tinggi `<details>`).
 - **Kecepatan** diatur di satu tempat, `--k` di `gerak.css`. Nilainya 2 (makin besar makin lambat). `--kj` ikut dihitung dari `--k` dan melambat separuhnya untuk jeda, tombol, tab, dan pindah halaman.
-- **GSAP 3.12.5** + **ScrollTrigger** dari CDN.
 - **Lenis 1.1.20** untuk scroll halus, 1,15 detik. Di dalam aplikasi dibundel lewat npm dan dijalankan `gerak.js`; panel, dialog, dan kotak yang bergulir sendiri memakai scroll bawaan. Putaran `requestAnimationFrame`-nya hanya berjalan selama bergulir; jangan dibuat berjalan terus, karena setiap frame akan dihitung ulang walau halaman diam.
-- GSAP dan Lenis dari CDN dimuat melalui `resources/views/partials/motion.blade.php` pada landing dan halaman bergaya lama.
-- Landing page memakai partial yang sama dan menambahkan skrip scroll halus ke anchor.
+- **Landing** memakai `resources/js/situs-gerak.js` dan animasi CSS yang mengikuti gulir (`animation-timeline`). Browser yang belum mendukungnya menampilkan isi tanpa animasi.
 
 - **Pegas** (`--pegas` di `gerak.css`): easing `linear()` yang lewat sedikit lalu kembali. Dipakai tombol saat dilepas, tab, popup di desktop, toast, dan tanda berhasil. Panel dari bawah di ponsel tetap memakai `--halus` supaya tepinya tidak terangkat.
 
 ### 8.2 Atribut animasi
 
-| Atribut | Efek |
-|---|---|
-| `data-split` | Judul muncul per kata saat masuk viewport |
-| `data-reveal` | Fade-up bertahap |
-| `data-count="N"` | Angka count-up ke N |
-| `data-bar` | Bar terisi dari 0 |
-| `data-parallax="px"` | Elemen bergerak halus saat scroll |
-
-Aturan penting: elemen `data-split` disembunyikan (`visibility: hidden`) sampai GSAP memprosesnya, lalu diberi class `is-split` agar tidak berkedip.
+Atribut lama berbasis GSAP (`data-split`, `data-reveal`, `data-count`, `data-bar`, `data-parallax`) sudah tidak berfungsi. Jangan dipakai lagi; gerak halaman aplikasi diatur `gerak.css` dan `gerak.js`.
 
 ### 8.3 Interaksi lain
 
@@ -727,7 +713,7 @@ Aturan penting: elemen `data-split` disembunyikan (`visibility: hidden`) sampai 
 - **Tombol:** hover translate/naik, ikon panah bergeser.
 - **Jam realtime:** teks `tabular-nums`, selalu WIB.
 - **Toast:** slide-in dari atas.
-- **Landing:** float card 7–8 detik, blob parallax, grid mask.
+- **Landing:** alur satu laporan mengikuti gulir, kartu masuk sekali, dan geser fitur.
 - **Realtime stats:** belum aktif. `resources/js/app.js` memanggil `/dashboard/realtime`, tetapi route itu belum ada.
 
 ### 8.4 Reduced motion
@@ -735,11 +721,11 @@ Aturan penting: elemen `data-split` disembunyikan (`visibility: hidden`) sampai 
 `@media (prefers-reduced-motion: reduce)` mematikan:
 
 - Semua animasi dan transisi global (durasi 0,01 ms).
-- Float card landing.
+- Animasi gulir landing; semua isi langsung tampil.
 - Ping animation.
 - Transisi sidebar.
 
-Lenis dan GSAP juga diberi guard agar tidak aktif saat preferensi reduced motion.
+Lenis juga diberi guard agar tidak aktif saat preferensi reduced motion.
 
 ---
 
@@ -840,14 +826,12 @@ Yang perlu diperhatikan:
 
 ### 11.1 Landing (`/`)
 
-- Navbar fixed, kapsul gelap, blur, menu Fitur/Alur Kerja/Peran/FAQ, CTA Masuk atau Buka Dashboard.
-- Hero gelap dengan grid, blob, judul besar, dua CTA, tiga checklist, dan mockup dashboard.
-- Mockup berisi tiga contoh laporan, kartu “Kondisi Baik 78%”, dan kartu “Shift 1 · 07:00–15:00”.
-- Bento fitur enam kartu: buat laporan, verifikasi berjenjang, antrean teknisi, analitik, rotasi shift, hak akses.
-- Alur kerja empat langkah dengan garis penghubung horizontal di desktop.
-- Bagian peran berisi enam kartu: Operator, Leader Area, Teknisi, Maintenance Support, Data Entry, CEO/Pimpinan.
-- FAQ memakai `<details>` dengan ikon plus/minus.
-- CTA gelap dan footer gelap.
+- Pembuka: "Mesin ngadat? Laporin aja.", tombol Jadwalkan demo dan Coba sendiri, serta denah pabrik yang mesinnya bisa dipilih.
+- Urutan: manfaat, alur satu laporan (`#alur`), fitur dengan gambar yang bisa diperbesar (`#fitur`), hak akses per role (`#keamanan`), demo enam role (`#demo`), langkah mulai, Tanya Lapo (`#tanya`), form masukan (`#masukan`), form jadwal demo (`#kontak`), footer dengan penghitung pengunjung.
+- Hasil pengujian baru tampil setelah 20 penguji dan 10 jawaban.
+- Bagian Demo dan masukan disembunyikan bila `config('situs.demo')` mati.
+- SEO: `description`, canonical, Open Graph, JSON-LD, dan `/sitemap.xml`. Isi halaman tetap terbaca tanpa JavaScript.
+- Gambar fitur dimuat hanya saat mendekati layar, versi HP dan desktop terpisah.
 
 ### 11.2 Login (`/login`) dan lupa password (`/lupa-password`)
 
@@ -1057,7 +1041,7 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 | Layout QR | `resources/views/layouts/qr.blade.php` |
 | Gaya kaca | `resources/css/kaca.css` |
 | Import (mesin, user, dan hasil produksi) | `resources/views/components/impor.blade.php`, `resources/js/impor.js`, `resources/css/impor.css`, `app/Support/{ImporMesin,ImporUser,ImporRekapProduksi,BacaTabel,TanggalImpor,BukuExcel}.php` |
-| Animasi dan scroll halus | `resources/css/gerak.css`, `resources/js/gerak.js`, `resources/js/angka.js`; landing dan halaman lama: `resources/views/partials/motion.blade.php` |
+| Animasi dan scroll halus | `resources/css/gerak.css`, `resources/js/gerak.js`, `resources/js/angka.js`; landing: `resources/js/situs-gerak.js` |
 | Toast realtime dan refresh statistik | `resources/js/app.js` |
 | Komponen avatar | `resources/views/components/avatar.blade.php` |
 | Nomor halaman | `resources/views/components/laporan/halaman.blade.php`, `resources/css/bentuk.css` |
@@ -1070,7 +1054,7 @@ Susunan mengikuti permission. Header menampilkan “Halo, [nama depan]” dan ca
 | Warna status/kondisi/urgensi/role | `app/Support/Formatter.php` |
 | Dashboard | `resources/views/dashboard/dynamic.blade.php`, `resources/views/dashboard/partials/*`, `resources/css/dashboard.css`, `resources/js/dashboard.js` |
 | Data kartu dashboard | `app/Http/Controllers/DashboardController.php`, `app/Services/DashboardInsightService.php` |
-| Landing | `resources/views/landing.blade.php` |
+| Landing, demo, privasi, dan halaman tim | `resources/views/landing.blade.php`, `resources/views/situs/*`, `resources/css/{situs,lantai,situs-sama,iso}.css`, `resources/js/{situs,situs-gerak}.js`, `app/Http/Controllers/SitusController.php`, `app/Support/Iso.php`, `app/Support/Demo/*`, `config/situs.php` |
 | Login, lupa password, dan password sementara | `resources/views/auth/{login,forgot-password}.blade.php`, `resources/views/profile/password.blade.php`, `resources/views/components/masuk.blade.php`, `resources/views/components/masuk/*`, `resources/css/masuk.css`, `resources/js/masuk.js` |
 | Halaman laporan | `resources/views/laporan/*`, `resources/views/components/laporan/*`, `resources/css/laporan.css`, `resources/js/laporan.js` |
 | Halaman kerja Operator, jadwal, dan hasil produksi | `resources/views/operator/*`, `resources/views/master/shift-rotation/jadwal-saya.blade.php`, `resources/views/leader/produksi/*`, `resources/views/components/kerja/*`, `resources/css/kerja.css`, `resources/js/kerja.js` |
@@ -1105,15 +1089,14 @@ Bagian ini penting agar perubahan berikutnya tidak menambah variasi baru.
 2. **Warna status harus dari `Formatter`.** Dashboard dan halaman laporan sudah memakainya; jangan menulis warna status langsung di view.
 3. **Warna kondisi mesin** diambil dari `Formatter::kondisiMesinBadge()`, termasuk indigo untuk `maintenance` di halaman QR.
 4. **Dashboard memakai satu view dinamis.** `DashboardController` selalu mengembalikan `dashboard.dynamic`; tidak ada view dashboard terpisah per role. Variasi tampilan ditangani oleh kondisi permission dan flag `isLeader` di dalam view tersebut. View dashboard lama sudah dihapus saat perapian.
-5. **Landing masih memakai GSAP.** ScrollTrigger tetap berputar walau halaman diam, jadi landing lebih berat daripada halaman aplikasi. Kandidat untuk dilepas saat landing didesain ulang.
-6. **Pagination belum konsisten.** Daftar laporan dan notifikasi sudah menampilkan navigasi halaman; periksa halaman daftar lain yang memakai `paginate()`.
-7. **Konfirmasi** di dalam aplikasi memakai `<dialog>`; jangan menambah `window.confirm()` baru.
-8. **Judul halaman memakai dua pola.** Sebagian halaman memakai header (`@yield('heading')`), sebagian menyembunyikan header dan memakai hero sendiri (`hide_header`). Pastikan halaman baru memilih salah satu dengan sadar.
-9. **`data-split` menyembunyikan judul sebelum GSAP siap.** Jika GSAP gagal dimuat (CDN diblokir), judul bisa tetap tersembunyi. Perlu fallback `visibility` berbasis `no-js` atau timeout.
-10. **Ketergantungan CDN.** Alpine, Lucide, GSAP, font Inter, dan library QR/scanner dimuat dari CDN. Ikon Phosphor dan Lenis untuk halaman aplikasi sudah tersimpan di proyek; landing masih memuat Lenis dari CDN. Untuk lingkungan pabrik dengan internet terbatas, pertimbangkan bundling lokal.
-11. **Aksesibilitas grafik.** Donat dashboard sudah disertai legenda angka, tetapi grafik lain belum memiliki deskripsi tekstual alternatif; tambahkan ringkasan atau tabel data jika grafik menjadi sumber informasi utama.
-12. **Dua gaya dan dua set ikon.** Kerangka, dashboard, halaman laporan, halaman kerja Operator (termasuk Jadwal Saya dan Hasil Produksi), halaman mesin dan QR, halaman user dan Pengaturan NIK, halaman shift dan jadwal, gedung, line, role, audit log, Profil, Notifikasi, Pesan, login, dan lupa password memakai gaya baru dengan Phosphor; halaman error juga bergaya baru; hanya landing yang masih bergaya lama.
-13. **Kontras teks sekunder.** `slate-400` pada latar putih sebaiknya dibatasi untuk metadata, bukan paragraf penting.
+5. **Pagination belum konsisten.** Daftar laporan dan notifikasi sudah menampilkan navigasi halaman; periksa halaman daftar lain yang memakai `paginate()`.
+6. **Konfirmasi** di dalam aplikasi memakai `<dialog>`; jangan menambah `window.confirm()` baru.
+7. **Judul halaman memakai dua pola.** Sebagian halaman memakai header (`@yield('heading')`), sebagian menyembunyikan header dan memakai hero sendiri (`hide_header`). Pastikan halaman baru memilih salah satu dengan sadar.
+8. **Realtime opsional.** Echo hanya dijalankan bila `<meta name="realtime">` ada (user sudah masuk dan `BROADCAST_CONNECTION=reverb`). Kode lain memanggilnya dengan `window.Echo?.`.
+9. **Ketergantungan CDN.** Alpine, Lucide, font Inter, dan library QR/scanner dimuat dari CDN. Ikon Phosphor dan Lenis sudah tersimpan di proyek. Untuk lingkungan pabrik dengan internet terbatas, pertimbangkan bundling lokal.
+10. **Aksesibilitas grafik.** Donat dashboard sudah disertai legenda angka, tetapi grafik lain belum memiliki deskripsi tekstual alternatif; tambahkan ringkasan atau tabel data jika grafik menjadi sumber informasi utama.
+11. **Dua gaya dan dua set ikon.** Kerangka, dashboard, halaman laporan, halaman kerja Operator (termasuk Jadwal Saya dan Hasil Produksi), halaman mesin dan QR, halaman user dan Pengaturan NIK, halaman shift dan jadwal, gedung, line, role, audit log, Profil, Notifikasi, Pesan, login, dan lupa password memakai gaya baru dengan Phosphor; halaman error dan landing juga bergaya baru.
+12. **Kontras teks sekunder.** `slate-400` pada latar putih sebaiknya dibatasi untuk metadata, bukan paragraf penting.
 
 ---
 

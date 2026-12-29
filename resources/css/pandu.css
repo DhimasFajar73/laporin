@@ -1,0 +1,43 @@
+/* Pemandu demo: kartu di pojok bawah pada laptop, baris di atas halaman pada HP dan tablet. */
+.pd { z-index: 46; border-radius: 22px; background: #0f172a; color: #fff; font-size: 14px; }
+.pd summary { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 16px 10px 10px; border-radius: 22px; list-style: none; cursor: pointer; }
+.pd summary::-webkit-details-marker { display: none; }
+.pd :focus-visible { outline: 3px solid #bef264; outline-offset: 2px; }
+.pd-cincin { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; background: radial-gradient(closest-side, #0f172a 82%, transparent 84%), conic-gradient(#bef264 calc(var(--p) * 1turn), #334155 0); }
+.pd[data-tuntas] .pd-cincin { background: #bef264; color: #0f172a; }
+.pd-cincin .ph { width: 22px; height: 22px; }
+.pd-kini { display: grid; flex: 1; min-width: 0; line-height: 1.35; }
+.pd-kini small { color: #94a3b8; font-size: 12.5px; }
+.pd-kini b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.pd-panah { flex: none; width: 18px; height: 18px; color: #94a3b8; transition: transform .25s; }
+.pd[open] .pd-panah { transform: rotate(180deg); }
+.pd-isi { padding: 4px 20px 16px; }
+.pd-isi h2 { margin-bottom: 10px; font-size: 17px; font-weight: 600; }
+.pd-isi ol { display: grid; gap: 4px; }
+.pd-isi li { display: flex; align-items: center; gap: 10px; min-height: 40px; color: #94a3b8; line-height: 1.4; }
+.pd-isi li i { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: #1e293b; font-size: 12px; font-style: normal; font-weight: 600; }
+.pd-isi li i .ph { width: 14px; height: 14px; }
+.pd-isi li span { flex: 1; }
+.pd-isi li.kini { color: #fff; font-weight: 500; }
+.pd-isi li.kini i { background: #bef264; color: #0f172a; }
+.pd-isi li.sudah i { background: #3f6212; color: #d9f99d; }
+.pd-isi li a { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border-radius: 99px; background: #1e293b; font-size: 13px; font-weight: 600; }
+.pd-isi li a:hover { background: #334155; }
+.pd-isi > p { margin: 14px 0 10px; color: #94a3b8; font-size: 13px; line-height: 1.5; }
+.pd-isi > p b { color: #fff; font-weight: 600; }
+.pd-peran { display: flex; flex-wrap: wrap; gap: 6px; }
+.pd-peran button { min-height: 36px; padding: 0 13px; border-radius: 99px; background: #1e293b; color: #e2e8f0; font-size: 13px; font-weight: 500; cursor: pointer; }
+.pd-peran button:hover { background: #334155; color: #fff; }
+.pd-utama { width: 100%; min-height: 46px; margin-top: 14px; border-radius: 14px; background: #bef264; color: #0f172a; font-weight: 600; cursor: pointer; }
+.pd-keluar { min-height: 40px; margin-top: 8px; color: #94a3b8; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pd-keluar:hover { color: #fff; }
+@media (min-width: 1024px) {
+    .pd { position: fixed; right: 24px; bottom: 24px; width: 348px; box-shadow: 0 24px 50px -16px rgb(15 23 42 / .55); }
+    .pd:not([open]) { width: 300px; }
+}
+@media (max-width: 1023px) {
+    .pd { position: relative; margin-bottom: 14px; }
+    .pd summary { min-height: 56px; }
+    .pd-isi { position: absolute; top: calc(100% + 6px); right: 0; left: 0; padding-top: 18px; border-radius: 22px; background: #0f172a; box-shadow: 0 24px 50px -12px rgb(15 23 42 / .6); }
+}
+@media print { .pd { display: none; } }

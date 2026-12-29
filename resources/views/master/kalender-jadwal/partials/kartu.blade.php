@@ -6,7 +6,7 @@
     @else
         <ul>
             @foreach($orang as $a)
-                <li><x-laporan.inisial :nama="$a->user->nama_user" /><span>{{ $a->user->nama_user }}<small>{{ $a->user->role?->nama_role ?? 'Belum ada role' }}, {{ $a->jadwalRotasi->nama_jadwal }}</small></span></li>
+                <li><span class="l-av" aria-hidden="true">{{ \App\Helpers\AvatarHelper::initials($a->user->nama_user ?: "?") }}</span><span>{{ $a->user->nama_user }}<small>{{ $a->user->role?->nama_role ?? 'Belum ada role' }}, {{ $a->jadwalRotasi->nama_jadwal }}</small></span></li>
             @endforeach
         </ul>
     @endif

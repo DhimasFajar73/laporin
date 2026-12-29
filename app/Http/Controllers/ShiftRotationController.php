@@ -128,11 +128,13 @@ class ShiftRotationController extends Controller
 
         $anggota = $jadwal->anggotaAktif->sortBy(fn ($anggota) => mb_strtolower($anggota->user->nama_user))->values();
 
+        $giliranHariIni = $this->rotasi->untukGrup($jadwal, today());
+
         return view('master.shift-rotation.anggota', [
             'jadwal' => $jadwal,
             'giliran' => new GiliranGrup($jadwal, $this->semuaShift(), $this->rotasi),
             'anggota' => $anggota,
-            'hariIni' => $anggota->mapWithKeys(fn ($a) => [$a->id_anggota_rotasi => $this->rotasi->untukAnggota($a, today())]),
+            'hariIni' => $anggota->mapWithKeys(fn ($a) => [$a->id_anggota_rotasi => $this->rotasi->sudahIkut($a, today()) ? $giliranHariIni : null]),
             'users' => User::query()
                 ->with('role')
                 ->where('status_aktif', true)
@@ -262,11 +264,15 @@ class ShiftRotationController extends Controller
                     'hari' => $hari->map(fn ($tanggal) => $this->rotasi->untukAnggota($a, $tanggal)),
                 ]);
 
+        // Giliran dihitung sekali per grup, lalu dipakai semua anggotanya.
+        $giliranGrup = $grup->mapWithKeys(fn ($jadwal) => [$jadwal->id_jadwal_rotasi => $this->rotasi->untukGrup($jadwal, $dipilih)]);
+
         // Kunci: id_shift atau 'libur'. Yang belum punya jadwal hari itu tidak ikut.
         $masuk = $anggota
-            ->groupBy(fn ($a) => match (true) {
-                ($giliran = $this->rotasi->untukAnggota($a, $dipilih)) instanceof Shift => $giliran->id_shift,
-                default => $giliran ?? '',
+            ->groupBy(function ($a) use ($giliranGrup, $dipilih) {
+                $giliran = $this->rotasi->sudahIkut($a, $dipilih) ? $giliranGrup[$a->id_jadwal_rotasi] : null;
+
+                return $giliran instanceof Shift ? $giliran->id_shift : ($giliran ?? '');
             });
 
         return view('master.kalender-jadwal.index', [

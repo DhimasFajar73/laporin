@@ -3,7 +3,7 @@
 @section('title', 'Lupa Password - LaporIN')
 
 @section('content')
-<x-masuk kata="Laporkan kerusakan mesin, pantau sampai selesai diperbaiki" isi="Operator, leader, dan teknisi melihat status yang sama, dari laporan masuk sampai mesin jalan lagi.">
+<x-masuk rupa="lupa" kata="Data Entry yang membuatkan password baru." isi="Kirim permintaannya dari sini, lalu ambil langsung di meja Data Entry.">
     @if(session('success'))
         <div role="status">
             <h1>Permintaan terkirim</h1>

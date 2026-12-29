@@ -31,8 +31,7 @@ class RiwayatKerusakanMesinController extends Controller
 
         $dalamPeriode = $this->dalamPeriode($periode);
 
-        $query = Mesin::query()
-            ->whereHas('laporan', $dalamPeriode)
+        $saringan = Mesin::query()
             ->when($search !== '', fn ($q) => $q->where(fn ($m) => $m
                 ->where('kode_mesin', 'like', "%{$search}%")
                 ->orWhere('nama_mesin', 'like', "%{$search}%")))
@@ -41,15 +40,16 @@ class RiwayatKerusakanMesinController extends Controller
 
         $laporan = LaporanKerusakan::query()
             ->tap($dalamPeriode)
-            ->whereIn('id_mesin', (clone $query)->select('id_mesin'));
+            ->whereIn('id_mesin', (clone $saringan)->select('id_mesin'));
 
         $ringkasan = [
             'kerusakan' => (clone $laporan)->count(),
-            'mesin' => (clone $query)->count(),
+            'mesin' => (clone $laporan)->distinct()->count('id_mesin'),
             'belum_selesai' => (clone $laporan)->masihBerjalan()->count(),
         ];
 
-        $mesin = $query
+        $mesin = $saringan
+            ->whereHas('laporan', $dalamPeriode)
             ->with('line.gedung')
             ->withCount(['laporan as jumlah_kerusakan' => $dalamPeriode])
             ->withMax(['laporan as terakhir_rusak' => $dalamPeriode], 'tanggal_lapor')

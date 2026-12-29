@@ -25,6 +25,7 @@ use App\Http\Controllers\RekapProduksiController;
 use App\Http\Controllers\RiwayatKerusakanMesinController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ShiftController;
+use App\Http\Controllers\SitusController;
 use App\Http\Controllers\System\AuditLogController;
 use App\Http\Controllers\TeknisiLaporanController;
 use App\Http\Controllers\TelegramController;
@@ -63,9 +64,23 @@ Route::post('/telegram/webhook', [TelegramWebhookController::class, 'handle'])
 |--------------------------------------------------------------------------
 */
 
-Route::get('/', function () {
-    return view('landing');
-})->name('landing');
+Route::get('/', [SitusController::class, 'index'])->name('landing');
+Route::view('/privasi', 'situs.privasi')->name('situs.privasi');
+Route::get('/sitemap.xml', [SitusController::class, 'peta'])->name('situs.peta');
+Route::post('/mampir', [SitusController::class, 'mampir'])->middleware('throttle:30,1,mampir')->name('situs.mampir');
+Route::post('/kontak', [SitusController::class, 'kontak'])->middleware('throttle:5,1,kontak')->name('situs.kontak');
+Route::post('/masukan', [SitusController::class, 'masukan'])->middleware('throttle:6,1,masukan')->name('situs.masukan');
+
+// Demo: tiap pengunjung bekerja di ruangnya sendiri (App\Http\Middleware\RuangDemo).
+Route::get('/demo/langkah', [SitusController::class, 'langkah'])->name('demo.langkah');
+Route::post('/demo/keluar', [SitusController::class, 'keluar'])->name('demo.keluar');
+Route::post('/demo/{peran}', [SitusController::class, 'mulai'])->middleware('throttle:20,1,demo')->name('demo.mulai');
+
+// Permintaan demo dan masukan, hanya untuk tim LaporIN (SITUS_SANDI).
+Route::get('/tim', [SitusController::class, 'tim'])->name('situs.tim');
+Route::post('/tim/masuk', [SitusController::class, 'timMasuk'])->middleware('throttle:5,1,tim')->name('situs.tim.masuk');
+Route::post('/tim/keluar', [SitusController::class, 'timKeluar'])->name('situs.tim.keluar');
+Route::get('/tim/ekspor', [SitusController::class, 'timEkspor'])->name('situs.tim.ekspor');
 
 
 /*

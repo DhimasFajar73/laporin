@@ -34,18 +34,20 @@ class ShiftRotationService
     /** Shift, LIBUR, atau null bila anggota belum ikut atau grupnya tidak berjalan. */
     public function untukAnggota(AnggotaJadwalRotasi $anggota, CarbonInterface $tanggal): Shift|string|null
     {
+        return $this->sudahIkut($anggota, $tanggal)
+            ? $this->untukGrup($anggota->jadwalRotasi, $tanggal)
+            : null;
+    }
+
+    /** Anggota aktif yang pada tanggal itu sudah mulai mengikuti grupnya. */
+    public function sudahIkut(AnggotaJadwalRotasi $anggota, CarbonInterface $tanggal): bool
+    {
         $anggota->loadMissing(['jadwalRotasi', 'user']);
 
-        if (
-            !$anggota->status_aktif
-            || !$anggota->user?->status_aktif
-            || !$anggota->jadwalRotasi
-            || $tanggal->toDateString() < $anggota->tanggal_mulai_rotasi?->toDateString()
-        ) {
-            return null;
-        }
-
-        return $this->untukGrup($anggota->jadwalRotasi, $tanggal);
+        return $anggota->status_aktif
+            && $anggota->user?->status_aktif
+            && $anggota->jadwalRotasi
+            && $tanggal->toDateString() >= $anggota->tanggal_mulai_rotasi?->toDateString();
     }
 
     /** Shift, LIBUR, atau null bila grup nonaktif, belum mulai, atau shiftnya tidak bisa dipakai. */

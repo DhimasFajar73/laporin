@@ -355,4 +355,13 @@ class ValidationProfileAndAccessTest extends TestCase
             );
         }
     }
+
+    public function test_array_filters_in_the_address_are_ignored(): void
+    {
+        $operator = $this->makeUser('Operator');
+        $ceo = $this->makeUser('CEO');
+
+        $this->actingAs($operator)->get('/laporan?status[]=x&search[]=y')->assertOk();
+        $this->actingAs($ceo)->get('/ceo/laporan?periode[]=x&search[]=y')->assertOk();
+    }
 }

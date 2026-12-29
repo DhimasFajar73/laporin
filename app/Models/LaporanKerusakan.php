@@ -203,6 +203,10 @@ class LaporanKerusakan extends Model
             $q->where('id_teknisi_aktif', $userId)
                 ->orWhere(function ($legacy) use ($userId) {
                     $legacy->whereNull('id_teknisi_aktif')
+                        // Dipersempit dulu lewat indeks id_user; tanpa ini subquery di bawah dihitung untuk semua laporan.
+                        ->whereIn('id_laporan_kerusakan', RiwayatPerbaikan::query()
+                            ->where('id_user', $userId)
+                            ->select('id_laporan_kerusakan'))
                         ->whereRaw(
                             '(SELECT rp.id_user FROM riwayat_perbaikan rp
                               WHERE rp.id_laporan_kerusakan = laporan_kerusakan.id_laporan_kerusakan

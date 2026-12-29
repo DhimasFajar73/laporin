@@ -239,7 +239,7 @@ function initScroll() {
 }
 
 export function initGerak() {
-    // Landing memakai partials/motion.blade.php sendiri.
+    // Hanya di dalam aplikasi; halaman depan memakai js/situs.js.
     if (!document.querySelector('.app-shell')) return;
 
     const halaman = document.querySelector('.app-main :is(.lap, .dash)');

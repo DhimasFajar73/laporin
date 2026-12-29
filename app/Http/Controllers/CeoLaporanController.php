@@ -14,6 +14,9 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class CeoLaporanController extends Controller
 {
+    /** Baris terbanyak di PDF: 300 baris (15 halaman) memakai 94 MB. Selebihnya diarahkan ke Excel. */
+    private const MAKS_PDF = 300;
+
     public function __construct(
         protected DashboardCacheService $cache
     ) {}
@@ -167,12 +170,13 @@ class CeoLaporanController extends Controller
     public function exportPdf(Request $request)
     {
         $filters = $this->extractFilters($request);
-        $laporan = $this->buildQuery($filters)
-            ->latest('tanggal_lapor')
-            ->get();
+        $query = $this->buildQuery($filters);
+        $total = (clone $query)->count();
+        $laporan = $query->latest('tanggal_lapor')->limit(self::MAKS_PDF)->get();
 
         $pdf = Pdf::loadView('ceo.laporan.pdf', [
             'laporan'     => $laporan,
+            'total'       => $total,
             'filters'     => $filters,
             'generatedAt' => now(),
         ])->setPaper('a4', 'landscape');

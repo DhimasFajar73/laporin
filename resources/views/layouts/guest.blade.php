@@ -7,6 +7,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @include('partials.tampilan')
     <title>@yield('title', 'Login - LaporIN')</title>
+    <meta name="description" content="Halaman masuk LaporIN, aplikasi laporan kerusakan mesin untuk karyawan pabrik.">
 
     {{-- ============================================ --}}
     {{-- FAVICON                                       --}}

@@ -25,3 +25,8 @@ Schedule::command('operator:auto-checkout')
 Schedule::command('user:nonaktifkan-keluar')
     ->hourly()
     ->withoutOverlapping();
+
+// Ruang demo yang ditinggalkan, dan data halaman depan yang melewati 12 bulan (lihat Kebijakan privasi).
+Schedule::command('situs:bersihkan')
+    ->hourly()
+    ->withoutOverlapping();

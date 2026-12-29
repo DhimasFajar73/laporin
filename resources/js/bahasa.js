@@ -45,6 +45,7 @@ import KAMUS from './kamus-en.json';
   const isi = (s, dalam) => { const m = s.match(/^(\s*)([\s\S]*?)(\s*)$/); return m[2] ? m[1] + inti(m[2].replace(/\s+/g, ' '), dalam) + m[3] : s; };
   const hasil = new Set();
   function terjemah(s) {
+    if (/^\s*(Durasi )?\d+j( \d+m)?\s*$/.test(s)) return s.replace(/(\d)j/, '$1h').replace('Durasi', 'Duration');
     if (!/\p{L}{2}/u.test(s) || s.length > 1500 || hasil.has(s)) return s; let e = simpan.get(s);
     if (e === undefined) { e = tunggal(isi(s)); if (simpan.size > 4000) simpan.clear(); simpan.set(s, e); if (e !== s) hasil.add(e); } return e;
   }

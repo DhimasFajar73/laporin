@@ -4,7 +4,7 @@
 
 {{-- Halaman penuh tanpa menu untuk password sementara. Ganti password biasa ada di popup Profil. --}}
 @section('content')
-<x-masuk class="mk-sandi" :beranda="false" kata="Satu langkah lagi sebelum mulai bekerja" isi="Password dari Data Entry hanya untuk masuk pertama kali. Buat yang mudah Anda ingat, dan jangan pakai NIK atau tanggal lahir.">
+<x-masuk class="mk-sandi" rupa="baru" :beranda="false" kata="Kunci loker Anda sendiri." isi="Password dari Data Entry hanya untuk masuk pertama kali. Ganti dengan yang hanya Anda tahu, bukan NIK atau tanggal lahir.">
     <h1>Buat password baru</h1>
     <div class="s-akun">
         <x-akun.foto :user="auth()->user()" class="l-av dark" />

@@ -7,6 +7,8 @@
     <title>{{ $title ?? 'LaporIN' }}</title>
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="user-id" content="{{ auth()->id() }}">
+    @if(config('broadcasting.default') === 'reverb')<meta name="realtime" content="reverb">@endif
+
 
     {{-- Preconnect: paralelkan DNS/TLS handshake untuk resource eksternal --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -121,6 +123,8 @@
         {{-- MAIN CONTENT --}}
         {{-- ============================================ --}}
         <main id="konten" class="app-main">
+
+            @include('situs.pandu')
 
             @unless(View::hasSection('hide_header'))
                 <header class="app-head">

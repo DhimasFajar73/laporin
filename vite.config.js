@@ -19,6 +19,9 @@ export default defineConfig({
             input: [
                 'resources/css/app.css',
                 'resources/js/app.js',
+                'resources/css/situs.css',
+                'resources/css/lantai.css',
+                'resources/js/situs.js',
                 'resources/js/bahasa.js',
             ],
             refresh: true,

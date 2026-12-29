@@ -5,6 +5,8 @@
 @php
     [$terkunci, $bebas] = $orang->partition(fn ($u) => $grupLain->has($u->id_user));
     $lama = array_map('strval', (array) old('id_user', []));
+    // Daftar ini bisa ribuan orang: panggil langsung, tanpa komponen per baris.
+    $inisial = fn ($nama) => \App\Helpers\AvatarHelper::initials($nama ?: '?');
     $pesan = $errors->first('id_user') ?: $errors->first('id_user.*');
 @endphp
 <template id="panel-orang" data-judul="{{ $judul }}" data-tinggi @if($errors->hasAny(['id_user', 'id_user.*', 'tanggal_mulai_rotasi'])) data-langsung @endif>
@@ -40,7 +42,7 @@
             @foreach($bebas as $u)
                 <label data-orang="{{ mb_strtolower("{$u->nama_user} {$u->nik} {$u->role?->nama_role}") }}">
                     <input type="checkbox" name="id_user[]" value="{{ $u->id_user }}" @checked(in_array((string) $u->id_user, $lama, true))>
-                    <x-laporan.inisial :nama="$u->nama_user" />
+                    <span class="l-av" aria-hidden="true">{{ $inisial($u->nama_user) }}</span>
                     <span class="nm">{{ $u->nama_user }}<small>{{ $u->nik }}, {{ $u->role?->nama_role ?? 'Belum ada role' }}</small></span>
                 </label>
             @endforeach
@@ -49,7 +51,7 @@
                 @foreach($terkunci as $u)
                     <label data-orang="{{ mb_strtolower("{$u->nama_user} {$u->nik} {$u->role?->nama_role}") }}" data-terkunci>
                         <input type="checkbox" disabled>
-                        <x-laporan.inisial :nama="$u->nama_user" />
+                        <span class="l-av" aria-hidden="true">{{ $inisial($u->nama_user) }}</span>
                         <span class="nm">{{ $u->nama_user }}<small>{{ $u->nik }}, sudah di {{ $grupLain[$u->id_user] }}</small></span>
                     </label>
                 @endforeach

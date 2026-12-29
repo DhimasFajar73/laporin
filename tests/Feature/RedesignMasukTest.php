@@ -26,7 +26,7 @@ class RedesignMasukTest extends TestCase
     {
         $user = $this->makeUser('Operator');
 
-        $this->get(route('login'))->assertOk()->assertSee('masuk-pabrik.webp')->assertDontSee('data-kunci=', false)->assertDontSee('unpkg.com/lucide', false);
+        $this->get(route('login'))->assertOk()->assertSee('Selamat bekerja.')->assertDontSee('data-kunci=', false)->assertDontSee('unpkg.com/lucide', false);
         $this->masuk($user->nik, 'salah')->assertOk()->assertSee('NIK atau password salah.')->assertSee('value="' . $user->nik . '"', false);
 
         foreach (range(1, 4) as $ulang) {
