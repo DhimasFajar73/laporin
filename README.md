@@ -215,7 +215,7 @@ Seeder membuat akun berikut dengan password yang sama: **`password`**.
 
 > **Penting:** seeder belum membuat penempatan line untuk akun demo. Setelah login sebagai Data Entry, tetapkan penempatan line untuk Operator, Leader Area, dan Teknisi terlebih dahulu. Tanpa penempatan aktif:
 > - Operator tidak dapat melihat/memilih mesin untuk dilaporkan.
-> - Leader Area mendapat `403` saat membuka halaman verifikasi.
+> - Leader Area tetap dapat melakukan verifikasi awal, tetapi mendapat `403` saat mengalihkan teknisi atau mengubah urgensi.
 > - Teknisi tetap dapat melihat antrean, tetapi tidak mendapat prioritas line dan tidak dapat menjadi target pengalihan teknisi.
 
 Seeder juga membuat data awal:
@@ -385,7 +385,7 @@ Kondisi mesin mengikuti laporan kerusakan: saat Leader menyetujui laporan menjad
 5. **Satu laporan hanya boleh diambil satu teknisi.** Proses ambil tiket memakai lock database.
 6. **Teknisi wajib memasukkan password sendiri** saat mengambil tiket.
 7. **Operator hanya dapat membuat laporan untuk mesin pada line penempatan aktifnya.**
-8. **Leader Area hanya dapat memverifikasi laporan pada line penempatan aktifnya.** Tanpa penempatan aktif, halaman verifikasi menghasilkan `403`.
+8. **Leader Area dapat melakukan verifikasi awal untuk laporan dari semua line**, juga tanpa penempatan aktif. Pengalihan teknisi dan ubah urgensi tetap memerlukan penempatan aktif pada line laporan.
 9. **Hanya teknisi penanggung jawab** yang dapat memperbarui perbaikan laporan tersebut.
 10. **Pengalihan teknisi** hanya dapat dilakukan Leader Area pada line yang sama dan teknisi tujuan harus aktif, memiliki `laporan.repair`, serta memiliki penempatan aktif pada line laporan.
 11. **Teknisi tujuan pengalihan tidak boleh sama** dengan teknisi yang sedang bertanggung jawab.
@@ -594,7 +594,7 @@ Operator tidak dapat membuat laporan baru untuk mesin yang sama selama laporan l
 1. **Login**.
 2. **Dashboard** menampilkan ringkasan laporan pada line Leader, alert prioritas untuk laporan berurgensi Tinggi/Kritis yang menunggu verifikasi, tren dan distribusi status laporan line-nya, aktivitas verifikasi 7 hari terakhir, dan rata-rata waktu verifikasi.
 3. Buka **Verifikasi**.
-4. Daftar laporan hanya berisi laporan pada line penempatan Leader.
+4. Daftar berisi laporan dari semua line yang menunggu verifikasi awal, laporan pada line penempatan Leader, dan laporan yang pernah ia verifikasi. Line penempatannya tampil lebih dulu.
 5. Gunakan filter:
    - Pencarian nomor tiket, nama pelapor, atau nama mesin.
    - Gedung.
@@ -685,7 +685,7 @@ Menu **Riwayat Verifikasi** hanya menampilkan laporan yang pernah diverifikasi o
 
 - Tidak dapat membuat laporan.
 - Tidak dapat mengambil tiket atau memperbarui perbaikan.
-- Tidak dapat memverifikasi laporan di luar line penempatan aktif.
+- Tidak dapat mengalihkan teknisi atau mengubah urgensi di luar line penempatan aktif.
 - Tidak dapat mengalihkan laporan yang belum memiliki teknisi.
 - Tidak dapat mengalihkan ke teknisi tanpa penempatan aktif pada line yang sama.
 

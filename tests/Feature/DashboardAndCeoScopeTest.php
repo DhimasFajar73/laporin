@@ -228,17 +228,20 @@ class DashboardAndCeoScopeTest extends TestCase
             return $extras->assignedLines->count() === 1;
         });
 
-        // Antrean verifikasi Leader tidak lagi dibatasi penempatan line aktif.
+        // Verifikasi awal tidak dibatasi penempatan line aktif. Laporan line lain
+        // yang sudah melewatinya (B dan C) tidak bisa dibuka, jadi tidak didaftar.
+        $menunggu = $this->makeReport($this->operatorOther, $this->master['mesinB'], [
+            'status_laporan' => 'menunggu_verifikasi_leader',
+        ]);
         $list = $this->actingAs($this->leader)
             ->get(route('leader.laporan.index'))
             ->assertOk();
 
-        $list->assertViewHas('laporan', function ($laporan) {
+        $list->assertViewHas('laporan', function ($laporan) use ($menunggu) {
             return $laporan->pluck('id_laporan_kerusakan')->sort()->values()->all()
                 === collect([
                     $this->reportA->id_laporan_kerusakan,
-                    $this->reportB->id_laporan_kerusakan,
-                    $this->reportC->id_laporan_kerusakan,
+                    $menunggu->id_laporan_kerusakan,
                 ])->sort()->values()->all();
         });
 
@@ -270,11 +273,14 @@ class DashboardAndCeoScopeTest extends TestCase
             });
 
         // Verifikasi awal tetap dapat diakses tanpa penempatan line aktif.
+        $menunggu = $this->makeReport($this->operatorOther, $this->master['mesinB'], [
+            'status_laporan' => 'menunggu_verifikasi_leader',
+        ]);
         $this->actingAs($this->leader)
             ->get(route('leader.laporan.index'))
             ->assertOk()
-            ->assertViewHas('laporan', function ($laporan) {
-                return $laporan->total() === 3;
+            ->assertViewHas('laporan', function ($laporan) use ($menunggu) {
+                return $laporan->pluck('id_laporan_kerusakan')->all() === [$menunggu->id_laporan_kerusakan];
             });
     }
 

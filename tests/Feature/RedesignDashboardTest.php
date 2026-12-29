@@ -143,6 +143,9 @@ class RedesignDashboardTest extends TestCase
     public function test_operator_shift_card_covers_every_state_without_changing_the_session(): void
     {
         $operator = $this->makeUser('Operator');
+        // Nama yang sudah diawali "Shift" tidak boleh tampil sebagai "Shift Shift Isya".
+        $this->master['shift']->update(['nama_shift' => 'Shift Isya']);
+
         $this->assertShift($operator, '2026-12-16 09:00', 'kosong', 'Belum ada jadwal dalam 7 hari ke depan');
 
         $jadwal = JadwalRotasiShift::create([
@@ -162,8 +165,8 @@ class RedesignDashboardTest extends TestCase
             'status_aktif' => true,
         ]);
 
-        $this->assertShift($operator, '2026-12-16 05:30', 'buka', 'Anda belum check in');
-        $this->assertShift($operator, '2026-12-16 20:00', 'jadwal', 'Shift berikutnya');
+        $this->assertShift($operator, '2026-12-16 05:30', 'buka', 'Shift Isya, check in sampai 07:00');
+        $this->assertShift($operator, '2026-12-16 20:00', 'jadwal', 'Shift Isya, Kamis 17 Desember');
 
         $sesi = SesiShiftOperator::create([
             'id_user' => $operator->id_user,
@@ -178,8 +181,8 @@ class RedesignDashboardTest extends TestCase
             'status' => 'aktif',
         ]);
 
-        $this->assertShift($operator, '2026-12-16 09:30', 'aktif', '4j 30m');
-        $this->assertShift($operator, '2026-12-16 14:10', 'lewat', 'Shift sudah selesai');
+        $this->assertShift($operator, '2026-12-16 09:30', 'aktif', 'Sisa shift Isya');
+        $this->assertShift($operator, '2026-12-16 14:10', 'lewat', 'Shift Isya berakhir, silakan check out');
 
         // Sesi kedaluwarsa tidak lagi ditampilkan, tetapi dashboard tidak menutupnya.
         $this->assertShift($operator, '2026-12-16 15:00', 'jadwal', 'Shift berikutnya');
@@ -191,7 +194,7 @@ class RedesignDashboardTest extends TestCase
         Carbon::setTestNow($at . ':00');
 
         $this->assertSame($state, $this->insights()->operatorShift($user)['state'], "Pukul {$at}");
-        $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertSee($text);
+        $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertSee($text)->assertDontSee('hift Shift');
     }
 
     private function insights(): DashboardInsightService

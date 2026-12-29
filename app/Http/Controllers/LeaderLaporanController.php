@@ -151,7 +151,7 @@ class LeaderLaporanController extends Controller
             'mesin',
             'line.gedung',
             'teknisiAktif',
-        ]);
+        ])->bolehDibukaLeader($request->user());
 
         // Pencarian laporan.
         if ($request->filled('search')) {

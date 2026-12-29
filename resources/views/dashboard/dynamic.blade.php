@@ -108,22 +108,22 @@
             @switch($operatorShift['state'])
                 @case('aktif')
                     <x-hot-card title="Anda sudah check in" :value="Formatter::durasi($operatorShift['sisa_menit'])"
-                                :note="'Sisa shift ' . $operatorShift['shift']" :shift-end="$operatorShift['selesai']->toIso8601String()"
+                                :note="'Sisa ' . lcfirst(Formatter::shift($operatorShift['shift']))" :shift-end="$operatorShift['selesai']->toIso8601String()"
                                 :cta="$can('operator.machine_data') ? 'Isi data mesin' : null" :href="route('operator.machine-data.index')" />
                     @break
                 @case('lewat')
                     <x-hot-card title="Shift sudah selesai" :value="$operatorShift['selesai']->format('H:i')"
-                                :note="'Shift ' . $operatorShift['shift'] . ' berakhir, silakan check out'"
+                                :note="Formatter::shift($operatorShift['shift']) . ' berakhir, silakan check out'"
                                 cta="Check out" :href="route('operator.checkin.index')" />
                     @break
                 @case('buka')
                     <x-hot-card title="Anda belum check in" :value="$operatorShift['mulai']->format('H:i')"
-                                :note="'Shift ' . $operatorShift['shift'] . ', check in sampai ' . $operatorShift['ditutup']->format('H:i')"
+                                :note="Formatter::shift($operatorShift['shift']) . ', check in sampai ' . $operatorShift['ditutup']->format('H:i')"
                                 cta="Check in" :href="route('operator.checkin.index')" />
                     @break
                 @case('jadwal')
                     <x-hot-card title="Shift berikutnya" :value="$operatorShift['mulai']->format('H:i')"
-                                :note="'Shift ' . $operatorShift['shift'] . ', ' . $operatorShift['mulai']->locale('id')->isoFormat('dddd D MMMM')"
+                                :note="Formatter::shift($operatorShift['shift']) . ', ' . $operatorShift['mulai']->locale('id')->isoFormat('dddd D MMMM')"
                                 cta="Lihat jadwal" :href="route('shift-rotation.saya')" />
                     @break
                 @default

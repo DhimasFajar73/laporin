@@ -255,6 +255,23 @@ class LaporanKerusakan extends Model
         });
     }
 
+    /**
+     * Laporan yang detailnya boleh dibuka Leader ini, untuk daftar Verifikasi.
+     * Aturannya harus sama dengan LaporanKerusakanPolicy::view().
+     */
+    public function scopeBolehDibukaLeader(Builder $query, User $user): Builder
+    {
+        if ($user->hasPermission('dashboard.analytics')) {
+            return $query;
+        }
+
+        return $query->where(fn ($q) => $q
+            ->where('status_laporan', 'menunggu_verifikasi_leader')
+            ->orWhere('id_user', $user->id_user)
+            ->orWhereIn('id_line_produksi', $user->accessibleLeaderLineIds())
+            ->orWhereHas('verifikasi', fn ($v) => $v->where('id_leader', $user->id_user)));
+    }
+
     /** Id Leader pemilik verifikasi akhir, sebagai subquery SQL. */
     private const SQL_PEMILIK_VERIFIKASI_AKHIR = "(SELECT vl.id_leader FROM verifikasi_laporan vl
         WHERE vl.id_laporan_kerusakan = laporan_kerusakan.id_laporan_kerusakan

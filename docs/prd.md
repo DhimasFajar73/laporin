@@ -60,7 +60,7 @@ Pelaporan kerusakan mesin di area produksi umumnya dilakukan lewat pesan singkat
 LaporIN menyatukan seluruh siklus kerusakan mesin dalam satu aplikasi web:
 
 1. **Pelaporan** — Operator membuat tiket dengan nomor unik, deskripsi, urgensi, dan lampiran.
-2. **Verifikasi berjenjang** — Leader Area menyetujui atau menolak laporan pada line yang dibina.
+2. **Verifikasi berjenjang** — Leader Area menyetujui atau menolak laporan yang masuk, dari line mana pun.
 3. **Perbaikan** — Teknisi mengambil tiket, memperbarui status pekerjaan, mencatat tindakan dan sparepart.
 4. **Verifikasi akhir** — Leader memverifikasi hasil perbaikan sebelum tiket dinyatakan selesai.
 5. **Monitoring** — Dashboard per peran, analitik global, riwayat, dan ekspor PDF/Excel.
@@ -100,7 +100,7 @@ LaporIN menyatukan seluruh siklus kerusakan mesin dalam satu aplikasi web:
 | Peran | Token profil | Tugas utama | Kebutuhan utama | Cakupan data |
 |---|---|---|---|---|
 | **Operator Production** | `operator` | Melaporkan kerusakan mesin di line penempatannya | Form cepat, status tiket, riwayat, QR | Laporan miliknya |
-| **Leader Area** | `leader_area` | Memverifikasi laporan dan hasil perbaikan | Antrean verifikasi, konteks line, catatan keputusan | Laporan pada line yang dibina |
+| **Leader Area** | `leader_area` | Memverifikasi laporan dan hasil perbaikan | Antrean verifikasi, konteks line, catatan keputusan | Verifikasi awal: semua line. Dashboard, pengalihan, dan urgensi: line yang dibina |
 | **Teknisi** | `teknisi` | Mengambil dan mengerjakan tiket perbaikan | Antrean prioritas, form update, riwayat pekerjaan | Tiket pada line penempatan dan tiket yang ditangani |
 | **Maintenance Support** | `maintenance_support` | Mengelola data mesin dan kondisi aset | Daftar mesin, kondisi, QR, mesin perlu perhatian | Seluruh mesin |
 | **Data Entry** | `data_entry` | Mengelola data master dan akun | CRUD user/role/gedung/line/shift, rotasi, NIK, audit | Seluruh master data |
@@ -117,7 +117,7 @@ LaporIN menyatukan seluruh siklus kerusakan mesin dalam satu aplikasi web:
 
 **Leader Area**
 
-- Ingin melihat hanya laporan pada line yang menjadi tanggung jawabnya.
+- Ingin laporan pada line yang menjadi tanggung jawabnya tampil lebih dulu.
 - Ingin menyetujui dengan menetapkan urgensi final.
 - Ingin menolak dengan alasan yang jelas agar Operator dapat memperbaiki.
 - Ingin mengalihkan tiket ke teknisi lain saat teknisi sebelumnya berhalangan.
@@ -242,7 +242,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | FR-AUTH-06 | Batasi percobaan login | P0 | Ada | Maksimal 5 percobaan per menit per pasangan NIK dan IP; halaman menampilkan hitung mundur. |
 | FR-AUTH-07 | Logout aman | P0 | Ada | Sesi diinvalidasi dan token diperbarui. |
 | FR-AUTH-08 | Konfirmasi ulang password untuk aksi sensitif | P1 | Ada | Popup konfirmasi, berlaku 15 menit, terkunci 60 detik setelah 3 kali salah. |
-| FR-AUTH-09 | Reset password oleh administrator | P0 | Ada | Data Entry menghasilkan password sementara; user wajib menggantinya. |
+| FR-AUTH-09 | Reset password oleh administrator | P0 | Ada | Data Entry mengisi password sementara; user wajib menggantinya. |
 | FR-AUTH-10 | Permintaan lupa password dari halaman login | P2 | Ada | User mengisi NIK; Data Entry mendapat notifikasi, memastikan identitas, lalu mereset password. Respons sama untuk NIK terdaftar maupun tidak. Reset mandiri via email belum ada. |
 
 ### 5.2 Dashboard
@@ -281,7 +281,7 @@ Operator                 Leader Area              Teknisi                 Leader
 
 | ID | Kebutuhan | Prioritas | Status | Catatan / kriteria penerimaan |
 |---|---|---|---|---|
-| FR-VER-01 | Daftar laporan untuk diverifikasi | P0 | Ada | Hanya line penempatan aktif Leader; Leader tanpa penempatan mendapat 403. |
+| FR-VER-01 | Daftar laporan untuk diverifikasi | P0 | Ada | Leader dapat melakukan verifikasi awal untuk laporan dari semua line, juga tanpa penempatan aktif. Daftar hanya memuat laporan yang boleh ia buka (lihat BR-07); line penempatannya tampil lebih dulu. |
 | FR-VER-02 | Filter antrean verifikasi | P1 | Ada | Pencarian, gedung, line, status, sort prioritas/status/urgensi/terbaru. |
 | FR-VER-03 | Setujui laporan | P0 | Ada | Wajib menetapkan urgensi final; status `disetujui_leader`. |
 | FR-VER-04 | Tolak laporan | P0 | Ada | Wajib catatan; status `ditolak_leader`; urgensi tidak berubah. |
@@ -290,7 +290,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | FR-VER-07 | Ubah urgensi | P1 | Ada | Dapat dilakukan Leader pada laporan di line-nya. |
 | FR-VER-08 | Riwayat verifikasi | P1 | Ada | Hanya laporan yang pernah diverifikasi Leader yang login; filter jenis verifikasi. |
 | FR-VER-09 | Pengalihan teknisi | P1 | Ada | Lihat FR-HAND. |
-| FR-VER-10 | Verifikasi tanpa penempatan line | P2 | **Sebagian** | Diperlukan data `leader_lines`; seeder tidak membuat penempatan. |
+| FR-VER-10 | Verifikasi tanpa penempatan line | P2 | Ada | Verifikasi awal tidak memerlukan `leader_lines`. Pengalihan teknisi dan ubah urgensi tetap memerlukannya; seeder tidak membuat penempatan. |
 
 ### 5.5 Perbaikan Teknisi
 
@@ -340,7 +340,7 @@ Operator                 Leader Area              Teknisi                 Leader
 |---|---|---|---|---|
 | FR-MST-01 | Manajemen user | P0 | Ada | Daftar, tambah, edit, arsip, pulihkan; filter pencarian/role/status. |
 | FR-MST-02 | Penempatan line | P0 | Ada | Satu user dapat memiliki beberapa penempatan sesuai role; dapat ditambah, diubah, dihapus. |
-| FR-MST-03 | Reset password | P0 | Ada | Administrator menghasilkan password sementara; ditampilkan sekali dan dapat dibersihkan. |
+| FR-MST-03 | Reset password | P0 | Ada | Administrator mengetik password sementara dan memberikannya langsung; tidak ditampilkan lagi setelah disimpan. Password yang dibuat otomatis saat import tampil di halaman Users sampai daftarnya dihapus. |
 | FR-MST-04 | Import user | P1 | Ada | Unggah Excel; hasil sukses/gagal ditampilkan. |
 | FR-MST-05 | Export user | P1 | Ada | Unduh data user sesuai filter. |
 | FR-MST-06 | Pengaturan NIK | P1 | Ada | Prefix dan jumlah digit; NIK baru mengikuti pola. |
@@ -439,7 +439,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | Angka | Wajib |
 | Karakter simbol | Tidak diwajibkan |
 | Penyimpanan | Hash Laravel (bcrypt) |
-| Password sementara | Dibuat administrator dan ditampilkan sekali |
+| Password sementara | Diketik administrator saat reset, atau dibuat otomatis saat import |
 
 ---
 
@@ -498,8 +498,8 @@ Operator                 Leader Area              Teknisi                 Leader
 | BR-04 | Urgensi final ditetapkan Leader saat menyetujui. | Urgensi awal Operator dapat berubah; penolakan tidak mengubah urgensi. |
 | BR-05 | Satu tiket hanya dimiliki satu teknisi aktif. | Teknisi lain tidak dapat memperbarui; harus melalui handover. |
 | BR-06 | Mengambil tiket memerlukan password. | Mencegah pengambilan tidak sengaja di perangkat bersama. |
-| BR-07 | Leader hanya menangani line penempatannya. | Akses laporan di luar line menghasilkan 403. |
-| BR-08 | Leader harus punya penempatan aktif. | Tanpa `leader_lines`, halaman verifikasi menolak akses. |
+| BR-07 | Verifikasi awal terbuka untuk semua line; tindakan Leader lainnya mengikuti penempatan. | Di luar line penempatannya, Leader hanya dapat membuka laporan yang menunggu verifikasi awal atau yang pernah ia verifikasi. Selain itu 403. |
+| BR-08 | Pengalihan teknisi dan ubah urgensi memerlukan penempatan aktif Leader pada line laporan. | Tanpa `leader_lines`, kedua tindakan itu ditolak 403. Verifikasi awal tetap bisa dilakukan. |
 | BR-09 | Operator hanya melapor untuk line penempatannya. | Mesin di luar penempatan tidak dapat dipilih. |
 | BR-10 | Tiket selesai tidak dapat diubah kembali. | `selesai` adalah status terminal. |
 | BR-11 | Semua perubahan penting dicatat. | Audit log menyimpan aktor, waktu, IP, user agent, before/after. |
@@ -668,7 +668,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | `notifications` | Notifikasi database per user. |
 | `qr_scan_logs` | Log scan dan lookup manual. |
 | `pengaturan_nik` | Prefix dan jumlah digit NIK. |
-| `temporary_user_passwords` | Password sementara hasil reset. |
+| `temporary_user_passwords` | Password sementara yang dibuat saat import user. |
 | `jadwal_rotasi_shift`, `anggota_jadwal_rotasi`, `riwayat_shift_personel` | Rotasi dan riwayat shift. |
 | `sesi_shift_operator` | Sesi check in/out operator: shift, tanggal, waktu shift dibekukan, batas check out, status, jenis check out. |
 | `data_mesin_per_jam` | Data produksi/reject/kondisi per mesin per slot jam dalam satu sesi operator. |
@@ -751,8 +751,8 @@ Kriteria berikut dapat dipakai sebagai checklist UAT. Prasyarat: data master (ge
 | UAT-14 | Leader menyetujui dengan urgensi | Status menjadi `disetujui_leader`; urgensi berubah; pelapor dan teknisi mendapat notifikasi. |
 | UAT-15 | Leader menolak tanpa catatan | Validasi menolak. |
 | UAT-16 | Leader menolak dengan catatan | Status `ditolak_leader`; urgensi tidak berubah. |
-| UAT-17 | Leader membuka laporan line lain | Ditolak 403. |
-| UAT-18 | Leader tanpa penempatan membuka antrean | Ditolak 403. |
+| UAT-17 | Leader membuka laporan line lain | Yang menunggu verifikasi awal terbuka dan bisa diverifikasi. Yang sudah melewatinya dan belum pernah ia verifikasi ditolak 403. |
+| UAT-18 | Leader tanpa penempatan membuka antrean | Antrean terbuka untuk verifikasi awal. Pengalihan teknisi ditolak 403. |
 | UAT-19 | Leader memverifikasi akhir dengan setuju | Status `selesai`. |
 | UAT-20 | Leader memverifikasi akhir dengan tolak | Status `perbaikan_ulang`. |
 
@@ -784,7 +784,7 @@ Kriteria berikut dapat dipakai sebagai checklist UAT. Prasyarat: data master (ge
 | ID | Skenario | Hasil yang diharapkan |
 |---|---|---|
 | UAT-34 | Membuat user dengan NIK duplikat | Ditolak. |
-| UAT-35 | Reset password user | Password sementara tampil sekali; user wajib mengganti. |
+| UAT-35 | Reset password user | Data Entry mengisi password sementara; user wajib menggantinya saat login. |
 | UAT-36 | Import user dengan file valid | Ringkasan sukses/gagal ditampilkan. |
 | UAT-37 | Menghapus gedung yang masih punya line | Ditolak dengan pesan relasi. |
 | UAT-38 | Mengubah role milik akun yang sedang login | Tidak diizinkan; role lain tetap dapat diubah. |

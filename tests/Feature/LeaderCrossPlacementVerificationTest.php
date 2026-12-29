@@ -191,6 +191,35 @@ class LeaderCrossPlacementVerificationTest extends TestCase
         ]);
     }
 
+    public function test_leader_list_only_contains_reports_the_leader_may_open(): void
+    {
+        $laporan = $this->makeLineBReport();
+        $diverifikasi = $this->makeLineBReport();
+        $this->approveInitial($diverifikasi, $this->leaderA);
+
+        $diDaftar = fn ($leader, $item) => $this->actingAs($leader)
+            ->get(route('leader.laporan.index'))
+            ->assertOk()
+            ->viewData('laporan')
+            ->contains('id_laporan_kerusakan', $item->id_laporan_kerusakan);
+
+        foreach (array_keys(config('laporin.report_statuses')) as $status) {
+            $laporan->update(['status_laporan' => $status]);
+            $menunggu = $status === 'menunggu_verifikasi_leader';
+
+            // Leader A di Line A, Leader B di Line B, laporan di Line B.
+            foreach ([[$this->leaderA, $menunggu], [$this->leaderB, true]] as [$leader, $boleh]) {
+                $this->assertSame($boleh, $diDaftar($leader, $laporan), "Daftar: {$status}");
+                $this->actingAs($leader)
+                    ->get(route('laporan.show', $laporan))
+                    ->assertStatus($boleh ? 200 : 403);
+            }
+        }
+
+        // Laporan line lain yang pernah diverifikasinya tetap ada di daftar.
+        $this->assertTrue($diDaftar($this->leaderA, $diverifikasi));
+    }
+
     public function test_initial_approver_can_still_final_verify_after_placement_move(): void
     {
         $laporan = $this->makeLineBReport();
