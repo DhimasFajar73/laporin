@@ -20,7 +20,6 @@ use App\Http\Controllers\PasswordConfirmController;
 use App\Http\Controllers\PengaturanNikController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QrController;
-use App\Http\Controllers\RealtimeDashboardController;
 use App\Http\Controllers\RekapProduksiController;
 use App\Http\Controllers\RiwayatKerusakanMesinController;
 use App\Http\Controllers\RoleController;
@@ -345,10 +344,6 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->name('dashboard')
         ->middleware('access:dashboard.view');
-
-    Route::get('/dashboard/realtime', RealtimeDashboardController::class)
-        ->name('dashboard.realtime')
-        ->middleware('access:dashboard.analytics');
 
 
     /*

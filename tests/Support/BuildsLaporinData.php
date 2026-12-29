@@ -20,6 +20,8 @@ trait BuildsLaporinData
 
     protected int $ticketSequence = 0;
 
+    protected int $kodeSequence = 0;
+
     protected function seedRoles(): void
     {
         $definitions = [
@@ -60,16 +62,22 @@ trait BuildsLaporinData
         ], $attributes));
     }
 
+    /** Kode berurutan: kode acak sesekali kembar dan membuat test gagal tanpa sebab. */
+    protected function kodeUnik(string $awalan, int $digit): string
+    {
+        return $awalan . '-' . str_pad((string) ++$this->kodeSequence, $digit, '0', STR_PAD_LEFT);
+    }
+
     protected function makeMasterData(): array
     {
         $gedungA = Gedung::create([
-            'kode_gedung' => 'GDG-' . Str::upper(Str::random(4)),
+            'kode_gedung' => $this->kodeUnik('GDG', 4),
             'nama_gedung' => 'Gedung A',
             'lokasi' => 'Area 1',
         ]);
 
         $gedungB = Gedung::create([
-            'kode_gedung' => 'GDG-' . Str::upper(Str::random(4)),
+            'kode_gedung' => $this->kodeUnik('GDG', 4),
             'nama_gedung' => 'Gedung B',
             'lokasi' => 'Area 2',
         ]);
@@ -84,39 +92,39 @@ trait BuildsLaporinData
 
         $lineA = LineProduksi::create([
             'id_gedung' => $gedungA->id_gedung,
-            'kode_line' => 'LINE-' . Str::upper(Str::random(4)),
+            'kode_line' => $this->kodeUnik('LINE', 4),
             'nama_line_produksi' => 'Line Produksi A',
         ]);
 
         $lineB = LineProduksi::create([
             'id_gedung' => $gedungA->id_gedung,
-            'kode_line' => 'LINE-' . Str::upper(Str::random(4)),
+            'kode_line' => $this->kodeUnik('LINE', 4),
             'nama_line_produksi' => 'Line Produksi B',
         ]);
 
         $lineC = LineProduksi::create([
             'id_gedung' => $gedungB->id_gedung,
-            'kode_line' => 'LINE-' . Str::upper(Str::random(4)),
+            'kode_line' => $this->kodeUnik('LINE', 4),
             'nama_line_produksi' => 'Line Produksi C',
         ]);
 
         $mesinA = Mesin::create([
             'id_line_produksi' => $lineA->id_line_produksi,
-            'kode_mesin' => 'MC-' . Str::upper(Str::random(5)),
+            'kode_mesin' => $this->kodeUnik('MC', 5),
             'nama_mesin' => 'Mesin Bubut A',
             'kondisi_mesin' => 'baik',
         ]);
 
         $mesinB = Mesin::create([
             'id_line_produksi' => $lineB->id_line_produksi,
-            'kode_mesin' => 'MC-' . Str::upper(Str::random(5)),
+            'kode_mesin' => $this->kodeUnik('MC', 5),
             'nama_mesin' => 'Mesin Frais B',
             'kondisi_mesin' => 'rusak_ringan',
         ]);
 
         $mesinC = Mesin::create([
             'id_line_produksi' => $lineC->id_line_produksi,
-            'kode_mesin' => 'MC-' . Str::upper(Str::random(5)),
+            'kode_mesin' => $this->kodeUnik('MC', 5),
             'nama_mesin' => 'Mesin CNC C',
             'kondisi_mesin' => 'rusak_berat',
         ]);

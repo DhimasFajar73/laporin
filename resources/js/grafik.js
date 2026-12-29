@@ -392,8 +392,8 @@ function produksi(c) {
         ],
     });
 }
-export function initGrafik() {
-    document.querySelectorAll('[data-chart=donut]').forEach(donat);
-    document.querySelectorAll('[data-chart=line]').forEach(garis);
-    document.querySelectorAll('[data-grafik]').forEach(produksi);
+export function initGrafik(akar = document) {
+    akar.querySelectorAll('[data-chart=donut]').forEach(donat);
+    akar.querySelectorAll('[data-chart=line]').forEach(garis);
+    akar.querySelectorAll('[data-grafik]').forEach(produksi);
 }

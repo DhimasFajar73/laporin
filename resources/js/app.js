@@ -4,7 +4,7 @@ import Pusher from 'pusher-js';
 import { confirmDialog, toast } from './laporan';
 import { initChat } from './chat';
 import { initShell } from './shell';
-import { initDashboard } from './dashboard';
+import { initDashboard, segarkanDashboard } from './dashboard';
 import { initLaporan } from './laporan';
 import { initKerja } from './kerja';
 import { initMesin } from './mesin';
@@ -73,42 +73,6 @@ function escapeHtml(str) {
 }
 
 /* ============================================================ */
-/* REALTIME STATS REFRESH — debounce                            */
-/* Agar event storm tidak membanjiri server                     */
-/* ============================================================ */
-let realtimeTimer = null;
-
-function refreshStatsDebounced() {
-    clearTimeout(realtimeTimer);
-
-    realtimeTimer = setTimeout(() => {
-        fetch('/dashboard/realtime', {
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                'Accept': 'application/json',
-            },
-        })
-            .then((r) => r.json())
-            .then((data) => {
-                const s = data.stats ?? {};
-                const map = {
-                    total:    'total_laporan',
-                    menunggu: 'menunggu',
-                    proses:   'proses',
-                    selesai:  'selesai',
-                    mesin:    'mesin',
-                };
-
-                Object.entries(map).forEach(([key, statKey]) => {
-                    const el = document.getElementById('stat-' + key);
-                    if (el) el.textContent = s[statKey] ?? 0;
-                });
-            })
-            .catch(() => {});
-    }, 400);
-}
-
-/* ============================================================ */
 /* SUBSCRIBE KE CHANNEL PRIVAT (guard dobel)                    */
 /* ============================================================ */
 const currentUserId = document.querySelector('meta[name="user-id"]')?.content;
@@ -136,9 +100,7 @@ if (currentUserId && !window.__laporinSubscribed) {
             setTimeout(() => lepasToast(el), 6000);
         }
 
-        if (document.querySelector('[data-realtime-dashboard]')) {
-            refreshStatsDebounced();
-        }
+        segarkanDashboard();
     });
 }
 

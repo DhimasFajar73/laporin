@@ -291,4 +291,4 @@ php artisan operator:auto-checkout --dry-run
 npm run build
 ```
 
-> **Catatan:** feature test end-to-end memerlukan database MySQL khusus test karena sebagian migrasi lama memakai query khas MySQL. Unit test perhitungan waktu tidak memerlukan database.
+> **Catatan:** seluruh test, termasuk feature test, berjalan di SQLite `:memory:` sesuai `phpunit.xml`, jadi database utama tidak tersentuh. Jalankan semuanya dengan `php artisan test`.

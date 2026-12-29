@@ -5,13 +5,13 @@
 | Properti | Nilai |
 |---|---|
 | Nama produk | LaporIN |
-| Versi dokumen | 1.0 |
-| Tanggal | 13 Desember 2026 |
+| Versi dokumen | 1.1 |
+| Tanggal | 30 Desember 2026 (versi 1.0: 13 Desember 2026) |
 | Status | **As-built** — mendokumentasikan fitur yang sudah berjalan di kode |
 | Pemilik produk | Operasional pabrik / tim internal LaporIN |
 | Sumber acuan | `routes/web.php`, `config/laporin.php`, controller, service, model, migration, view |
 | Dokumen terkait | [`README.md`](../README.md) (alur per role), [`design.md`](design.md) (design system), [`agile-scrum.md`](agile-scrum.md) (backlog dan DoD) |
-| Bahasa produk | Indonesia |
+| Bahasa produk | Indonesia (bawaan) dan Inggris |
 
 > Dokumen ini adalah **product requirements as-built**. Isinya menjelaskan kebutuhan produk sebagaimana sudah diimplementasikan, bukan rencana fitur yang belum ada. Setiap kebutuhan diberi status:
 >
@@ -66,6 +66,7 @@ LaporIN menyatukan seluruh siklus kerusakan mesin dalam satu aplikasi web:
 5. **Monitoring** — Dashboard per peran, analitik global, riwayat, dan ekspor PDF/Excel.
 6. **Akses lapangan** — QR Code pada mesin membuka informasi mesin dan jalur cepat pelaporan.
 7. **Tata kelola** — Manajemen user, role, master data, rotasi shift, notifikasi, dan audit log.
+8. **Produksi dan komunikasi** — Data mesin per jam, rekap hasil produksi untuk Leader, dan pesan antar pengguna.
 
 ### 1.3 Tujuan Produk
 
@@ -101,7 +102,7 @@ LaporIN menyatukan seluruh siklus kerusakan mesin dalam satu aplikasi web:
 |---|---|---|---|---|
 | **Operator Production** | `operator` | Melaporkan kerusakan mesin di line penempatannya | Form cepat, status tiket, riwayat, QR | Laporan miliknya |
 | **Leader Area** | `leader_area` | Memverifikasi laporan dan hasil perbaikan | Antrean verifikasi, konteks line, catatan keputusan | Verifikasi awal: semua line. Dashboard, pengalihan, dan urgensi: line yang dibina |
-| **Teknisi** | `teknisi` | Mengambil dan mengerjakan tiket perbaikan | Antrean prioritas, form update, riwayat pekerjaan | Tiket pada line penempatan dan tiket yang ditangani |
+| **Teknisi** | `teknisi` | Mengambil dan mengerjakan tiket perbaikan | Antrean prioritas, form update, riwayat pekerjaan | Antrean dari semua line dan tiket yang ditangani |
 | **Maintenance Support** | `maintenance_support` | Mengelola data mesin dan kondisi aset | Daftar mesin, kondisi, QR, mesin perlu perhatian | Seluruh mesin |
 | **Data Entry** | `data_entry` | Mengelola data master dan akun | CRUD user/role/gedung/line/shift, rotasi, NIK, audit | Seluruh master data |
 | **CEO / Supervisor** | `ceo` | Memantau kinerja dan tren kerusakan | Analitik, filter, riwayat, ekspor | Seluruh laporan |
@@ -167,19 +168,25 @@ LaporIN menyatukan seluruh siklus kerusakan mesin dalam satu aplikasi web:
 | Master user & role | **Ada** | CRUD, penempatan line, reset password, import/export, arsip. |
 | Master gedung/line/shift | **Ada** | CRUD. |
 | Rotasi shift | **Ada** | Jadwal rotasi, anggota, kalender 7 hari, "Jadwal Saya". |
-| Notifikasi | **Ada** | Notifikasi database, dropdown topbar, halaman notifikasi, realtime toast. |
+| Operator shift | **Ada** | Check in/out, data mesin per jam, riwayat penggunaan mesin. |
+| Hasil produksi | **Ada** | Rekap untuk Leader, import, dan ekspor Excel. |
+| Riwayat kerusakan mesin | **Ada** | Mesin yang paling sering rusak dan rincian perbaikannya. |
+| Pesan | **Ada** | Percakapan pribadi dan grup, lampiran, pencarian. |
+| Notifikasi | **Ada** | Notifikasi database, dropdown topbar, halaman notifikasi, realtime toast. Telegram, Web Push, dan WhatsApp opsional. |
 | Audit log | **Ada** | Pencatatan aksi, filter, detail before/after, ekspor CSV. |
 | Analitik & ekspor | **Ada** | Dashboard CEO, laporan & analitik, riwayat, PDF, Excel. |
-| Profil | **Ada** | Data pribadi, foto, ganti password. |
+| Profil | **Ada** | Data pribadi, foto, ganti password, kanal notifikasi. |
+| Tampilan | **Ada** | Tema, ukuran teks, latar, animasi, dan bahasa per perangkat. |
+| Halaman depan dan demo | **Ada** | Landing page, demo per role, form kontak dan masukan. |
 | Preventive maintenance | **Belum** | Permission ada, route/menu/UI belum. |
 
 ### 3.2 Platform
 
-- Aplikasi web server-rendered (Laravel Blade) dengan peningkatan Alpine.js, Chart.js, dan GSAP.
+- Aplikasi web server-rendered (Laravel Blade) dengan peningkatan Alpine.js dan JavaScript sendiri. Grafik digambar sebagai HTML dan SVG tanpa pustaka.
 - Target perangkat: desktop, tablet, dan ponsel modern.
 - Kamera QR memerlukan HTTPS atau `localhost`.
 - Zona waktu aplikasi: `Asia/Jakarta`.
-- Basis data: MySQL (beberapa query memakai fungsi khas MySQL).
+- Basis data: MySQL. Test otomatis dan ruang demo memakai SQLite.
 
 ---
 
@@ -207,9 +214,9 @@ Operator                 Leader Area              Teknisi                 Leader
 ### 4.2 Alur penolakan dan revisi
 
 1. Leader menolak laporan dengan catatan.
-2. Status menjadi `ditolak_leader`; mesin tetap teranggap memiliki laporan aktif.
+2. Status menjadi `ditolak_leader`; mesin tidak lagi terkunci dan boleh dilaporkan lagi.
 3. Operator membuka riwayat, mengedit laporan, lalu mengirim ulang.
-4. Status kembali ke `menunggu_verifikasi_leader` dan Leader menerima notifikasi.
+4. Status kembali ke `menunggu_verifikasi_leader` dan Leader menerima notifikasi. Kirim ulang ditolak bila mesin itu sudah punya laporan lain yang berjalan.
 
 ### 4.3 Alur perbaikan ulang
 
@@ -256,24 +263,24 @@ Operator                 Leader Area              Teknisi                 Leader
 | FR-DASH-05 | Aksi cepat sesuai izin | P2 | Ada | Tambah user/role/gedung/line/shift/mesin, buat laporan, verifikasi, antrean, analitik. |
 | FR-DASH-06 | Daftar laporan terbaru | P1 | Ada | 8 baris terbaru sesuai cakupan. |
 | FR-DASH-07 | Statistik mesin perlu perhatian | P1 | Ada | Hanya untuk pemegang `dashboard.machines_attention`; ringkasan kondisi mesin. |
-| FR-DASH-08 | Pembaruan realtime | P2 | Ada | Event `LaporanUpdated` memicu refresh statistik (debounce 400 ms) dan toast. |
+| FR-DASH-08 | Pembaruan realtime | P2 | Ada | Event `LaporanUpdated` memicu pengambilan ulang isi dashboard (debounce 400 ms); hanya kartu dan grafik yang berubah yang diganti. Juga memunculkan toast. Memerlukan Reverb. |
 | FR-DASH-09 | Dashboard terpisah per role | P2 | **Sebagian** | Satu view dinamis dipakai untuk semua peran; tidak ada view dashboard terpisah per role. Variasi tampilan ditangani lewat kondisi permission dan flag `isLeader`. |
 
 ### 5.3 Pelaporan Kerusakan
 
 | ID | Kebutuhan | Prioritas | Status | Catatan / kriteria penerimaan |
 |---|---|---|---|---|
-| FR-REP-01 | Buat laporan baru | P0 | Ada | Form: mesin, deskripsi, urgensi, lampiran. Line diturunkan dari mesin. |
+| FR-REP-01 | Buat laporan baru | P0 | Ada | Form: mesin, produk yang sedang dikerjakan (opsional, maksimal 150 karakter), deskripsi, urgensi, lampiran. Line diturunkan dari mesin. |
 | FR-REP-02 | Batasi mesin sesuai penempatan | P0 | Ada | Mesin yang dapat dipilih hanya dari `operatorLines` pengguna; line di luar penempatan menghasilkan 403. |
 | FR-REP-03 | Validasi deskripsi | P0 | Ada | Wajib, 10–2000 karakter. |
 | FR-REP-04 | Validasi urgensi | P0 | Ada | Salah satu dari `rendah`, `sedang`, `tinggi`, `kritis`. |
 | FR-REP-05 | Lampiran | P1 | Ada | Maksimal 10 file; 5 MB per file; `jpg`, `jpeg`, `png`, `pdf`, `webp`. Disimpan di disk `public`. |
 | FR-REP-06 | Nomor tiket unik | P0 | Ada | Format `LPN-YYYYMMDDHHmmss-XXX`; diulang bila bentrok. |
-| FR-REP-07 | Satu laporan aktif per mesin | P0 | Ada | Ditolak bila masih ada laporan dengan status selain `selesai`, termasuk `ditolak_leader`. |
+| FR-REP-07 | Satu laporan aktif per mesin | P0 | Ada | Ditolak bila masih ada laporan dengan status selain `selesai` dan `ditolak_leader`. |
 | FR-REP-08 | Notifikasi ke Leader | P0 | Ada | Leader pada line terkait; bila tidak ada, fallback ke semua pemegang `laporan.verify`. |
-| FR-REP-09 | Riwayat laporan | P0 | Ada | Filter pencarian, gedung, line, status, dan sort. |
+| FR-REP-09 | Riwayat laporan | P0 | Ada | Pencarian serta filter tahap, status, dan urgensi. |
 | FR-REP-10 | Detail laporan | P0 | Ada | Info mesin/line/gedung, pelapor, deskripsi, lampiran, timeline verifikasi dan perbaikan. |
-| FR-REP-11 | Revisi laporan ditolak | P0 | Ada | Hanya pelapor dan hanya status `ditolak_leader`; setelah simpan status kembali ke `menunggu_verifikasi_leader`. |
+| FR-REP-11 | Revisi laporan ditolak | P0 | Ada | Hanya pelapor dan hanya status `ditolak_leader`; setelah simpan status kembali ke `menunggu_verifikasi_leader`. Nomor tiket dan tanggal lapor tidak berubah. |
 | FR-REP-12 | Pelaporan dari QR | P1 | Ada | Membuka form dengan mesin terpilih; tetap divalidasi terhadap penempatan. |
 | FR-REP-13 | Pelaporan oleh guest | P2 | **Belum** | Guest diarahkan login. |
 
@@ -296,12 +303,12 @@ Operator                 Leader Area              Teknisi                 Leader
 
 | ID | Kebutuhan | Prioritas | Status | Catatan / kriteria penerimaan |
 |---|---|---|---|---|
-| FR-FIX-01 | Antrean teknisi | P0 | Ada | Menampilkan tiket sesuai line penempatan dan/atau yang ditangani; filter dan sort prioritas. |
+| FR-FIX-01 | Antrean teknisi | P0 | Ada | Menampilkan semua tiket `disetujui_leader` dari semua line dan tiket yang ditangani. Line penempatan aktif tampil lebih dulu; tersedia filter dan sort prioritas. |
 | FR-FIX-02 | Ambil tiket | P0 | Ada | Hanya status `disetujui_leader`; wajib password akun; tiket belum boleh punya teknisi aktif. |
 | FR-FIX-03 | Kunci kepemilikan tiket | P0 | Ada | Setelah diambil, `id_teknisi_aktif` diisi; teknisi lain tidak dapat memperbarui (403). |
 | FR-FIX-04 | Update pekerjaan | P0 | Ada | Field: status pekerjaan, tindakan, sparepart, waktu mulai/selesai, catatan. Tindakan wajib saat status Selesai. |
 | FR-FIX-05 | Validasi waktu | P1 | Ada | Waktu selesai tidak boleh lebih awal dari waktu mulai. |
-| FR-FIX-06 | Status pekerjaan | P0 | Ada | `pending`, `dalam_pengecekan`, `menunggu_sparepart`, `sedang_diperbaiki`, `selesai`. |
+| FR-FIX-06 | Status pekerjaan | P0 | Ada | Yang bisa dipilih teknisi: `dalam_pengecekan`, `menunggu_sparepart`, `sedang_diperbaiki`, `selesai`. `pending` hanya dicatat sistem di riwayat saat tiket diambil atau dialihkan. |
 | FR-FIX-07 | Selesai → verifikasi akhir | P0 | Ada | Status pekerjaan `selesai` dipetakan ke `menunggu_verifikasi_selesai`. |
 | FR-FIX-08 | Riwayat perbaikan | P0 | Ada | Setiap update membuat baris `riwayat_perbaikan`; tampil di timeline detail. |
 | FR-FIX-09 | Riwayat laporan teknisi | P1 | Ada | Menampilkan tiket yang pernah ditangani teknisi. |
@@ -316,7 +323,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | FR-HAND-03 | Alasan pengalihan wajib | P1 | Ada | Dicatat pada `pengalihan_teknisi`. |
 | FR-HAND-04 | Notifikasi | P1 | Ada | Teknisi baru, teknisi lama, dan pelapor menerima notifikasi. |
 | FR-HAND-05 | Jejak audit | P1 | Ada | Perubahan dicatat di audit log dan tampil di detail laporan. |
-| FR-HAND-06 | Pengalihan lintas line | P2 | **Sebagian** | Kandidat teknisi difilter berdasarkan line laporan; penempatan harus tersedia. |
+| FR-HAND-06 | Pengalihan lintas line | P2 | Ada | Teknisi pengganti boleh dari semua line dan tidak perlu penempatan. Leader yang mengalihkan harus punya penempatan aktif pada line laporan. |
 
 ### 5.7 Mesin dan QR
 
@@ -328,11 +335,13 @@ Operator                 Leader Area              Teknisi                 Leader
 | FR-MACH-04 | QR otomatis | P0 | Ada | Setiap mesin baru memperoleh `qr_token` UUID bila belum ada. |
 | FR-MACH-05 | Tampilkan dan unduh QR | P1 | Ada | Gambar QR dirender di halaman edit; tersedia **Unduh PNG** dan **Cetak QR**. |
 | FR-MACH-06 | Regenerasi QR | P1 | Ada | Token baru dibuat; QR lama tidak berlaku; ada konfirmasi. |
-| FR-MACH-07 | Halaman publik QR | P0 | Ada | Menampilkan kode, nama, line, gedung, kondisi, tanggal instalasi, serta status dan waktu laporan yang masih berjalan (tanpa nomor tiket, pelapor, teknisi, atau isi laporan). |
+| FR-MACH-07 | Halaman publik QR | P0 | Ada | Menampilkan kode, nama, line, gedung, dan kondisi, serta status dan waktu laporan yang masih berjalan (tanpa nomor tiket, pelapor, teknisi, atau isi laporan). |
 | FR-MACH-08 | Aksi dari halaman QR | P1 | Ada | **Laporkan Kerusakan** bila punya `laporan.create`; **Edit Data Mesin** bila punya `mesin.update`; guest diarahkan login. |
 | FR-MACH-09 | Scanner kamera | P1 | Ada | `/scan` memakai kamera belakang, tombol mulai/berhenti, retry, dan input kode manual. |
 | FR-MACH-10 | Log pemindaian | P1 | Ada | Setiap scan dan lookup manual dicatat di `qr_scan_logs`. |
 | FR-MACH-11 | Hapus permanen mesin | P2 | **Belum** | Yang tersedia hanya arsip (soft delete). |
+| FR-MACH-12 | Import dan ekspor mesin | P1 | Ada | File Excel/CSV atau data tempelan, diperiksa sebelum disimpan. Kode yang sudah ada diperbarui (`mesin.update`). Ekspor mengikuti filter. |
+| FR-MACH-13 | Riwayat kerusakan mesin | P1 | Ada | Mesin yang paling sering rusak dalam 7 hari, 30 hari, 3 bulan, atau 1 tahun, dengan filter gedung dan rincian perbaikan. Memerlukan `mesin.read`. |
 
 ### 5.8 Master Data
 
@@ -341,7 +350,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | FR-MST-01 | Manajemen user | P0 | Ada | Daftar, tambah, edit, arsip, pulihkan; filter pencarian/role/status. |
 | FR-MST-02 | Penempatan line | P0 | Ada | Satu user dapat memiliki beberapa penempatan sesuai role; dapat ditambah, diubah, dihapus. |
 | FR-MST-03 | Reset password | P0 | Ada | Administrator mengetik password sementara dan memberikannya langsung; tidak ditampilkan lagi setelah disimpan. Password yang dibuat otomatis saat import tampil di halaman Users sampai daftarnya dihapus. |
-| FR-MST-04 | Import user | P1 | Ada | Unggah Excel; hasil sukses/gagal ditampilkan. |
+| FR-MST-04 | Import user | P1 | Ada | Unggah Excel/CSV atau tempel data; diperiksa sebelum disimpan. Baris yang belum lengkap disimpan sementara untuk dilengkapi. |
 | FR-MST-05 | Export user | P1 | Ada | Unduh data user sesuai filter. |
 | FR-MST-06 | Pengaturan NIK | P1 | Ada | Prefix dan jumlah digit; NIK baru mengikuti pola. |
 | FR-MST-07 | Role dan hak akses | P0 | Ada | CRUD role, pilih profil akses dan permission granular, role terkunci tidak dapat diubah. |
@@ -356,7 +365,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | ID | Kebutuhan | Prioritas | Status | Catatan / kriteria penerimaan |
 |---|---|---|---|---|
 | FR-ROT-01 | Buat jadwal rotasi | P1 | Ada | Nama, interval hari, hari libur, urutan shift, tanggal mulai, status aktif. |
-| FR-ROT-02 | Kelola anggota | P1 | Ada | Tambah/hapus user pada jadwal rotasi. |
+| FR-ROT-02 | Kelola anggota | P1 | Ada | Tambah/hapus user pada jadwal rotasi. Satu user hanya boleh berada di satu grup rotasi aktif. |
 | FR-ROT-03 | Kalender jadwal | P1 | Ada | Menampilkan jadwal 7 hari ke depan dengan filter. |
 | FR-ROT-04 | Jadwal Saya | P1 | Ada | Semua user login dapat melihat shift hari ini, statistik 7 hari, dan timeline. |
 | FR-ROT-05 | Empty state jadwal | P2 | Ada | Bila user belum terdaftar, tampil penjelasan dan langkah berikutnya. |
@@ -381,6 +390,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | FR-OPR-14 | Edit data selama sesi aktif | P1 | Ada | Data hanya dapat diubah sebelum batas check out. |
 | FR-OPR-15 | Riwayat sesi | P1 | Ada | Daftar sesi check in/out dengan shift, mesin, durasi, status, dan jenis check out. |
 | FR-OPR-16 | Audit | P1 | Ada | Check in, check out manual/otomatis, input dan ubah data tercatat di audit log. |
+| FR-OPR-17 | Penggunaan mesin | P1 | Ada | Mesin dan shift yang sedang aktif, total produksi/reject, hasil tiap jam, riwayat perubahan data, dan sesi yang sudah selesai. Hanya sesi milik sendiri. |
 
 ### 5.10 Notifikasi
 
@@ -390,10 +400,12 @@ Operator                 Leader Area              Teknisi                 Leader
 | FR-NOT-02 | Dropdown topbar | P1 | Ada | Maksimal 10 item terbaru, penanda belum dibaca, tautan ke semua notifikasi. |
 | FR-NOT-03 | Halaman notifikasi | P1 | Ada | Filter semua/belum/sudah, pagination, tandai semua dibaca. |
 | FR-NOT-04 | Tautan ke detail laporan | P0 | Ada | Tautan dibentuk dari `laporan_id` saat dibuka dan menandai notifikasi dibaca. Jika laporan tidak lagi dapat diakses, pengguna diarahkan ke halaman notifikasi dengan penjelasan. |
-| FR-NOT-05 | Realtime toast | P2 | Ada | Event broadcast memunculkan toast dan menyegarkan statistik dashboard. |
-| FR-NOT-06 | Notifikasi email/WhatsApp | P2 | **Belum** | Hanya channel database. |
+| FR-NOT-05 | Realtime toast | P2 | Ada | Event broadcast memunculkan toast dan menyegarkan dashboard. |
+| FR-NOT-06 | Notifikasi email/WhatsApp | P2 | **Sebagian** | WhatsApp tersedia lewat gateway dan mati secara bawaan; pengiriman ke gateway nyata belum diuji. Email belum ada. |
 | FR-NOT-07 | Pengiriman andal | P1 | **Sebagian** | Notification mengimplementasikan `ShouldQueue`; keberhasilan bergantung pada konfigurasi queue. |
-| FR-NOT-08 | Notifikasi perkembangan laporan | P1 | Ada | Pelapor diberi tahu saat laporan diambil teknisi dan saat menunggu sparepart. Teknisi penanggung jawab diberi tahu saat urgensi berubah dan saat verifikasi akhir disetujui. |
+| FR-NOT-08 | Notifikasi perkembangan laporan | P1 | Ada | Pelapor diberi tahu saat laporan diambil teknisi dan saat menunggu sparepart. Teknisi penanggung jawab diberi tahu saat urgensi berubah dan atas hasil verifikasi akhir. |
+| FR-NOT-09 | Notifikasi Telegram | P2 | Ada | Opsional dan mati secara bawaan. User menautkan akunnya sendiri dari Profil lewat tautan sekali pakai. |
+| FR-NOT-10 | Web Push | P2 | Ada | Opsional dan mati secara bawaan. Diaktifkan user per browser, berhenti saat logout, dan memerlukan HTTPS. |
 
 ### 5.11 Audit Log
 
@@ -414,7 +426,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | FR-AN-02 | Laporan & Analitik | P0 | Ada | Filter periode, gedung, line, status, urgensi, pencarian. |
 | FR-AN-03 | Riwayat laporan CEO | P1 | Ada | Hanya `selesai` dan `ditolak_leader`; filter tahun, bulan, gedung, line; statistik selesai/ditolak. |
 | FR-AN-04 | Ekspor PDF | P1 | Ada | A4 landscape; mengikuti filter aktif; nama file bertimestamp. |
-| FR-AN-05 | Ekspor Excel | P1 | Ada | `.xlsx`; kolom: nomor tiket, tanggal, pelapor, mesin, kode, line, gedung, urgensi, status, deskripsi. |
+| FR-AN-05 | Ekspor Excel | P1 | Ada | `.xlsx`; kolom: nomor, nomor tiket, tanggal, pelapor, mesin, kode, line, gedung, produk, urgensi, status, deskripsi. |
 | FR-AN-06 | Detail laporan CEO | P1 | Ada | Informasi lengkap, verifikasi, perbaikan, lampiran. |
 | FR-AN-07 | Analitik terjadwal | P2 | **Belum** | Tidak ada laporan otomatis via email. |
 | FR-AN-08 | Filter multi-gedung/multi-line | P2 | **Belum** | Filter saat ini satu nilai per field. |
@@ -440,6 +452,41 @@ Operator                 Leader Area              Teknisi                 Leader
 | Karakter simbol | Tidak diwajibkan |
 | Penyimpanan | Hash Laravel (bcrypt) |
 | Password sementara | Diketik administrator saat reset, atau dibuat otomatis saat import |
+
+### 5.15 Pesan
+
+| ID | Kebutuhan | Prioritas | Status | Catatan / kriteria penerimaan |
+|---|---|---|---|---|
+| FR-MSG-01 | Percakapan pribadi dan grup | P2 | Ada | Untuk semua user aktif; grup maksimal 50 orang. Hanya peserta yang dapat membuka percakapan. |
+| FR-MSG-02 | Kirim, ubah, dan hapus pesan | P2 | Ada | Maksimal 4.000 karakter; hanya pengirim yang dapat mengubah atau menghapus. |
+| FR-MSG-03 | Lampiran | P2 | Ada | Maksimal 5 berkas, 5 MB per berkas; gambar, PDF, Office, TXT, atau CSV. Disimpan privat. |
+| FR-MSG-04 | Isi pesan terenkripsi | P2 | Ada | Disimpan terenkripsi di database memakai `APP_KEY`. |
+| FR-MSG-05 | Cari, sematkan, dan bisukan | P2 | Ada | Maksimal 5 percakapan disematkan. |
+| FR-MSG-06 | Tetap berjalan tanpa Reverb | P2 | Ada | Halaman memeriksa pesan baru secara berkala bila realtime mati. |
+
+### 5.16 Hasil Produksi
+
+| ID | Kebutuhan | Prioritas | Status | Catatan / kriteria penerimaan |
+|---|---|---|---|---|
+| FR-PRD-01 | Rekap hasil produksi | P1 | Ada | Leader melihat produksi dan reject pada line penempatannya, per hari atau per jam, maksimal 92 hari. |
+| FR-PRD-02 | Import hasil produksi | P1 | Ada | Hanya mesin di line penempatan Leader. Bila mesin dan tanggalnya sudah diisi operator, data operator yang dihitung. Satu kali import dapat dibatalkan sekaligus. |
+| FR-PRD-03 | Ekspor Excel | P1 | Ada | Mengikuti periode dan line yang dipilih. |
+
+### 5.17 Tampilan dan Bahasa
+
+| ID | Kebutuhan | Prioritas | Status | Catatan / kriteria penerimaan |
+|---|---|---|---|---|
+| FR-UI-01 | Pengaturan tampilan | P2 | Ada | Tema terang/gelap/ikut perangkat, ukuran teks, latar, dan animasi. Disimpan di perangkat, bukan di akun. |
+| FR-UI-02 | Bahasa Inggris | P2 | Ada | Bahasa bawaan Indonesia; pilihan disimpan di perangkat. |
+
+### 5.18 Halaman Depan dan Demo
+
+| ID | Kebutuhan | Prioritas | Status | Catatan / kriteria penerimaan |
+|---|---|---|---|---|
+| FR-WEB-01 | Landing page | P2 | Ada | Penjelasan produk, kebijakan privasi, dan form permintaan demo. |
+| FR-WEB-02 | Demo per role | P2 | Ada | Diatur `SITUS_DEMO`. Tiap pengunjung memakai database SQLite sendiri yang dihapus setelah dua jam tidak dipakai. |
+| FR-WEB-03 | Form masukan pengunjung | P2 | Ada | Jenis masukan, penilaian, minat, dan isi. Disimpan paling lama 12 bulan. |
+| FR-WEB-04 | Halaman tim | P2 | Ada | Membaca dan mengekspor permintaan demo dan masukan; dijaga password `SITUS_SANDI`. |
 
 ---
 
@@ -470,7 +517,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | `menunggu_verifikasi_leader` | Tolak | Leader + `laporan.verify` | `ditolak_leader` | Catatan wajib |
 | `ditolak_leader` | Kirim ulang | Pelapor | `menunggu_verifikasi_leader` | Hanya pelapor; edit dulu |
 | `disetujui_leader` | Ambil tiket | Teknisi + `laporan.repair` | `diambil_teknisi` | Password valid; belum ada teknisi aktif |
-| `diambil_teknisi` | Update | Teknisi pemegang | `dalam_pengecekan` / `menunggu_sparepart` / `sedang_diperbaiki` / `pending` | Harus teknisi aktif |
+| `diambil_teknisi` | Update | Teknisi pemegang | `dalam_pengecekan` / `menunggu_sparepart` / `sedang_diperbaiki` | Harus teknisi aktif |
 | `dalam_pengecekan` | Update | Teknisi pemegang | Status pekerjaan berikutnya | Harus teknisi aktif |
 | `menunggu_sparepart` | Update | Teknisi pemegang | Status pekerjaan berikutnya | Harus teknisi aktif |
 | `sedang_diperbaiki` | Update | Teknisi pemegang | Status pekerjaan berikutnya | Harus teknisi aktif |
@@ -484,7 +531,7 @@ Operator                 Leader Area              Teknisi                 Leader
 
 - Transisi memakai transaksi dan `lockForUpdate()`; jika status berubah di tengah jalan, pengguna menerima 422 "Status laporan telah berubah. Muat ulang halaman."
 - `selesai_perbaikan` ada di konfigurasi, tetapi service memetakan status pekerjaan `selesai` langsung ke `menunggu_verifikasi_selesai`.
-- Status `pending` **tidak** terdaftar di `config('laporin.report_statuses')` dan tidak ada di daftar status yang boleh di-update. Bila teknisi memilih status pekerjaan `pending`, laporan masuk ke status `pending` dan form update tidak lagi muncul. Ini adalah cacat yang harus diperbaiki (lihat bagian 11).
+- Status pekerjaan `pending` hanya dicatat sistem di riwayat perbaikan saat tiket diambil atau dialihkan. Teknisi tidak dapat memilihnya, dan status laporan tidak pernah menjadi `pending`.
 
 ---
 
@@ -492,8 +539,8 @@ Operator                 Leader Area              Teknisi                 Leader
 
 | ID | Aturan | Konsekuensi |
 |---|---|---|
-| BR-01 | Satu mesin hanya boleh memiliki satu laporan aktif. | Pembuatan laporan baru ditolak hingga laporan sebelumnya `selesai`. |
-| BR-02 | Laporan yang ditolak tetap dihitung aktif. | Operator harus merevisi laporan lama, bukan membuat tiket baru. |
+| BR-01 | Satu mesin hanya boleh memiliki satu laporan aktif. | Laporan baru ditolak hingga laporan sebelumnya `selesai` atau `ditolak_leader`. |
+| BR-02 | Laporan yang ditolak tidak mengunci mesin. | Pelapor dapat merevisi laporan lama, atau siapa pun di line itu dapat membuat laporan baru. Revisi ditolak bila mesin sudah punya laporan lain yang berjalan. |
 | BR-03 | Verifikasi awal wajib sebelum perbaikan. | Teknisi hanya dapat mengambil tiket berstatus `disetujui_leader`. |
 | BR-04 | Urgensi final ditetapkan Leader saat menyetujui. | Urgensi awal Operator dapat berubah; penolakan tidak mengubah urgensi. |
 | BR-05 | Satu tiket hanya dimiliki satu teknisi aktif. | Teknisi lain tidak dapat memperbarui; harus melalui handover. |
@@ -506,7 +553,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | BR-12 | User tidak dihapus permanen. | Dinonaktifkan/diarsipkan agar relasi historis tetap utuh. |
 | BR-13 | Master data yang masih dipakai tidak boleh dihapus. | Foreign key `restrictOnDelete` dan validasi controller. |
 | BR-14 | QR bukan autentikasi. | QR hanya mengidentifikasi mesin; aksi tetap mengikuti sesi dan permission. |
-| BR-15 | Jadwal rotasi menentukan shift aktif berdasarkan tanggal mulai, interval, dan jumlah hari libur. | User dapat terdaftar di lebih dari satu jadwal; "Jadwal Saya" menampilkan semua jadwal aktif yang memuatnya. |
+| BR-15 | Jadwal rotasi menentukan shift aktif berdasarkan tanggal mulai, interval, dan jumlah hari libur. | Satu user hanya boleh berada di satu grup rotasi aktif. |
 | BR-16 | Check in hanya sah dalam jendela yang dikonfigurasi. | Default: buka 60 menit sebelum shift, tutup 60 menit setelah shift mulai atau saat shift selesai. |
 | BR-17 | Satu user hanya boleh memiliki satu sesi operator aktif. | Sesi aktif lain harus di-check out atau ditutup otomatis sebelum check in shift baru. |
 | BR-18 | Toleransi check out adalah 30 menit setelah shift selesai. | Melewati batas, sesi ditutup otomatis dan input data mesin diblokir. |
@@ -544,7 +591,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | `gedung.read` / `create` / `update` / `delete` | | | | | ✓ | |
 | `line.read` / `create` / `update` / `delete` | | | | | ✓ | |
 | `shift.read` / `create` / `update` / `delete` | | | | | ✓ | |
-| `shift_rotation.read` / `create` / `update` / `assign` | | | | | ✓ | |
+| `shift_rotation.read` / `create` / `update` / `assign` / `delete` | | | | | ✓ | |
 | `mesin.read` | | | | ✓ | | |
 | `mesin.create` | | | | ✓ | | |
 | `mesin.update` | | | | ✓ | | |
@@ -558,7 +605,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | `laporan.repair` | | | ✓ | | | |
 | `operator.checkin` | ✓ | | | | | |
 | `operator.machine_data` | ✓ | | | | | |
-| `audit.read` | | | | | ✓ | ✓ |
+| `audit.read` / `detail` / `export` | | | | | ✓ | ✓ |
 
 ### 8.2 Catatan hak akses
 
@@ -593,7 +640,7 @@ Operator                 Leader Area              Teknisi                 Leader
 |---|---|---|
 | NFR-PERF-01 | Halaman daftar responsif | Pagination 10–15 baris; eager loading relasi. |
 | NFR-PERF-02 | Statistik dashboard cepat | `DashboardCacheService` dengan invalidasi otomatis saat laporan/mesin berubah. |
-| NFR-PERF-03 | Realtime tidak membanjiri UI | Refresh statistik di-debounce 400 ms. |
+| NFR-PERF-03 | Realtime tidak membanjiri UI | Refresh dashboard di-debounce 400 ms. |
 | NFR-PERF-04 | Ekspor wajar | PDF/Excel mengikuti filter; untuk data sangat besar perlu antrean (belum ada). |
 | NFR-PERF-05 | Target waktu muat | Halaman kerja < 3 detik pada jaringan pabrik normal (target, bukan jaminan). |
 
@@ -609,7 +656,7 @@ Operator                 Leader Area              Teknisi                 Leader
 
 ### 9.4 Usability
 
-- Antarmuka berbahasa Indonesia dengan istilah konsisten.
+- Antarmuka berbahasa Indonesia dengan istilah konsisten, dan dapat diganti ke bahasa Inggris.
 - Aksi utama selalu terlihat tanpa scroll horizontal.
 - Status divisualkan dengan badge warna + teks, bukan warna saja.
 - Form panjang dipecah per kartu.
@@ -622,7 +669,7 @@ Operator                 Leader Area              Teknisi                 Leader
 |---|---|
 | PHP | 8.2+ |
 | Framework | Laravel 12 |
-| Basis data | MySQL 8 (wajib untuk query `FIELD`, `TIMESTAMPDIFF`, dll.) |
+| Basis data | MySQL 8 / MariaDB. SQLite dipakai untuk test otomatis dan ruang demo. |
 | Browser | Chrome/Edge/Firefox/Safari versi modern |
 | Kamera QR | HTTPS atau `localhost` |
 | Ekspor | PDF via DomPDF; Excel via Maatwebsite Excel |
@@ -636,11 +683,11 @@ Operator                 Leader Area              Teknisi                 Leader
 - `aria-live` pada status QR.
 - Navigasi dan tabel semantik.
 - Menghormati `prefers-reduced-motion`.
-- Keterbatasan: grafik Chart.js belum memiliki alternatif tekstual; sebagian teks sekunder berpotensi kontras rendah.
+- Keterbatasan: rincian angka grafik tren per hari belum tersedia sebagai teks; sebagian teks sekunder berpotensi kontras rendah.
 
 ### 9.7 Lokalisasi
 
-- Bahasa utama Indonesia.
+- Bahasa utama Indonesia; bahasa Inggris tersedia lewat panel Tampilan.
 - Beberapa label tanggal memakai `translatedFormat`, sehingga locale aplikasi perlu konsisten.
 - Format tanggal: `d-m-Y H:i`, `d M Y`, dan `l, d F Y` pada konteks panjang.
 
@@ -673,6 +720,10 @@ Operator                 Leader Area              Teknisi                 Leader
 | `sesi_shift_operator` | Sesi check in/out operator: shift, tanggal, waktu shift dibekukan, batas check out, status, jenis check out. |
 | `data_mesin_per_jam` | Data produksi/reject/kondisi per mesin per slot jam dalam satu sesi operator. |
 | `riwayat_perubahan_produksi` | Nilai sebelum dan sesudah setiap perubahan data mesin per jam. |
+| `rekap_produksi` | Hasil produksi harian dari import Leader. |
+| `chat_conversations`, `chat_participants`, `chat_messages`, `chat_message_reads`, `chat_attachments` | Percakapan, peserta, pesan, tanda dibaca, dan lampiran. |
+| `telegram_connections`, `telegram_link_tokens`, `web_push_subscriptions`, `whatsapp_notifications`, `notification_delivery_logs` | Tautan akun, perangkat, dan catatan pengiriman notifikasi luar aplikasi. |
+| `import_user_tertunda` | Baris import user yang belum lengkap. |
 
 ### 10.2 Integrasi
 
@@ -682,9 +733,12 @@ Operator                 Leader Area              Teknisi                 Leader
 | Scanner QR | Library scanner + kamera perangkat; fallback manual | Ada |
 | PDF | DomPDF, A4 landscape | Ada |
 | Excel | Maatwebsite Excel, `.xlsx` | Ada |
-| Realtime | Laravel Reverb + Echo; event `LaporanUpdated` | Ada, perlu konfigurasi server |
+| Realtime | Laravel Reverb + Echo; event `LaporanUpdated` dan `ChatUpdated` | Ada, perlu konfigurasi server |
 | Notifikasi | Channel database Laravel | Ada |
-| Email/WhatsApp | — | Belum |
+| Telegram | Bot API lewat webhook atau `telegram:poll` | Ada, opsional |
+| Web Push | VAPID dan service worker | Ada, opsional |
+| WhatsApp | Gateway HTTP | Ada, opsional; belum diuji dengan gateway nyata |
+| Email | — | Belum |
 
 ### 10.3 Penyimpanan file
 
@@ -699,21 +753,21 @@ Operator                 Leader Area              Teknisi                 Leader
 
 | ID | Keterbatasan | Dampak | Rekomendasi |
 |---|---|---|---|
-| LIM-01 | Status `pending` tidak terdaftar di konfigurasi maupun daftar status update | Tiket dapat "macet": form update hilang dan laporan tetap aktif | Petakan `pending` ke `diambil_teknisi` atau tambahkan ke daftar status yang sah. |
+| LIM-01 | *Selesai.* Status `pending` dulu bisa dipilih teknisi | — | Form dan server kini menolak `pending`. |
 | LIM-02 | `selesai_perbaikan` tidak pernah dipakai | Status mati di konfigurasi | Hapus atau gunakan secara eksplisit. |
 | LIM-03 | `maintenance.*` tanpa route/menu | Permission tidak berfungsi | Bangun modul atau sembunyikan permission. |
 | LIM-04 | Tidak ada `superadmin` bawaan | `mesin.delete` dan `user.delete` tidak dimiliki role bawaan | Buat role admin eksplisit atau sesuaikan profil. |
 | LIM-05 | Seeder tidak membuat penempatan line | Operator/Leader/Teknisi tidak dapat menjalankan alur penuh setelah seed | Tambahkan penempatan demo di seeder. |
-| LIM-06 | Query khas MySQL | Tidak portabel ke SQLite/PostgreSQL | Gunakan query builder portabel atau dokumentasikan MySQL sebagai prasyarat. |
-| LIM-07 | Beberapa view dashboard lama masih ada | Kebingungan saat maintenance | Hapus view yang tidak dipakai setelah verifikasi route. |
-| LIM-08 | Ketergantungan CDN | UI rusak bila CDN diblokir (Lucide, Alpine, GSAP, scanner) | Bundling aset secara lokal. |
-| LIM-09 | Konfirmasi memakai `window.confirm()` | Tidak konsisten dengan desain modern | Buat komponen modal Alpine. |
-| LIM-10 | Pagination tidak seragam | Pengalaman berbeda antar halaman | Standarkan satu komponen pagination. |
+| LIM-06 | *Sebagian selesai.* Query khas MySQL | Query yang tersisa punya versi SQLite; PostgreSQL belum didukung | Pertahankan MySQL/MariaDB di produksi. |
+| LIM-07 | *Selesai.* View dashboard lama | — | Sudah dihapus. |
+| LIM-08 | Ketergantungan CDN | UI terganggu bila CDN diblokir (Lucide, Alpine, pemindai QR, font) | Bundling aset secara lokal. |
+| LIM-09 | *Selesai.* Konfirmasi memakai `window.confirm()` | — | Diganti dialog aplikasi. |
+| LIM-10 | *Selesai.* Pagination tidak seragam | — | Halaman daftar memakai satu komponen. |
 | LIM-11 | Reset password hanya oleh admin | Beban operasional Data Entry | Pertimbangkan alur reset mandiri yang aman. |
-| LIM-12 | Belum ada notifikasi eksternal | Pengguna harus membuka aplikasi | Tambahkan email/WhatsApp bila dibutuhkan. |
+| LIM-12 | Notifikasi eksternal opsional dan belum diuji menyeluruh | Tanpa konfigurasi, pengguna harus membuka aplikasi | Konfigurasikan Telegram/Web Push; uji WhatsApp dengan gateway nyata. |
 | LIM-13 | Ekspor besar berjalan sinkron | Permintaan bisa lambat/timeout | Antrekan ekspor untuk dataset besar. |
-| LIM-14 | Grafik tanpa alternatif tekstual | Aksesibilitas terbatas | Sediakan ringkasan/tabel data. |
-| LIM-15 | Broadcast default `log`, queue `sync` | Realtime dan notifikasi tertunda tidak berjalan sesuai desain | Konfigurasikan Reverb dan worker queue di produksi. |
+| LIM-14 | *Sebagian selesai.* Alternatif tekstual grafik | Donat dan peringkat punya rincian teks; tren harian belum | Sediakan tabel data untuk tren. |
+| LIM-15 | Realtime dan antrean memerlukan proses terpisah | Tanpa Reverb, dashboard tidak berubah sendiri. Dengan queue `database` tanpa worker, notifikasi menumpuk | Jalankan Reverb dan worker queue di produksi. |
 
 ---
 
@@ -739,7 +793,7 @@ Kriteria berikut dapat dipakai sebagai checklist UAT. Prasyarat: data master (ge
 | UAT-07 | Operator membuat laporan valid | Tiket dibuat dengan format `LPN-...`; status menunggu verifikasi. |
 | UAT-08 | Deskripsi < 10 karakter | Validasi menolak. |
 | UAT-09 | Lampiran > 5 MB atau tipe tidak diizinkan | Validasi menolak. |
-| UAT-10 | Membuat laporan kedua untuk mesin yang sama | Ditolak dengan pesan laporan aktif. |
+| UAT-10 | Membuat laporan kedua untuk mesin yang laporannya masih berjalan | Ditolak dengan pesan laporan aktif. |
 | UAT-11 | Memilih mesin di luar line penempatan | Tidak tersedia/ditolak 403. |
 | UAT-12 | Operator lain membuka detail laporan yang bukan miliknya | Ditolak 403, kecuali memiliki izin verifikasi, antrean, atau analitik. |
 
@@ -818,19 +872,17 @@ Prioritas di bawah adalah usulan, bukan komitmen rilis.
 
 | Prioritas | Item | Alasan |
 |---|---|---|
-| P0 | Perbaiki status `pending` | Mencegah tiket macet. |
 | P0 | Tambahkan penempatan line di seeder | Memungkinkan demo dan UAT end-to-end. |
 | P0 | Konfigurasi Reverb + queue worker di produksi | Mengaktifkan realtime dan notifikasi tertunda. |
 | P1 | Modul preventive maintenance | Permission sudah ada tetapi belum dapat dipakai. |
 | P1 | Role admin eksplisit | Mengaktifkan arsip mesin dan pengelolaan penuh. |
 | P1 | Standarkan sumber warna status | Mengurangi duplikasi di view. |
-| P1 | Komponen modal konfirmasi | Konsistensi UI dan aksesibilitas. |
 | P2 | Bundling aset CDN | Ketahanan terhadap internet terbatas. |
 | P2 | Reset password mandiri | Mengurangi beban administrator. |
 | P2 | Antrean ekspor | Skalabilitas dataset besar. |
-| P2 | Notifikasi email/WhatsApp | Jangkauan di luar aplikasi. |
+| P2 | Notifikasi email, dan uji WhatsApp dengan gateway nyata | Jangkauan di luar aplikasi. |
 | P2 | Filter multi-nilai | Analisis yang lebih fleksibel. |
-| P2 | Alternatif tekstual grafik | Aksesibilitas. |
+| P2 | Alternatif tekstual grafik tren | Aksesibilitas. |
 
 ---
 
@@ -839,7 +891,7 @@ Prioritas di bawah adalah usulan, bukan komitmen rilis.
 | Istilah | Arti |
 |---|---|
 | **Tiket** | Satu laporan kerusakan dengan nomor unik `LPN-...`. |
-| **Laporan aktif** | Laporan dengan status selain `selesai`; menghalangi laporan baru pada mesin yang sama. |
+| **Laporan aktif** | Laporan dengan status selain `selesai` dan `ditolak_leader`; menghalangi laporan baru pada mesin yang sama. |
 | **Verifikasi awal** | Persetujuan/penolakan Leader sebelum perbaikan dimulai. |
 | **Verifikasi akhir** | Persetujuan/penolakan Leader atas hasil perbaikan. |
 | **Handover** | Pengalihan tiket dari satu teknisi ke teknisi lain oleh Leader. |
@@ -857,4 +909,4 @@ Prioritas di bawah adalah usulan, bukan komitmen rilis.
 
 ## Penutup
 
-LaporIN sudah mencakup inti operasional pelaporan kerusakan: tiket bernomor, verifikasi dua tahap, perbaikan dengan jejak lengkap, pengalihan teknisi, QR lapangan, dashboard per peran, analitik, ekspor, notifikasi, dan audit. Kesenjangan utama bukan pada alur inti, melainkan pada **kebersihan status (`pending`), kelengkapan data demo (penempatan line), modul preventive maintenance yang belum dibangun, dan konfigurasi produksi untuk realtime/queue**. Perbaikan pada empat area tersebut akan membuat produk siap dipakai penuh di lingkungan pabrik.
+LaporIN sudah mencakup inti operasional pelaporan kerusakan: tiket bernomor, verifikasi dua tahap, perbaikan dengan jejak lengkap, pengalihan teknisi, QR lapangan, dashboard per peran, analitik, ekspor, notifikasi, dan audit. Kesenjangan utama bukan pada alur inti, melainkan pada **kelengkapan data demo (penempatan line), modul preventive maintenance yang belum dibangun, dan konfigurasi produksi untuk realtime/queue**. Perbaikan pada tiga area tersebut akan membuat produk siap dipakai penuh di lingkungan pabrik.

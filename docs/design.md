@@ -714,7 +714,7 @@ Atribut lama berbasis GSAP (`data-split`, `data-reveal`, `data-count`, `data-bar
 - **Jam realtime:** teks `tabular-nums`, selalu WIB.
 - **Toast:** slide-in dari atas.
 - **Landing:** alur satu laporan mengikuti gulir, kartu masuk sekali, dan geser fitur.
-- **Realtime stats:** belum aktif. `resources/js/app.js` memanggil `/dashboard/realtime`, tetapi route itu belum ada.
+- **Realtime dashboard:** saat ada event `LaporanUpdated`, `segarkanDashboard()` memuat ulang isi dashboard di latar dan mengganti hanya kartu yang berubah.
 
 ### 8.4 Reduced motion
 

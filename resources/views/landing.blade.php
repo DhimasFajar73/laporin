@@ -88,7 +88,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-    <title>LaporIN, laporan kerusakan mesin untuk pabrik</title>
+    <title>LaporIN: laporan kerusakan mesin untuk pabrik</title>
     <meta name="description" content="{{ $ringkas }}">
     <link rel="canonical" href="{{ url('/') }}">
     <script type="application/ld+json">{!! json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>

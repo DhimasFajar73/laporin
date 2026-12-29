@@ -56,7 +56,12 @@ Dokumen pendukung:
 - Input data mesin per jam (produksi, reject, kondisi, catatan) untuk mesin yang dipilih saat check in selama sesi shift aktif.
 - Pencarian langsung (live search) pada tabel: hasil muncul saat mengetik tanpa menekan tombol Cari.
 - Tampilan tabel data diseragamkan mengikuti pola Master Users.
-- Notifikasi in-app dan event realtime melalui Laravel Reverb.
+- Notifikasi in-app dan event realtime melalui Laravel Reverb, dengan kanal opsional Telegram, Web Push, dan WhatsApp.
+- Pesan antar pengguna: pribadi dan grup, dengan lampiran.
+- Rekap hasil produksi untuk Leader, dengan import dan export Excel.
+- Riwayat kerusakan per mesin.
+- Tema gelap, ukuran teks, dan bahasa Inggris.
+- Landing page dengan demo per role.
 - Audit log untuk aktivitas penting.
 
 ---
@@ -67,7 +72,7 @@ Dokumen pendukung:
 |---|---|
 | Framework | Laravel 12 |
 | Bahasa | PHP 8.2+ |
-| Database | MySQL / MariaDB (beberapa query memakai fungsi khas MySQL) |
+| Database | MySQL / MariaDB; SQLite untuk test otomatis dan ruang demo |
 | Frontend | Blade, Tailwind CSS 4, Vite, Alpine.js |
 | Grafik | HTML dan SVG sendiri, tanpa pustaka |
 | PDF | barryvdh/laravel-dompdf |
@@ -104,7 +109,7 @@ DB_USERNAME=root
 DB_PASSWORD=
 ```
 
-> **Catatan:** walaupun `.env.example` memakai SQLite, beberapa halaman memakai query khas MySQL (`FIELD()`, `TIMESTAMPDIFF()`, `TIME()`, `YEAR()`). Gunakan MySQL/MariaDB agar seluruh fitur berjalan tanpa error.
+> **Catatan:** `.env.example` memakai SQLite. Untuk pemakaian sungguhan gunakan MySQL/MariaDB. Query yang khas MySQL (`TIMESTAMPDIFF()`, `YEAR()`) sudah punya padanan SQLite, yang dipakai test otomatis dan ruang demo.
 
 ```bash
 php artisan migrate --seed
@@ -216,7 +221,7 @@ Seeder membuat akun berikut dengan password yang sama: **`password`**.
 > **Penting:** seeder belum membuat penempatan line untuk akun demo. Setelah login sebagai Data Entry, tetapkan penempatan line untuk Operator, Leader Area, dan Teknisi terlebih dahulu. Tanpa penempatan aktif:
 > - Operator tidak dapat melihat/memilih mesin untuk dilaporkan.
 > - Leader Area tetap dapat melakukan verifikasi awal, tetapi mendapat `403` saat mengalihkan teknisi atau mengubah urgensi.
-> - Teknisi tetap dapat melihat antrean, tetapi tidak mendapat prioritas line dan tidak dapat menjadi target pengalihan teknisi.
+> - Teknisi tetap dapat melihat antrean, tetapi tidak mendapat prioritas line.
 
 Seeder juga membuat data awal:
 
@@ -284,12 +289,12 @@ operator|laporan.history
 | Gedung | `gedung.read`, `gedung.create`, `gedung.update`, `gedung.delete` |
 | Line Produksi | `line.read`, `line.create`, `line.update`, `line.delete` |
 | Shift | `shift.read`, `shift.create`, `shift.update`, `shift.delete` |
-| Rotasi Shift | `shift_rotation.read`, `shift_rotation.create`, `shift_rotation.update`, `shift_rotation.assign` |
+| Rotasi Shift | `shift_rotation.read`, `shift_rotation.create`, `shift_rotation.update`, `shift_rotation.assign`, `shift_rotation.delete` |
 | Mesin | `mesin.read`, `mesin.create`, `mesin.update`, `mesin.delete` |
 | Preventive Maintenance | `maintenance.read`, `maintenance.create`, `maintenance.complete` |
 | Laporan | `laporan.create`, `laporan.history`, `laporan.verify`, `laporan.final_verify`, `laporan.queue`, `laporan.repair` |
 | Operator Shift | `operator.checkin`, `operator.machine_data` |
-| Audit | `audit.read` |
+| Audit | `audit.read`, `audit.detail`, `audit.export` |
 
 </details>
 
@@ -349,8 +354,7 @@ Catatan:
 
 - **Pengalihan teknisi tidak mengubah status laporan**, sehingga tidak digambarkan sebagai transisi. Hanya `id_teknisi_aktif` yang diganti.
 - `selesai_perbaikan` tersedia di konfigurasi, tetapi alur service saat ini langsung memakai `menunggu_verifikasi_selesai` ketika teknisi memilih status **Selesai**.
-- Status `ditolak_leader` tetap dihitung sebagai laporan aktif. Mesin yang memiliki laporan berstatus ini belum bisa dibuatkan laporan baru sampai laporan tersebut direvisi atau ditutup.
-- Pengalihan teknisi tidak mengubah status laporan; hanya mengganti `id_teknisi_aktif`.
+- Status `ditolak_leader` tidak mengunci mesin. Mesin itu boleh dilaporkan lagi, dan laporan lama tidak bisa dikirim ulang selama mesinnya punya laporan lain yang berjalan.
 
 ### Tingkat urgensi
 
@@ -381,13 +385,13 @@ Kondisi mesin mengikuti laporan kerusakan: saat Leader menyetujui laporan menjad
 1. **Login memakai NIK**, bukan email. NIK tidak peka huruf besar/kecil.
 2. **Batas percobaan login:** 5 kali gagal untuk kombinasi NIK + IP dalam 60 detik akan memicu lockout sementara.
 3. **Akun nonaktif** tidak dapat login. Akun dengan `tanggal_berakhir_join` yang sudah tiba otomatis dinonaktifkan.
-4. **Satu mesin hanya boleh memiliki satu laporan aktif** (semua status selain `selesai`).
+4. **Satu mesin hanya boleh memiliki satu laporan aktif** (semua status selain `selesai` dan `ditolak_leader`).
 5. **Satu laporan hanya boleh diambil satu teknisi.** Proses ambil tiket memakai lock database.
 6. **Teknisi wajib memasukkan password sendiri** saat mengambil tiket.
 7. **Operator hanya dapat membuat laporan untuk mesin pada line penempatan aktifnya.**
 8. **Leader Area dapat melakukan verifikasi awal untuk laporan dari semua line**, juga tanpa penempatan aktif. Pengalihan teknisi dan ubah urgensi tetap memerlukan penempatan aktif pada line laporan.
 9. **Hanya teknisi penanggung jawab** yang dapat memperbarui perbaikan laporan tersebut.
-10. **Pengalihan teknisi** hanya dapat dilakukan Leader Area pada line yang sama dan teknisi tujuan harus aktif, memiliki `laporan.repair`, serta memiliki penempatan aktif pada line laporan.
+10. **Pengalihan teknisi** hanya dapat dilakukan Leader Area dengan penempatan aktif pada line laporan. Teknisi tujuan harus aktif dan memiliki `laporan.repair`, tetapi boleh dari line mana pun.
 11. **Teknisi tujuan pengalihan tidak boleh sama** dengan teknisi yang sedang bertanggung jawab.
 12. **Lampiran laporan** maksimal 10 file, masing-masing maksimal 5 MB, dengan format `jpg`, `jpeg`, `png`, `pdf`, atau `webp`.
 13. **Password baru** minimal 8 karakter, maksimal 72 karakter, serta mengandung huruf besar, huruf kecil, dan angka.
@@ -559,9 +563,9 @@ Menu **Penggunaan Mesin** menampilkan mesin dan shift yang sedang aktif, total p
 4. Pilih **Edit/Revisi**.
 5. Ubah mesin, deskripsi, urgensi, dan/atau tambah lampiran.
 6. Kirim ulang.
-7. Status kembali menjadi `menunggu_verifikasi_leader`, `tanggal_lapor` diperbarui, dan Leader menerima notifikasi **Laporan revisi masuk**.
+7. Status kembali menjadi `menunggu_verifikasi_leader` dan Leader menerima notifikasi **Laporan revisi masuk**. Nomor tiket dan `tanggal_lapor` tidak berubah.
 
-Operator tidak dapat membuat laporan baru untuk mesin yang sama selama laporan lama belum `selesai`.
+Laporan yang ditolak tidak mengunci mesin. Jika mesin itu sudah dilaporkan lagi dan laporan barunya masih berjalan, laporan lama tidak bisa dikirim ulang.
 
 ### Batasan Operator
 
@@ -586,8 +590,10 @@ Operator tidak dapat membuat laporan baru untuk mesin yang sama selama laporan l
 - Verifikasi
 - Riwayat Verifikasi
 - Pengalihan Teknisi
+- Hasil Produksi
+- Pesan
 
-**Prasyarat:** akun aktif dan memiliki penempatan line aktif. Tanpa penempatan, halaman verifikasi, riwayat, dan pengalihan menghasilkan `403`.
+**Prasyarat:** akun aktif. Verifikasi awal dan riwayat verifikasi tetap bisa dibuka tanpa penempatan line. Pengalihan teknisi dan ubah urgensi memerlukan penempatan aktif (`403` bila tidak ada).
 
 ### Alur verifikasi awal
 
@@ -637,7 +643,7 @@ Operator tidak dapat membuat laporan baru untuk mesin yang sama selama laporan l
 
 - Status menjadi `perbaikan_ulang`.
 - Catatan verifikasi wajib diisi.
-- Pelapor menerima notifikasi.
+- Pelapor dan teknisi penanggung jawab menerima notifikasi.
 - Teknisi penanggung jawab dapat memperbarui perbaikan lagi.
 
 ### Alur pengalihan teknisi
@@ -649,8 +655,7 @@ Operator tidak dapat membuat laporan baru untuk mesin yang sama selama laporan l
 3. Pilih laporan.
 4. Pilih teknisi pengganti. Daftar teknisi hanya berisi user yang:
    - Aktif.
-   - Memiliki permission `laporan.repair`.
-   - Memiliki penempatan aktif pada line laporan.
+   - Memiliki permission `laporan.repair`, dari line mana pun.
    - Berbeda dari teknisi saat ini.
 5. Isi **alasan pengalihan** (wajib, maksimal 1000 karakter).
 6. Simpan.
@@ -687,7 +692,6 @@ Menu **Riwayat Verifikasi** hanya menampilkan laporan yang pernah diverifikasi o
 - Tidak dapat mengambil tiket atau memperbarui perbaikan.
 - Tidak dapat mengalihkan teknisi atau mengubah urgensi di luar line penempatan aktif.
 - Tidak dapat mengalihkan laporan yang belum memiliki teknisi.
-- Tidak dapat mengalihkan ke teknisi tanpa penempatan aktif pada line yang sama.
 
 ---
 
@@ -711,11 +715,7 @@ Menu **Riwayat Verifikasi** hanya menampilkan laporan yang pernah diverifikasi o
 4. Antrean berisi:
    - Semua tiket `disetujui_leader` yang belum diambil, dari seluruh line.
    - Tiket aktif yang menjadi tanggung jawab Teknisi yang login (`diambil_teknisi`, `dalam_pengecekan`, `menunggu_sparepart`, `sedang_diperbaiki`, `perbaikan_ulang`).
-5. Tiket diprioritaskan berdasarkan:
-   - Line penempatan aktif.
-   - Gedung penempatan.
-   - Shift penempatan (jika tersedia).
-   - Nilai prioritas penempatan (jika diisi).
+5. Tiket dari line penempatan aktif tampil lebih dulu, lalu mengikuti urutan yang dipilih.
 6. Filter yang tersedia:
    - Pencarian nomor tiket, mesin, atau pelapor.
    - Gedung.
@@ -735,7 +735,6 @@ Menu **Riwayat Verifikasi** hanya menampilkan laporan yang pernah diverifikasi o
 ### Alur update perbaikan
 
 1. Pilih **Status Pekerjaan**:
-   - Pending
    - Dalam Pengecekan
    - Menunggu Sparepart
    - Sedang Diperbaiki
@@ -747,7 +746,6 @@ Menu **Riwayat Verifikasi** hanya menampilkan laporan yang pernah diverifikasi o
    - Catatan tambahan.
 3. Simpan.
 4. Status laporan mengikuti status pekerjaan, dengan pemetaan:
-   - `pending` → `pending` (lihat peringatan di bawah)
    - `dalam_pengecekan` → `dalam_pengecekan`
    - `menunggu_sparepart` → `menunggu_sparepart`
    - `sedang_diperbaiki` → `sedang_diperbaiki`
@@ -755,7 +753,7 @@ Menu **Riwayat Verifikasi** hanya menampilkan laporan yang pernah diverifikasi o
 5. Setiap update membuat baris baru di riwayat perbaikan, sehingga timeline pekerjaan tetap utuh.
 6. Jika memilih **Selesai**, laporan otomatis masuk ke verifikasi akhir Leader Area.
 
-> **Peringatan:** memilih **Pending** saat update akan mengubah `status_laporan` menjadi `pending`, yang bukan bagian dari `report_statuses` dan tidak termasuk status yang diizinkan untuk update teknisi. Setelah itu form **Update Status Perbaikan** hilang dan laporan tidak dapat dilanjutkan lewat UI. Untuk alur normal, gunakan **Dalam Pengecekan**, **Menunggu Sparepart**, atau **Sedang Diperbaiki**, lalu **Selesai** untuk mengakhiri pekerjaan.
+Status `pending` hanya dicatat sistem di riwayat perbaikan saat tiket diambil atau dialihkan, dan tidak bisa dipilih teknisi.
 
 ### Alur menerima pengalihan
 
@@ -766,7 +764,7 @@ Menu **Riwayat Verifikasi** hanya menampilkan laporan yang pernah diverifikasi o
 
 ### Riwayat laporan
 
-Menu **Riwayat Laporan** untuk Teknisi menampilkan laporan yang pernah memiliki riwayat perbaikan oleh Teknisi tersebut, bukan seluruh laporan sistem.
+Menu **Riwayat Laporan** untuk Teknisi menampilkan laporan yang menjadi tanggung jawab Teknisi tersebut, termasuk yang sudah selesai. Laporan yang sudah dialihkan ke teknisi lain tidak lagi tampil.
 
 ### Batasan Teknisi
 
@@ -775,7 +773,7 @@ Menu **Riwayat Laporan** untuk Teknisi menampilkan laporan yang pernah memiliki 
 - Tidak dapat memperbarui laporan yang bukan tanggung jawabnya (`403`).
 - Tidak dapat mengubah laporan pada status `menunggu_verifikasi_selesai`, `selesai`, `ditolak_leader`, atau `menunggu_verifikasi_leader`.
 - Waktu selesai tidak boleh lebih awal dari waktu mulai.
-- Tanpa penempatan line, Teknisi tetap bisa mengambil tiket, tetapi tidak mendapat prioritas dan tidak dapat menjadi target pengalihan.
+- Tanpa penempatan line, Teknisi tetap bisa mengambil tiket, tetapi tidak mendapat prioritas line.
 
 ---
 
@@ -788,7 +786,9 @@ Menu **Riwayat Laporan** untuk Teknisi menampilkan laporan yang pernah memiliki 
 - Dashboard
 - Jadwal Saya
 - Mesin
+- Riwayat Kerusakan
 - Arsip Mesin
+- Pesan
 
 **Prasyarat:** akun aktif. Penempatan line bersifat informatif dan tidak membatasi pengelolaan data mesin.
 
@@ -1133,7 +1133,6 @@ Pengguna yang lupa password mengisi NIK melalui tautan **Lupa password?** di hal
    - Line produksi.
    - Gedung.
    - Kondisi mesin.
-   - Tanggal instalasi.
    - Status dan waktu laporan yang masih berjalan, jika ada. Nomor tiket, pelapor, teknisi, dan isi laporan tidak ditampilkan.
 4. Guest diarahkan login untuk melakukan tindakan lebih lanjut.
 5. Setelah login, user dikembalikan ke halaman QR tersebut.
@@ -1185,7 +1184,7 @@ Notifikasi dibuat pada kejadian berikut:
 | Tingkat urgensi diubah saat laporan dikerjakan | Teknisi penanggung jawab |
 | Perbaikan selesai, menunggu verifikasi akhir | Leader yang berhak menutup laporan (pemilik, atau penggantinya di line yang sama) |
 | Verifikasi akhir disetujui | Pelapor + teknisi penanggung jawab |
-| Verifikasi akhir ditolak | Pelapor |
+| Verifikasi akhir ditolak | Pelapor + teknisi penanggung jawab |
 | Pengalihan teknisi | Teknisi baru, teknisi lama, dan pelapor |
 
 Notifikasi disimpan di tabel `notifications` dan dapat dibaca melalui halaman notifikasi.
@@ -1202,6 +1201,8 @@ Aplikasi mengirim event `LaporanUpdated` dengan tipe:
 - `repair_update`
 - `leader_urgency_update`
 - `technician_handover`
+
+Dashboard yang sedang terbuka mengambil ulang isinya saat menerima event ini, lalu mengganti hanya kartu yang berubah.
 
 Untuk mengaktifkan siaran realtime, konfigurasikan Laravel Reverb dan jalankan `php artisan reverb:start`.
 
@@ -1319,10 +1320,10 @@ Audit log dapat diakses oleh role dengan permission `audit.read` (default: Data 
 | `/master/gedung` | `master.gedung.*` | `gedung.read`, `gedung.create`, `gedung.update`, `gedung.delete` |
 | `/master/line` | `master.line.*` | `line.read`, `line.create`, `line.update`, `line.delete` |
 | `/master/shifts` | `master.shifts.*` | `shift.read`, `shift.create`, `shift.update`, `shift.delete` |
-| `/master/shift-rotation` | `master.shift-rotation.*` | `shift_rotation.read`, `shift_rotation.create`, `shift_rotation.update`, `shift_rotation.assign` |
+| `/master/shift-rotation` | `master.shift-rotation.*` | `shift_rotation.read`, `shift_rotation.create`, `shift_rotation.update`, `shift_rotation.assign`, `shift_rotation.delete` |
 | `/master/kalender-jadwal` | `master.kalender-jadwal.index` | `shift_rotation.read` |
 | `/mesin` | `mesin.*` | `mesin.read`, `mesin.create`, `mesin.update`, `mesin.delete` |
-| `/system/audit-log` | `system.audit-log.*` | `audit.read` |
+| `/system/audit-log` | `system.audit-log.*` | `audit.read`, `audit.detail`, `audit.export` |
 
 ---
 
@@ -1330,7 +1331,7 @@ Audit log dapat diakses oleh role dengan permission `audit.read` (default: Data 
 
 Beberapa hal yang perlu diketahui saat mengembangkan atau mengoperasikan aplikasi:
 
-1. **Penempatan line adalah kunci alur operasional.** Operator dan Leader Area membutuhkan penempatan aktif. Data Entry harus mengaturnya setelah membuat user.
+1. **Penempatan line adalah kunci alur operasional.** Operator membutuhkannya untuk melapor dan check in, Leader Area untuk pengalihan, ubah urgensi, dan hasil produksi. Data Entry harus mengaturnya setelah membuat user.
 2. **Archive user memakai permission `user.update`.** Permission `user.delete` ada di konfigurasi, tetapi route `master.users.destroy` menggunakan `access:user.update`.
 3. **Archive mesin memakai permission `mesin.delete`.** Profile `maintenance_support` belum memilikinya. Tambahkan lewat role kustom bila fitur arsip mesin perlu diakses role tersebut.
 4. **Preventive maintenance belum memiliki route/menu.** Permission `maintenance.read`, `maintenance.create`, dan `maintenance.complete` sudah tersedia dan diberikan ke profile Maintenance Support, tetapi belum ada controller/route yang mengimplementasikan alurnya.
@@ -1338,9 +1339,9 @@ Beberapa hal yang perlu diketahui saat mengembangkan atau mengoperasikan aplikas
 6. **Notifikasi verifikasi awal ke Teknisi memakai nama role `Teknisi`.** Jika nama role diubah, penargetan notifikasi ke seluruh teknisi perlu disesuaikan.
 7. **`wajib_ganti_password` menutup seluruh halaman.** `AccessMiddleware` mengalihkan semua halaman ke `/profile/password` sampai password diganti; hanya logout yang tetap terbuka.
 8. **Konfirmasi password** (middleware `password.confirm`, berlaku 15 menit) dipasang pada tambah/impor/arsip user, reset password, serta tambah dan hapus role. Ganti role user, menonaktifkan user, dan mengubah izin role diperiksa di controller. Konfirmasi password saat mengambil tiket dilakukan secara khusus di form ambil laporan teknisi.
-9. **Realtime membutuhkan konfigurasi Reverb.** Default `.env.example` menggunakan `BROADCAST_CONNECTION=log`, sehingga event tidak disiarkan ke client sampai konfigurasi diubah.
-10. **Pilihan status pekerjaan `pending` dapat memutus alur.** `pending` hanya ada di `repair_statuses`, bukan di `report_statuses`. Jika teknisi memilihnya saat update, status laporan menjadi `pending`, lalu guard update (`diambil_teknisi`, `dalam_pengecekan`, `menunggu_sparepart`, `sedang_diperbaiki`, `perbaikan_ulang`) menolak update berikutnya dan form update tidak lagi tampil. Sementara itu laporan tetap dihitung sebagai laporan aktif sehingga mesin tidak bisa dilaporkan ulang. Perbaikan yang disarankan: hapus opsi `pending` dari form update teknisi atau petakan `pending` ke status laporan yang valid.
-11. **Query bergantung pada MySQL/MariaDB.** Beberapa fitur memakai `FIELD()`, `TIMESTAMPDIFF()`, `TIME()`, dan `YEAR()` sehingga tidak portabel ke SQLite/PostgreSQL tanpa penyesuaian.
+9. **Realtime membutuhkan konfigurasi Reverb.** `.env.example` sudah memakai `BROADCAST_CONNECTION=reverb`, tetapi kunci `REVERB_*` harus diisi dan `php artisan reverb:start` harus berjalan. Tanpa itu, perubahan baru terlihat setelah halaman dimuat ulang.
+10. **Status pekerjaan `pending` hanya untuk sistem.** Status ini dicatat di riwayat saat tiket diambil atau dialihkan. Pilihan teknisi dibatasi `repair_update_statuses` di `config/laporin.php`.
+11. **Database yang didukung adalah MySQL/MariaDB dan SQLite.** Query dengan `TIMESTAMPDIFF()` dan `YEAR()` punya padanan SQLite. PostgreSQL belum didukung.
 
 ---
 
