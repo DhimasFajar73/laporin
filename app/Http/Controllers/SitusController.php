@@ -14,7 +14,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
-use Maatwebsite\Excel\Facades\Excel;
 
 /** Halaman depan: penghitung pengunjung, demo live, hasil pengujian, dan form masukan. */
 class SitusController extends Controller
@@ -194,9 +193,9 @@ class SitusController extends Controller
         $this->wajibSandi();
         abort_unless($request->session()->get('tim'), 403);
 
-        if ($request->query('lihat') !== 'masukan') return Excel::download(new KontakExport($this->isi('kontak')->get()), 'permintaan-demo-laporin-' . now()->format('Y-m-d') . '.xlsx');
+        if ($request->query('lihat') !== 'masukan') return KontakExport::buku($this->isi('kontak')->get())->unduh('permintaan-demo-laporin-' . now()->format('Y-m-d') . '.xlsx');
 
-        return Excel::download(new MasukanExport($this->saring($request, $this->isi('masukan')->get())), 'masukan-laporin-' . now()->format('Y-m-d') . '.xlsx');
+        return MasukanExport::buku($this->saring($request, $this->isi('masukan')->get()))->unduh('masukan-laporin-' . now()->format('Y-m-d') . '.xlsx');
     }
 
     private function wajibSandi(): void

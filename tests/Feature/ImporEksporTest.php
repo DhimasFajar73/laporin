@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Exports\LaporanExport;
+use App\Exports\UsersExport;
 use App\Models\DataMesinPerJam;
 use App\Models\ImportUserTertunda;
 use App\Models\LaporanKerusakan;
@@ -18,6 +20,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Testing\TestResponse;
 use InvalidArgumentException;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use Tests\Support\BuildsLaporinData;
@@ -193,12 +196,14 @@ class ImporEksporTest extends TestCase
         $this->actingAs($this->ms);
 
         $lembar = $this->buku($this->get(route('mesin.export', ['gedung' => $this->master['gedungA']->id_gedung])))->getSheet(0);
-        $this->assertSame(3, $lembar->getHighestDataRow());
-        $this->assertSame(['Kode Mesin', 'Nama Mesin', 'Line', 'Gedung', 'Kondisi', 'Tanggal Dipasang'], $lembar->rangeToArray('A1:F1')[0]);
-        $this->assertFalse($lembar->getCell('B2')->isFormula());
+        $this->assertSame(BukuExcel::BARIS_JUDUL + 2, $lembar->getHighestDataRow());
+        $this->assertSame('Daftar Mesin', $lembar->getCell('A2')->getValue());
+        $this->assertStringStartsWith('2 mesin. Gedung: ', $lembar->getCell('A3')->getValue());
+        $this->assertSame(['Kode Mesin', 'Nama Mesin', 'Line', 'Gedung', 'Kondisi', 'Tanggal Dipasang'], $lembar->rangeToArray('A5:F5')[0]);
+        $this->assertFalse($lembar->getCell('B6')->isFormula() || $lembar->getCell('B7')->isFormula());
 
         $isi = $this->get(route('mesin.export', ['kondisi' => 'baik']))->streamedContent();
-        $baris = $this->postJson(route('mesin.import.baca'), ['file' => UploadedFile::fake()->createWithContent('m.xlsx', $isi)])->json('baris.1');
+        $baris = $this->postJson(route('mesin.import.baca'), ['file' => UploadedFile::fake()->createWithContent('m.xlsx', $isi)])->json('baris.' . BukuExcel::BARIS_JUDUL);
         [$hasil] = $this->periksa(array_combine(array_keys($this->mesin()), $baris));
         $this->assertSame([[], []], [$hasil['galat'], $hasil['beda']]);
 
@@ -270,11 +275,12 @@ class ImporEksporTest extends TestCase
 
         $buku = $this->buku($this->get(route('leader.produksi.export')));
         $this->assertSame(['Per jam', 'Per mesin', 'Mesin dan operator'], $buku->getSheetNames());
-        $this->assertEquals(['06:00', 200, 188, 12, 0.06], $buku->getSheet(0)->rangeToArray('A2:E2', null, false, false)[0]);
+        $this->assertEquals(['06:00', 200, 188, 12, 0.06], $buku->getSheet(0)->rangeToArray('A6:E6', null, false, false)[0]);
+        $this->assertEquals(['Total', 200, 188, 12, 0.06], $buku->getSheet(0)->rangeToArray('A' . $buku->getSheet(0)->getHighestDataRow() . ':E' . $buku->getSheet(0)->getHighestDataRow(), null, false, false)[0]);
 
         $harian = $this->buku($this->get(route('leader.produksi.export', ['dari' => now()->subDay()->toDateString(), 'sampai' => now()->toDateString(), 'bagian' => 'waktu'])));
         $this->assertSame(['Per hari'], $harian->getSheetNames());
-        $this->assertSame(now()->subDay()->toDateString(), $harian->getSheet(0)->getCell('A2')->getFormattedValue());
+        $this->assertSame(now()->subDay()->toDateString(), $harian->getSheet(0)->getCell('A6')->getFormattedValue());
 
         $this->get(route('leader.produksi.export', ['line' => $this->master['lineB']->id_line_produksi]))->assertForbidden();
         $this->get(route('leader.produksi.export', ['dari' => '2020-01-01', 'sampai' => '2020-01-02']))->assertRedirect()->assertSessionHas('warning');
@@ -310,6 +316,65 @@ class ImporEksporTest extends TestCase
     private function imporRekap(array $baris, ?string $impor = null): TestResponse
     {
         return $this->postJson(route('leader.produksi.import.simpan'), ['sumber' => 'rekap.xlsx', 'impor' => $impor, 'baris' => $baris])->assertOk();
+    }
+
+    public function test_export_laporan_dan_user_menulis_isian_sebagai_teks(): void
+    {
+        $rumus = '=HYPERLINK("http://contoh.test","klik")';
+        $operator = $this->makeUser('Operator', ['nik' => '00123', 'nama_user' => '=1+1', 'nomor_telepon' => '+6281234567890', 'kota_lahir' => '1E5']);
+        $laporan = $this->makeReport($operator, $this->master['mesinA'], ['deskripsi_kerusakan' => $rumus, 'produk' => '=2+2']);
+
+        $lembar = [
+            [LaporanExport::buku([$laporan->fresh()], '=3+3'), ['A6' => 1, 'D6' => '=1+1', 'I6' => '=2+2', 'L6' => $rumus]],
+            [UsersExport::buku(User::query()->whereKey($operator->id_user)), ['A6' => '00123', 'B6' => '=1+1', 'E6' => '+6281234567890', 'G6' => '1E5']],
+        ];
+
+        foreach ($lembar as [$export, $isi]) {
+            $hasil = $this->buku(new TestResponse($export->unduh('uji.xlsx')))->getActiveSheet();
+            $this->assertFalse($hasil->getCell('A3')->isFormula());
+
+            foreach ($isi as $sel => $nilai) {
+                $this->assertSame(is_int($nilai) ? DataType::TYPE_NUMERIC : DataType::TYPE_STRING, $hasil->getCell($sel)->getDataType(), $hasil->getTitle() . " {$sel}");
+                $this->assertSame($nilai, $hasil->getCell($sel)->getValue(), $hasil->getTitle() . " {$sel}");
+            }
+        }
+    }
+
+    public function test_export_user_bisa_diunggah_lagi_tanpa_javascript(): void
+    {
+        $lama = $this->makeUser('Operator', ['nama_user' => 'Nama Tetap', 'nomor_telepon' => '081234567890', 'tanggal_join' => '2025-03-17']);
+        $isi = $this->isiUnduhan(UsersExport::buku(User::query()->whereKey($lama->id_user)));
+
+        $this->withSession(['auth.password_confirmed_at' => time()])->actingAs($this->makeUser('Data Entry'))
+            ->post(route('master.users.import'), ['file' => UploadedFile::fake()->createWithContent('user.xlsx', $isi)])
+            ->assertSessionHas('success', '1 user masuk.');
+
+        $baru = $lama->fresh();
+        $this->assertSame(['Nama Tetap', '081234567890', '2025-03-17'], [$baru->nama_user, $baru->nomor_telepon, $baru->tanggal_join->toDateString()]);
+    }
+
+    public function test_grafik_berlabel_teks_bisa_dibuka_excel(): void
+    {
+        $buku = new BukuExcel();
+        $lembar = $buku->lembar('Per jam', ['Jam', 'Baik'], [['06:00', 5], ['07:00', 7]], ['judul' => 'Uji']);
+        $buku->grafik($lembar, 'Uji', 2, 2, [2 => '10B981']);
+
+        $berkas = tempnam(sys_get_temp_dir(), 'uji');
+        file_put_contents($berkas, $this->isiUnduhan($buku));
+        $zip = new \ZipArchive();
+        $zip->open($berkas);
+        $grafik = $zip->getFromName('xl/charts/chart1.xml');
+        $zip->close();
+        unlink($berkas);
+
+        $this->assertStringContainsString('<c:v>06:00</c:v>', $grafik);
+        $this->assertStringNotContainsString('<c:strCache><c:formatCode>', $grafik);
+        $this->assertStringContainsString('<c:min val="0"/>', $grafik);
+    }
+
+    private function isiUnduhan(BukuExcel $buku): string
+    {
+        return (new TestResponse($buku->unduh('uji.xlsx')))->streamedContent();
     }
 
     public function test_pemeriksaan_import_produksi(): void
@@ -359,8 +424,8 @@ class ImporEksporTest extends TestCase
             ->assertViewHas('ringkasan', fn ($r) => $r['produksi'] === 1000);
 
         $buku = $this->buku($this->get(route('leader.produksi.export', ['dari' => '2026-01-06', 'sampai' => '2026-01-06'])));
-        $this->assertEquals(['Data import', 1000, 990, 10], $buku->getSheet(0)->rangeToArray('A2:D2', null, false, false)[0]);
-        $this->assertSame('Data import', $buku->getSheet(2)->getCell('D2')->getValue());
+        $this->assertEquals(['Data import', 1000, 990, 10], $buku->getSheet(0)->rangeToArray('A6:D6', null, false, false)[0]);
+        $this->assertSame('Data import', $buku->getSheet(2)->getCell('D6')->getValue());
     }
 
     public function test_import_produksi_tidak_menimpa_data_lama(): void

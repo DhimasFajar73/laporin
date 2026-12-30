@@ -12,7 +12,7 @@
 
 Dokumen ini menjelaskan **design system, layout, komponen, pola interaksi, dan keputusan visual** yang sudah diterapkan pada aplikasi LaporIN. Isinya bukan rancangan baru, melainkan deskripsi dari antarmuka yang benar-benar ada di kode.
 
-Dokumen terkait: [`README.md`](../README.md) untuk alur per role dan [`prd.md`](prd.md) untuk kebutuhan produk serta kriteria penerimaan.
+Dokumen terkait: [`README.md`](../README.md) untuk instalasi dan ringkasan alur, dan [`prd.md`](prd.md) untuk kebutuhan produk serta kriteria penerimaan.
 
 ---
 

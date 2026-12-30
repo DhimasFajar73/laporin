@@ -2,15 +2,16 @@
 
 namespace Tests\Feature;
 
-use App\Exports\UsersExport;
 use App\Models\ImportUserTertunda;
 use App\Models\Role;
 use App\Models\TemporaryUserPassword;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Hashing\HashManager;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Maatwebsite\Excel\Facades\Excel;
+use Illuminate\Support\Facades\Hash;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\Support\BuildsLaporinData;
 use Tests\TestCase;
 
@@ -235,21 +236,135 @@ class RedesignUsersTest extends TestCase
 
     public function test_export_follows_filters(): void
     {
-        Excel::fake();
         $this->makeUser('Operator', ['nama_user' => 'Tanpa Line']);
         $this->makeUser('Teknisi', ['nama_user' => 'Bukan Operator']);
         $this->makeUser('Operator', ['nama_user' => 'Di Arsip', 'status_aktif' => false])->delete();
 
-        $this->actingAs($this->admin)
+        $isi = $this->actingAs($this->admin)
             ->get(route('master.users.export', ['role_id' => $this->idRole('Operator')]))
-            ->assertOk();
+            ->assertOk()
+            ->streamedContent();
 
-        $berkas = collect((fn () => $this->downloads)->call(Excel::getFacadeRoot()))->keys()->first();
-        Excel::assertDownloaded($berkas, function (UsersExport $export) {
-            $nama = $export->query()->pluck('nama_user')->all();
+        $berkas = tempnam(sys_get_temp_dir(), 'uji');
+        file_put_contents($berkas, $isi);
+        $lembar = IOFactory::createReader('Xlsx')->load($berkas)->getActiveSheet();
+        unlink($berkas);
 
-            return $nama === ['Tanpa Line'];
+        $this->assertStringStartsWith('1 user. Role: Operator.', $lembar->getCell('A3')->getValue());
+        $this->assertSame([['Tanpa Line']], $lembar->rangeToArray('B6:B' . $lembar->getHighestDataRow()));
+    }
+
+    /** Orang lain menyimpan user tepat saat permintaan ini menunggu giliran. */
+    private function saatMengantre(callable $lain): void
+    {
+        $sudah = false;
+        DB::listen(function ($query) use (&$sudah, $lain) {
+            if (!$sudah && DB::transactionLevel() > 1 && str_contains($query->sql, 'pengaturan_nik')) {
+                $sudah = true;
+                $lain();
+            }
         });
+    }
+
+    public function test_automatic_nik_skips_number_taken_while_waiting(): void
+    {
+        $this->makeUser('Operator', ['nik' => 'EPE0007']);
+        $this->saatMengantre(fn () => $this->makeUser('Operator', ['nik' => 'EPE0008']));
+
+        $this->actingAs($this->admin)->post(route('master.users.store'), [
+            'nik_cara' => 'otomatis',
+            'nama_user' => 'Menunggu Giliran',
+            'id_role' => $this->idRole('Operator'),
+            'password' => 'PasswordKuat9',
+            'password_confirmation' => 'PasswordKuat9',
+            'status_aktif' => '1',
+        ])->assertSessionHasNoErrors();
+
+        $user = User::where('nama_user', 'Menunggu Giliran')->firstOrFail();
+        $this->assertSame(9, (int) substr($user->nik, 3));
+        $this->assertTrue(password_verify('PasswordKuat9', $user->password));
+    }
+
+    public function test_import_skips_number_taken_while_waiting(): void
+    {
+        $this->makeUser('Operator', ['nik' => 'EPE0007']);
+        $this->saatMengantre(fn () => $this->makeUser('Operator', ['nik' => 'EPE0008']));
+
+        $this->actingAs($this->admin)->postJson(route('master.users.import.simpan'), [
+            'sumber' => 'tempel',
+            'awal' => true,
+            'baris' => [['no' => 1, 'lama' => false, 'tunda' => false, 'data' => ['nama_user' => 'Dari Import', 'role' => 'Operator']]],
+        ])->assertOk()->assertJson(['baru' => 1, 'tertunda' => 0]);
+
+        $this->assertSame(9, (int) substr(User::where('nama_user', 'Dari Import')->value('nik'), 3));
+    }
+
+    public function test_own_nik_or_email_taken_while_waiting_reports_error(): void
+    {
+        $isian = [
+            'nik_cara' => 'sendiri',
+            'id_role' => $this->idRole('Operator'),
+            'password' => 'PasswordKuat9',
+            'password_confirmation' => 'PasswordKuat9',
+            'status_aktif' => '1',
+        ];
+
+        $this->saatMengantre(fn () => $this->makeUser('Operator', ['nik' => 'PABRIK1']));
+        $this->actingAs($this->admin)
+            ->post(route('master.users.store'), ['nama_user' => 'Kalah Cepat', 'nik' => 'pabrik1'] + $isian)
+            ->assertSessionHasErrors(['nik' => 'NIK PABRIK1 sudah digunakan.']);
+
+        $this->saatMengantre(fn () => $this->makeUser('Operator', ['email' => 'sama@example.com']));
+        $this->actingAs($this->admin)
+            ->post(route('master.users.store'), ['nama_user' => 'Kalah Cepat', 'nik' => 'PABRIK2', 'email' => 'sama@example.com'] + $isian)
+            ->assertSessionHasErrors('email');
+
+        $this->assertDatabaseMissing('users', ['nama_user' => 'Kalah Cepat']);
+    }
+
+    public function test_uploaded_file_hashes_passwords_before_queueing(): void
+    {
+        $pengacak = new class($this->app) extends HashManager
+        {
+            public array $tingkat = [];
+
+            public function make($value, array $options = [])
+            {
+                $this->tingkat[] = DB::transactionLevel();
+
+                return parent::make($value, $options);
+            }
+        };
+        Hash::swap($pengacak);
+        $dasar = DB::transactionLevel();
+
+        $this->impor("Nama,Role\nBudi,Operator\nSiti,Teknisi\nRudi,Operator\n")->assertSessionHas('success', '3 user masuk.');
+
+        $this->assertSame([$dasar, $dasar, $dasar], $pengacak->tingkat);
+        $this->assertSame(3, TemporaryUserPassword::count());
+        $this->assertCount(3, User::whereIn('nama_user', ['Budi', 'Siti', 'Rudi'])->pluck('nik')->unique());
+    }
+
+    public function test_repeated_nik_in_uploaded_file_updates_the_same_user(): void
+    {
+        $this->impor("NIK,Nama,Role\nPABRIK1,Nama Lama,Operator\nPABRIK1,Nama Baru,\nEPE,Satu,Operator\nEPE,Dua,Operator\n")
+            ->assertSessionHas('success', '4 user masuk.');
+
+        $this->assertSame('Nama Baru', User::where('nik', 'PABRIK1')->value('nama_user'));
+        $this->assertSame(2, User::whereIn('nama_user', ['Satu', 'Dua'])->distinct()->count('nik'));
+    }
+
+    public function test_import_does_not_overwrite_account_created_while_waiting(): void
+    {
+        $this->saatMengantre(fn () => $this->makeUser('Operator', ['nik' => 'PABRIK1', 'nama_user' => 'Pemilik Asli']));
+
+        $this->actingAs($this->admin)->postJson(route('master.users.import.simpan'), [
+            'sumber' => 'tempel',
+            'awal' => true,
+            'baris' => [['no' => 1, 'lama' => false, 'tunda' => false, 'data' => ['nik' => 'PABRIK1', 'nama_user' => 'Penimpa', 'role' => 'Operator']]],
+        ])->assertOk()->assertJson(['baru' => 0, 'diperbarui' => 0, 'tertunda' => 1]);
+
+        $this->assertDatabaseMissing('users', ['nama_user' => 'Penimpa']);
     }
 
     public function test_nik_preview_continues_numbering_and_validates(): void

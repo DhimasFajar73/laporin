@@ -61,7 +61,7 @@ export function machineGroups(options, current, caption) {
         const rows = [...items.filter((option) => !option.disabled), ...items.filter((option) => option.disabled)].map((option) => {
             const chosen = option.value === current;
 
-            return `<button type="button" data-mesin="${esc(option.value)}" ${option.disabled ? 'disabled' : ''} ${chosen ? 'aria-current="true"' : ''}>${machineTile(option)}<span><b>${esc(option.dataset.nama)}</b><small>${option.disabled ? 'Masih ada laporan aktif' : esc(option.dataset.kode)}</small></span>${chosen ? icon('check-circle') : ''}</button>`;
+            return `<button type="button" data-mesin="${esc(option.value)}" ${option.disabled ? 'disabled' : ''} ${chosen ? 'aria-current="true"' : ''}>${machineTile(option)}<span><b>${esc(option.dataset.nama)}</b><small>${option.dataset.dipakai ? `Dipakai ${esc(option.dataset.dipakai)}` : option.disabled ? 'Masih ada laporan aktif' : esc(option.dataset.kode)}</small></span>${chosen ? icon('check-circle') : ''}</button>`;
         });
 
         return `<section class="l-mgroup"><h3>${esc(items[0].dataset.line || 'Tanpa line')}<span>${esc([items[0].dataset.gedung, caption?.(items)].filter(Boolean).join(', '))}</span></h3><div>${rows.join('')}</div></section>`;

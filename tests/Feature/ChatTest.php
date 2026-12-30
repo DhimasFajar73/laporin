@@ -351,6 +351,48 @@ class ChatTest extends TestCase
             ->assertJsonPath('is_admin', true)->assertJsonCount(2, 'data');
     }
 
+    public function test_group_gets_active_admin_when_admin_is_deactivated(): void
+    {
+        // Urutan anggota: leader (nonaktif), lalu outsider.
+        $id = $this->group($this->leader, $this->outsider);
+        $this->operator->update(['status_aktif' => false]);
+        $this->leader->update(['status_aktif' => false]);
+        $baru = $this->makeUser('Teknisi');
+
+        $this->actingAs($this->outsider)->getJson("/pesan/percakapan/{$id}/anggota")->assertOk()->assertJsonPath('is_admin', true);
+        $this->postJson("/pesan/percakapan/{$id}/anggota", ['user_ids' => [$baru->id_user]])->assertOk();
+        $this->deleteJson("/pesan/percakapan/{$id}/anggota/{$this->operator->id_user}")->assertOk();
+
+        // Selama ada admin aktif, anggota lain tidak ikut naik.
+        $this->actingAs($baru)->getJson("/pesan/percakapan/{$id}/anggota")->assertJsonPath('is_admin', false);
+    }
+
+    public function test_leaving_admin_is_replaced_by_active_member(): void
+    {
+        $id = $this->group($this->leader, $this->outsider);
+        $this->leader->update(['status_aktif' => false]);
+
+        $this->deleteJson("/pesan/percakapan/{$id}/anggota/{$this->operator->id_user}")->assertOk();
+        $this->assertDatabaseHas('chat_participants', [
+            'id_conversation' => $id, 'id_user' => $this->outsider->id_user, 'role_in_conversation' => 'admin',
+        ]);
+    }
+
+    public function test_group_read_receipt_ignores_deactivated_members(): void
+    {
+        $id = $this->group($this->leader, $this->outsider);
+        $pesan = $this->postJson("/pesan/percakapan/{$id}/pesan", ['isi' => 'Halo'])->json('data.id');
+        $this->actingAs($this->leader)->postJson("/pesan/percakapan/{$id}/baca", ['up_to' => $pesan]);
+
+        $this->actingAs($this->operator)->getJson("/pesan/percakapan/{$id}/pesan")->assertJsonPath('read_up_to', 0);
+        $this->outsider->update(['status_aktif' => false]);
+        $this->getJson("/pesan/percakapan/{$id}/pesan")->assertJsonPath('read_up_to', $pesan);
+
+        // Tidak ada lagi yang bisa membaca.
+        $this->leader->update(['status_aktif' => false]);
+        $this->getJson("/pesan/percakapan/{$id}/pesan")->assertJsonPath('read_up_to', 0);
+    }
+
     public function test_personal_conversation_rejects_member_changes(): void
     {
         $id = $this->personal();

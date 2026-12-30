@@ -5,12 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\Gedung;
 use App\Models\LineProduksi;
 use App\Models\Mesin;
+use App\Models\SesiShiftOperator;
 use App\Support\AuditLogger;
 use App\Support\BukuExcel;
+use App\Support\Formatter;
+use App\Support\GayaDokumen;
 use App\Support\ImporMesin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
 
 class MesinController extends Controller
@@ -115,7 +119,12 @@ class MesinController extends Controller
         }
 
         $buku = new BukuExcel();
-        $buku->lembar('Mesin', array_column(ImporMesin::KOLOM, 0), $baris);
+        $buku->lembar('Mesin', array_column(ImporMesin::KOLOM, 0), $baris, [
+            'judul' => 'Daftar Mesin',
+            'keterangan' => trim(Formatter::angka($baris->count()) . ' mesin. ' . $this->keteranganFilter($filter)),
+            'warna' => ['Kondisi' => GayaDokumen::kondisiMesin()],
+            'teks' => ['Kode Mesin', 'Line'],
+        ]);
 
         AuditLogger::record(
             action: 'EXPORT',
@@ -126,6 +135,17 @@ class MesinController extends Controller
         );
 
         return $buku->unduh('mesin-' . now()->format('Ymd-His') . '.xlsx');
+    }
+
+    private function keteranganFilter(array $filter): string
+    {
+        $isi = array_filter([
+            'Gedung' => isset($filter['gedung']) ? Gedung::find($filter['gedung'])?->nama_gedung : null,
+            'Kondisi' => isset($filter['kondisi']) ? config("laporin.machine_conditions.{$filter['kondisi']}") : null,
+            'Pencarian' => $filter['search'] ?? null,
+        ], 'filled');
+
+        return implode(' ', array_map(fn ($nama, $nilai) => "{$nama}: {$nilai}.", array_keys($isi), $isi));
     }
 
 
@@ -336,13 +356,36 @@ class MesinController extends Controller
             ]
         );
 
-        $before = $mesin->toArray();
+        $kondisiAwal = $request->input('kondisi_awal');
 
         /*
+         * Kondisi ikut berubah saat laporan disetujui atau selesai, jadi bisa
+         * berbeda dari yang tampil ketika form dibuka. Mesin dikunci dulu
+         * supaya isian lama tidak menimpa kondisi yang baru.
+         *
          * qr_token tidak dimasukkan ke data update.
          * Mengedit data mesin tidak mengganti token QR.
          */
-        $mesin->update($data);
+        $before = DB::transaction(function () use ($mesin, $data, $kondisiAwal): array {
+            $terkini = Mesin::whereKey($mesin->getKey())->lockForUpdate()->firstOrFail();
+            $sebelum = $terkini->toArray();
+
+            if (filled($kondisiAwal) && $kondisiAwal !== $terkini->kondisi_mesin) {
+                if ($data['kondisi_mesin'] === $kondisiAwal) {
+                    unset($data['kondisi_mesin']);
+                } elseif ($data['kondisi_mesin'] !== $terkini->kondisi_mesin) {
+                    throw ValidationException::withMessages([
+                        'kondisi_mesin' => 'Kondisi mesin baru saja berubah menjadi '
+                            . config("laporin.machine_conditions.{$terkini->kondisi_mesin}", $terkini->kondisi_mesin)
+                            . '. Simpan lagi kalau tetap ingin mengubahnya.',
+                    ]);
+                }
+            }
+
+            $terkini->update($data);
+
+            return $sebelum;
+        });
 
         AuditLogger::write(
             'Mengubah mesin',
@@ -391,23 +434,34 @@ class MesinController extends Controller
          * Laravel mengisi kolom deleted_at.
          *
          * Mesin dikunci seperti saat laporan dibuat, supaya laporan baru
-         * tidak masuk tepat ketika mesinnya diarsipkan.
+         * tidak masuk tepat ketika mesinnya diarsipkan. Check in juga begitu.
          */
-        $diarsipkan = DB::transaction(function () use ($mesin) {
+        $penghalang = DB::transaction(function () use ($mesin): ?string {
             Mesin::whereKey($mesin->getKey())->lockForUpdate()->firstOrFail();
 
             if ($mesin->laporan()->masihBerjalan()->exists()) {
-                return false;
+                return "{$mesin->nama_mesin} masih punya laporan kerusakan yang belum selesai. Selesaikan laporannya dulu, baru arsipkan mesin.";
             }
 
-            return (bool) $mesin->delete();
+            // Tanpa mesinnya, operator yang sedang check in tidak bisa mengisi data lagi.
+            $sesi = SesiShiftOperator::query()
+                ->aktif()
+                ->where('id_mesin', $mesin->getKey())
+                ->where('batas_check_out_at', '>', now())
+                ->with(['user' => fn ($q) => $q->withTrashed()])
+                ->first();
+
+            if ($sesi) {
+                return "{$mesin->nama_mesin} sedang dipakai " . ($sesi->user?->nama_user ?? 'operator') . '. Arsipkan setelah operatornya check out.';
+            }
+
+            $mesin->delete();
+
+            return null;
         });
 
-        if (!$diarsipkan) {
-            return back()->with(
-                'error',
-                "{$mesin->nama_mesin} masih punya laporan kerusakan yang belum selesai. Selesaikan laporannya dulu, baru arsipkan mesin."
-            );
+        if ($penghalang !== null) {
+            return back()->with('error', $penghalang);
         }
 
         /*

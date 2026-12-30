@@ -448,4 +448,29 @@ class PerbaikanAuditTest extends TestCase
         $this->actingAs($this->operator)->withSession(['error' => 'Pesan uji.'])->get(route('dashboard'))
             ->assertSee('Pesan uji.')->assertDontSee('list-disc', false);
     }
+
+    public function test_waktu_perbaikan_tidak_boleh_mustahil(): void
+    {
+        $this->travelTo('2026-12-20 08:00:30');
+        $laporan = $this->makeReport($this->operator, $this->master['mesinA'], [
+            'status_laporan' => 'diambil_teknisi',
+            'id_teknisi_aktif' => $this->teknisi->id_user,
+        ]);
+        $this->travelTo('2026-12-20 10:00:20');
+        $this->actingAs($this->teknisi);
+        $kirim = fn (string $mulai, ?string $selesai) => $this->from(route('laporan.show', $laporan))
+            ->post(route('teknisi.laporan.update', $laporan), [
+                'status_pekerjaan' => 'selesai', 'tindakan' => 'Ganti bearing.', 'waktu_mulai' => $mulai, 'waktu_selesai' => $selesai,
+            ]);
+
+        // Salah bulan, salah hari, dan mulai yang belum terjadi.
+        $kirim('2026-12-20T08:10', '2027-12-20T09:00')->assertSessionHasErrors(['waktu_selesai' => 'Waktu selesai belum terjadi. Periksa lagi tanggal dan jamnya.']);
+        $kirim('2026-12-19T08:10', '2026-12-19T09:00')->assertSessionHasErrors(['waktu_selesai' => 'Waktu selesai tidak boleh sebelum laporan dibuat, 20 Des 2026, 08:00.']);
+        $kirim('2026-12-21T08:10', null)->assertSessionHasErrors('waktu_mulai');
+        $this->assertSame('diambil_teknisi', $laporan->fresh()->status_laporan);
+
+        // Menit yang sama dengan sekarang, dan pengerjaan yang dimulai sebelum laporannya ditulis, tetap boleh.
+        $kirim('2026-12-20T07:50', '2026-12-20T10:00')->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->assertSame('menunggu_verifikasi_selesai', $laporan->fresh()->status_laporan);
+    }
 }

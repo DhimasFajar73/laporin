@@ -26,6 +26,18 @@ const PASSWORD = {
     number: (value) => /\d/.test(value),
 };
 
+// Kalimatnya sama dengan App\Rules\StrongPassword.
+const passwordMessage = (value) => {
+    const missing = Object.entries({
+        length: 'minimal 8 karakter',
+        upper: 'mengandung huruf besar',
+        lower: 'mengandung huruf kecil',
+        number: 'mengandung angka',
+    }).filter(([rule]) => !PASSWORD[rule](value)).map(([, text]) => text);
+
+    return missing.length ? `Password harus ${missing.join(', ')}.` : '';
+};
+
 export const passwordChecks = (form, name) => {
     const value = form.elements[name].value;
 
@@ -105,7 +117,7 @@ Object.assign(RULES, {
 Object.assign(CONFIRMATIONS, {
     kerja: (form) => (form.dataset.aktif === '1' && !active(form) ? {
         title: `Nonaktifkan ${form.dataset.nama}?`,
-        body: 'User tidak bisa login lagi, dan dikeluarkan dari line serta jadwal shift.',
+        body: 'User tidak bisa login lagi, dan dikeluarkan dari line serta jadwal shift. Shift yang sedang berjalan ditutup.',
         button: 'Nonaktifkan',
         danger: true,
     } : null),
@@ -116,7 +128,9 @@ Object.assign(CONFIRMATIONS, {
     }),
     'hapus-tempat': (form) => ({
         title: 'Hapus penempatan ini?',
-        body: `Pakai hanya kalau salah input. Catatan ${form.dataset.nama} di ${form.dataset.line} hilang dari riwayat. Untuk pindah line, pakai tombol Pindahkan line.`,
+        body: form.dataset.kembali
+            ? `Pakai hanya kalau salah input. Catatan ${form.dataset.nama} di ${form.dataset.line} hilang dari riwayat, dan penempatan di ${form.dataset.kembali} dilanjutkan.`
+            : `Pakai hanya kalau salah input. Catatan ${form.dataset.nama} di ${form.dataset.line} hilang dari riwayat. Untuk pindah line, pakai tombol Pindahkan line.`,
         button: 'Hapus',
         danger: true,
     }),
@@ -335,7 +349,7 @@ function initLengkapi() {
         const value = field.value.trim();
         let message = value ? '' : field.dataset.harus ?? '';
         if (value && field.dataset.kunci === 'email' && !validEmail(value)) message = 'Format email tidak valid.';
-        if (value && field.dataset.kunci === 'password' && value.length < 8) message = 'Password minimal 8 karakter.';
+        if (value && field.dataset.kunci === 'password') message = passwordMessage(value);
         document.getElementById(`galat-${field.id}`).textContent = message;
         if (message) field.setAttribute('aria-invalid', 'true');
         else field.removeAttribute('aria-invalid');

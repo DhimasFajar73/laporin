@@ -7,6 +7,8 @@ use App\Models\LineProduksi;
 use App\Models\RekapProduksi;
 use App\Support\AuditLogger;
 use App\Support\BukuExcel;
+use App\Support\Formatter;
+use App\Support\GayaDokumen;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -57,6 +59,16 @@ class LeaderProduksiController extends Controller
 
         $buku = new BukuExcel();
         $rasio = fn (int $reject, int $produksi) => $produksi > 0 ? round($reject / $produksi, 6) : 0.0;
+        $total = $this->ringkasan($rincian);
+        $rasioTotal = $rasio($total['reject'], $total['produksi']);
+        $periodeTeks = Formatter::hari($dari) . ($perHari ? ' sampai ' . Formatter::hari($sampai) : '');
+        $lineTeks = $line ? LineProduksi::find($line)?->nama_line_produksi : null;
+        $gaya = fn (string $judul, array $baris) => [
+            'judul' => $judul,
+            'keterangan' => "Periode: {$periodeTeks}." . ($lineTeks ? " Line: {$lineTeks}." : ''),
+            'warna' => ['Reject Rate' => GayaDokumen::rejectRate()],
+            'total' => $baris,
+        ];
 
         if (in_array($bagian, ['semua', 'waktu'], true)) {
             $tren = $this->tren($data, $rekap, $dari, $sampai);
@@ -68,7 +80,7 @@ class LeaderProduksiController extends Controller
                 $tren['reject'][] = $impor['reject'];
             }
 
-            $buku->lembar(
+            $lembar = $buku->lembar(
                 $perHari ? 'Per hari' : 'Per jam',
                 [$perHari ? 'Tanggal' : 'Jam', 'Produksi', 'Hasil Baik', 'Reject', 'Reject Rate'],
                 array_map(fn ($i, $baik, $reject) => [
@@ -77,8 +89,10 @@ class LeaderProduksiController extends Controller
                     $baik,
                     $reject,
                     $rasio($reject, $baik + $reject),
-                ], array_keys($tren['baik']), $tren['baik'], $tren['reject'])
+                ], array_keys($tren['baik']), $tren['baik'], $tren['reject']),
+                $gaya($perHari ? 'Hasil Produksi per Hari' : 'Hasil Produksi per Jam', ['Total', $total['produksi'], $total['baik'], $total['reject'], $rasioTotal])
             );
+            $buku->grafik($lembar, 'Hasil baik dan reject', 5, count($tren['baik']), [3 => '10B981', 4 => 'EF4444']);
         }
 
         if (in_array($bagian, ['semua', 'mesin'], true)) {
@@ -88,7 +102,8 @@ class LeaderProduksiController extends Controller
                 array_map(fn ($m) => [
                     $m['kode_mesin'], $m['mesin'], $m['line'], $m['produksi'], $m['produksi'] - $m['reject'], $m['reject'],
                     $rasio($m['reject'], $m['produksi']),
-                ], $this->perMesin($rincian))
+                ], $this->perMesin($rincian)),
+                $gaya('Hasil Produksi per Mesin', ['Total', null, null, $total['produksi'], $total['baik'], $total['reject'], $rasioTotal])
             );
         }
 
@@ -99,7 +114,8 @@ class LeaderProduksiController extends Controller
                 array_map(fn ($b) => [
                     $b['kode_mesin'], $b['mesin'], $b['line'], $b['impor'] ? 'Data import' : $b['operator'], $b['jam_terisi'], $b['produksi'], $b['reject'],
                     $rasio($b['reject'], $b['produksi']),
-                ], $rincian)
+                ], $rincian),
+                $gaya('Hasil Produksi per Mesin dan Operator', ['Total', null, null, null, null, $total['produksi'], $total['reject'], $rasioTotal])
             );
         }
 

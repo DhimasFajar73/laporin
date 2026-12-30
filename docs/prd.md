@@ -10,7 +10,7 @@
 | Status | **As-built** — mendokumentasikan fitur yang sudah berjalan di kode |
 | Pemilik produk | Operasional pabrik / tim internal LaporIN |
 | Sumber acuan | `routes/web.php`, `config/laporin.php`, controller, service, model, migration, view |
-| Dokumen terkait | [`README.md`](../README.md) (alur per role), [`design.md`](design.md) (design system), [`agile-scrum.md`](agile-scrum.md) (backlog dan DoD) |
+| Dokumen terkait | [`README.md`](../README.md) (instalasi dan ringkasan), [`design.md`](design.md) (design system), [`agile-scrum.md`](agile-scrum.md) (backlog dan DoD) |
 | Bahasa produk | Indonesia (bawaan) dan Inggris |
 
 > Dokumen ini adalah **product requirements as-built**. Isinya menjelaskan kebutuhan produk sebagaimana sudah diimplementasikan, bukan rencana fitur yang belum ada. Setiap kebutuhan diberi status:
@@ -324,6 +324,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | FR-HAND-04 | Notifikasi | P1 | Ada | Teknisi baru, teknisi lama, dan pelapor menerima notifikasi. |
 | FR-HAND-05 | Jejak audit | P1 | Ada | Perubahan dicatat di audit log dan tampil di detail laporan. |
 | FR-HAND-06 | Pengalihan lintas line | P2 | Ada | Teknisi pengganti boleh dari semua line dan tidak perlu penempatan. Leader yang mengalihkan harus punya penempatan aktif pada line laporan. |
+| FR-HAND-07 | Teknisi berhenti di tengah pekerjaan | P1 | Ada | Bila teknisi dinonaktifkan, masa kerjanya berakhir, atau rolenya diganti, Leader di line laporan dikabari untuk mengalihkannya, dan laporannya ditandai di daftar Pengalihan Teknisi. |
 
 ### 5.7 Mesin dan QR
 
@@ -744,7 +745,7 @@ Operator                 Leader Area              Teknisi                 Leader
 
 - Lampiran laporan: disk `public`, folder `laporan/kerusakan`.
 - Foto profil: disk `public`.
-- Perlu `php artisan storage:link` agar file dapat diakses.
+- Lampiran laporan dan chat disimpan di `storage/app/private` dan hanya dibuka lewat rute yang memeriksa izin. `php artisan storage:link` diperlukan untuk foto profil.
 - Batas lampiran: 5 MB per file, maksimal 10 file.
 
 ---

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\LaporanKerusakan;
+use App\Models\Mesin;
 use App\Models\PengalihanTeknisi;
 use App\Models\RiwayatPerbaikan;
 use App\Models\User;
@@ -14,7 +15,9 @@ use Tests\TestCase;
 
 class RepairAndVerificationWorkflowTest extends TestCase
 {
-    use BuildsLaporinData;
+    use BuildsLaporinData {
+        makeReport as private buatLaporan;
+    }
     use RefreshDatabase;
 
     protected array $master;
@@ -39,6 +42,12 @@ class RepairAndVerificationWorkflowTest extends TestCase
         $this->placeOperator($this->operator, $this->master['lineA']->id_line_produksi, $this->master['shift']->id_shift);
         $this->placeLeader($this->leader, $this->master['lineA']->id_line_produksi, $this->master['shift']->id_shift);
         $this->placeTeknisi($this->teknisi, $this->master['lineA']->id_line_produksi, $this->master['shift']->id_shift);
+    }
+
+    /** Waktu perbaikan di tes ini memakai 16 Desember, jadi laporannya dibuat pagi itu. */
+    protected function makeReport(User $user, Mesin $mesin, array $attributes = []): LaporanKerusakan
+    {
+        return $this->buatLaporan($user, $mesin, $attributes + ['tanggal_lapor' => '2026-12-16 07:00:00']);
     }
 
     protected function seedApprovedInitialVerification(
@@ -116,6 +125,68 @@ class RepairAndVerificationWorkflowTest extends TestCase
             'jenis_verifikasi' => 'verifikasi_awal',
             'hasil_verifikasi' => 'disetujui',
         ]);
+    }
+
+    /** Semua pesan notifikasi laporan milik user ini. */
+    private function pesan(User $user): array
+    {
+        return $user->notifications()->get()->pluck('data.pesan')->all();
+    }
+
+    public function test_leader_dikabari_saat_teknisi_berhenti_di_tengah_perbaikan(): void
+    {
+        $leaderLain = $this->makeUser('Leader Area');
+        $this->placeLeader($leaderLain, $this->master['lineB']->id_line_produksi, $this->master['shift']->id_shift);
+        $teknisi = fn () => ['id_teknisi_aktif' => $this->teknisi->id_user];
+
+        $laporan = $this->makeReport($this->operator, $this->master['mesinA'], $teknisi() + ['status_laporan' => 'sedang_diperbaiki']);
+        $this->makeReport($this->operator, $this->master['mesinA'], $teknisi() + ['status_laporan' => 'selesai']);
+
+        $kabar = "Teknisi {$this->teknisi->nama_user} tidak bisa melanjutkan laporan {$laporan->nomor_tiket}. Alihkan ke teknisi lain.";
+        $daftar = fn () => $this->actingAs($this->leader)->get(route('leader.laporan.handover.index'))->assertOk();
+        $daftar()->assertDontSee('Tidak bertugas lagi');
+
+        $ubah = fn (array $data) => $this->actingAs($this->makeUser('Data Entry'))
+            ->withSession(['auth.password_confirmed_at' => now()->getTimestamp()])
+            ->put(route('master.users.update', $this->teknisi), $data + ['id_role' => $this->teknisi->id_role, 'status_aktif' => 1])
+            ->assertSessionHasNoErrors();
+
+        // Perubahan yang tidak menghentikan pekerjaannya tidak perlu dikabarkan.
+        $ubah(['tanggal_join' => '2026-01-01']);
+        $this->assertSame([], $this->pesan($this->leader));
+
+        $ubah(['status_aktif' => 0, 'alasan_nonaktif' => 'Keluar']);
+        $this->assertSame([$kabar], $this->pesan($this->leader));
+        $this->assertSame([], $this->pesan($leaderLain));
+
+        $daftar()->assertSee('Tidak bertugas lagi');
+        $this->get(route('leader.laporan.show', $laporan))->assertSee('sudah tidak bertugas sebagai teknisi');
+        $this->get(route('notifications.index'))->assertSee('Laporan perlu teknisi baru');
+
+        // Aktif lagi, lalu pindah role: pekerjaannya berhenti juga.
+        $ubah(['status_aktif' => 1]);
+        $ubah(['id_role' => $this->operator->id_role]);
+        $this->assertSame([$kabar, $kabar], $this->pesan($this->leader));
+    }
+
+    public function test_leader_dikabari_saat_perbaikan_ulang_tidak_punya_teknisi(): void
+    {
+        $laporan = $this->makeReport($this->operator, $this->master['mesinA'], [
+            'status_laporan' => 'menunggu_verifikasi_selesai',
+            'id_teknisi_aktif' => $this->teknisi->id_user,
+        ]);
+        $this->seedApprovedInitialVerification($laporan, $this->leader);
+        $this->teknisi->update(['status_aktif' => false]);
+
+        $this->actingAs($this->leader)->post(route('leader.laporan.finalVerify', $laporan), [
+            'hasil_verifikasi' => 'ditolak',
+            'catatan_verifikasi' => 'Masih bergetar.',
+        ])->assertSessionHas('success');
+
+        $this->assertSame(
+            ["Teknisi {$this->teknisi->nama_user} tidak bisa melanjutkan laporan {$laporan->nomor_tiket}. Alihkan ke teknisi lain."],
+            $this->pesan($this->leader)
+        );
     }
 
     public function test_technician_take_requires_password_and_sets_pending_history(): void

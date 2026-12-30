@@ -6,11 +6,13 @@ use App\Models\PengaturanNik;
 use App\Models\Role;
 use App\Models\TemporaryUserPassword;
 use App\Models\User;
+use App\Rules\StrongPassword;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Satu baris user dari Excel: dirapikan, diperiksa, lalu disimpan.
@@ -29,7 +31,7 @@ class ImporUser
         'nama_user' => ['Nama User', 'Nama lengkap. Judul "Nama" juga dikenali.'],
         'role' => ['Role', 'Sama dengan nama role yang terdaftar. Boleh kosong untuk user lama.'],
         'nik' => ['NIK', 'Kosongkan supaya dibuat otomatis. Isi NIK yang sudah terdaftar untuk memperbarui user lama.'],
-        'password' => ['Password', 'Minimal 8 karakter. Kosong pada user baru: sistem membuat password sementara. Kosong pada user lama: password tidak berubah.'],
+        'password' => ['Password', 'Minimal 8 karakter dengan huruf besar, huruf kecil, dan angka. Kosong pada user baru: sistem membuat password sementara. Kosong pada user lama: password tidak berubah.'],
         'wajib_ganti_password' => ['Wajib Ganti Password', 'Ya atau Tidak.'],
         'email' => ['Email', 'Kosong pada user lama tidak menghapus isinya.'],
         'nomor_telepon' => ['Nomor Telepon', 'Contoh: 081234567890.'],
@@ -131,6 +133,8 @@ class ImporUser
         if ($data['role'] !== '') {
             if (!$this->role($data['role'])) {
                 $galat['role'] = 'Role "' . Str::limit($data['role'], 40) . '" tidak terdaftar.';
+            } elseif ($user && $this->role($data['role'])->id_role !== $user->id_role && $terkunci = AturanUser::roleTerkunci($user)) {
+                $galat['role'] = $terkunci;
             }
         } elseif (!$user) {
             $galat['role'] = 'Role kosong.';
@@ -144,8 +148,10 @@ class ImporUser
             }
         }
 
-        if ($data['password'] !== '' && mb_strlen($data['password']) < 8) {
-            $galat['password'] = 'Password minimal 8 karakter.';
+        if ($data['password'] !== '') {
+            (new StrongPassword())->validate('password', $data['password'], function (string $pesan) use (&$galat) {
+                $galat['password'] = $pesan;
+            });
         }
 
         $tanggal = [];
@@ -171,6 +177,10 @@ class ImporUser
             } catch (InvalidArgumentException) {
                 $galat[$kunci] = $pesan;
             }
+        }
+
+        if (!isset($galat['status']) && $user && AturanUser::akunSendiri($user) && $this->pilihan($data['status']) === false) {
+            $galat['status'] = AturanUser::NONAKTIF_SENDIRI;
         }
 
         if (
@@ -256,6 +266,15 @@ class ImporUser
             $beda[] = ['Wajib ganti password', '', $wajibGanti ? 'Ya' : 'Tidak'];
         }
 
+        if (
+            ($status === false && $user->status_aktif)
+            || ($data['role'] !== '' && Penempatan::jenis($user->role) !== Penempatan::jenis($this->role($data['role'])))
+        ) {
+            if (Penempatan::adaBerjalan($user)) {
+                $beda[] = ['Penempatan line', '', 'ditutup'];
+            }
+        }
+
         if ($user->trashed()) {
             $beda[] = ['Arsip', '', 'dikembalikan ke daftar user'];
         }
@@ -267,29 +286,46 @@ class ImporUser
      * Simpan baris yang sudah lolos periksa(). Password sementara ikut dalam
      * transaksi yang sama supaya tidak ada akun yang passwordnya hilang.
      *
+     * @param  array{dikenal: bool, sandi: ?string, acak: ?string}|null  $siap  hasil siapkan(), bila sudah dibuat lebih dulu
      * @return bool true untuk user baru, false untuk user lama yang diperbarui
      */
-    public function simpan(array $data, int $dibuatOleh): bool
+    public function simpan(array $data, int $dibuatOleh, ?array $siap = null): bool
     {
-        return DB::transaction(function () use ($data, $dibuatOleh) {
+        ['dikenal' => $dikenal, 'sandi' => $sandi, 'acak' => $acak] = $siap ?? $this->siapkan($data);
+
+        return NikGenerator::bergiliran(function () use ($data, $dibuatOleh, $dikenal, $sandi, $acak) {
             $user = $this->userLama($data);
             $baru = !$user;
+
+            // Akun yang dibuat atau dihapus orang lain selama mengantre tidak ditimpa.
+            if ($baru === $dikenal) {
+                throw new RuntimeException("User dengan NIK {$data['nik']} baru saja berubah.");
+            }
+
+            if ($user) {
+                // Antre dengan perubahan penempatan user yang sama.
+                $user = User::withTrashed()->lockForUpdate()->findOrFail($user->id_user);
+            }
+
             $sebelum = $user ? $this->snapshot($user) : null;
+            $aktifSebelumnya = (bool) $user?->status_aktif;
+            $jenisLama = Penempatan::jenis($user?->role);
+            $keluarLama = $user?->tanggal_berakhir_join?->toDateString();
             $sementara = null;
 
             if ($baru) {
                 $user = new User();
                 $user->nik = $this->nikOtomatis($data['nik']) ? NikGenerator::next() : $data['nik'];
-                $sementara = $data['password'] === '' ? $this->passwordSementara() : null;
+                $sementara = $data['password'] === '' ? $sandi : null;
             }
 
             $wajibGanti = $this->pilihan($data['wajib_ganti_password']);
 
             if ($sementara !== null) {
-                $user->password = $sementara;
+                $user->password = $acak;
                 $user->wajib_ganti_password = true;
             } elseif ($data['password'] !== '') {
-                $user->password = $data['password'];
+                $user->password = $acak;
                 // Password baru untuk user lama wajib diganti, kecuali Excel menyebut Tidak.
                 $user->wajib_ganti_password = $wajibGanti ?? !$baru;
             } elseif ($wajibGanti !== null) {
@@ -322,6 +358,21 @@ class ImporUser
 
             $user->save();
 
+            if (!$baru) {
+                if ($data['password'] !== '') {
+                    AturanUser::passwordDireset($user);
+                }
+
+                AturanUser::lepasTugasLama($user, $aktifSebelumnya && !$user->status_aktif, $jenisLama);
+
+                $keluarBaru = $user->tanggal_berakhir_join?->toDateString();
+
+                // Tanggal keluar yang sudah lewat ditangani saat user dinonaktifkan otomatis.
+                if ($aktifSebelumnya && $user->status_aktif && $keluarBaru !== $keluarLama && !$user->isEmploymentExpired()) {
+                    Penempatan::ikutiTanggalKeluar($user, $keluarLama, $keluarBaru);
+                }
+            }
+
             if ($sementara !== null) {
                 TemporaryUserPassword::updateOrCreate(
                     ['id_user' => $user->id_user, 'created_by' => $dibuatOleh],
@@ -333,6 +384,20 @@ class ImporUser
 
             return $baru;
         });
+    }
+
+    /**
+     * Bagian simpan() yang lambat, yaitu mengacak password. Dikerjakan sebelum
+     * mengantre supaya orang lain tidak ikut menunggu.
+     *
+     * @return array{dikenal: bool, sandi: ?string, acak: ?string}
+     */
+    public function siapkan(array $data): array
+    {
+        $dikenal = $this->userLama($data) !== null;
+        $sandi = $data['password'] !== '' ? $data['password'] : ($dikenal ? null : $this->passwordSementara());
+
+        return ['dikenal' => $dikenal, 'sandi' => $sandi, 'acak' => $sandi === null ? null : Hash::make($sandi)];
     }
 
     /** User yang akan diperbarui oleh baris ini, atau null bila membuat user baru. */
@@ -413,7 +478,7 @@ class ImporUser
 
     private function snapshot(User $user): array
     {
-        return collect($user->toArray())->except(['password', 'remember_token'])->all();
+        return collect($user->attributesToArray())->except(['password', 'remember_token'])->all();
     }
 
     private function catatAudit(User $user, ?array $sebelum): void

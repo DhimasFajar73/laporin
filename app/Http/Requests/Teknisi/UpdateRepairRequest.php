@@ -2,8 +2,11 @@
 
 namespace App\Http\Requests\Teknisi;
 
+use App\Support\Formatter;
+use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class UpdateRepairRequest extends FormRequest
 {
@@ -52,6 +55,39 @@ class UpdateRepairRequest extends FormRequest
                 'after_or_equal:waktu_mulai',
             ],
         ];
+    }
+
+    /**
+     * Waktu yang mustahil merusak hitungan lama perbaikan. Waktu mulai boleh
+     * sebelum laporan dibuat, karena teknisi kadang sudah menangani lebih dulu.
+     *
+     * @return array<int, \Closure>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            if ($validator->errors()->hasAny(['waktu_mulai', 'waktu_selesai'])) {
+                return;
+            }
+
+            // Isian hanya sampai menit, dan jam perangkat bisa sedikit lebih cepat.
+            $batas = now()->addMinutes(5);
+
+            foreach (['waktu_mulai' => 'Waktu mulai', 'waktu_selesai' => 'Waktu selesai'] as $kolom => $nama) {
+                if ($this->filled($kolom) && Carbon::parse($this->input($kolom))->gt($batas)) {
+                    $validator->errors()->add($kolom, "{$nama} belum terjadi. Periksa lagi tanggal dan jamnya.");
+
+                    return;
+                }
+            }
+
+            $dilaporkan = $this->route('laporan')?->tanggal_lapor;
+
+            if ($dilaporkan && $this->filled('waktu_selesai')
+                && Carbon::parse($this->input('waktu_selesai'))->lt($dilaporkan->copy()->startOfMinute())) {
+                $validator->errors()->add('waktu_selesai', 'Waktu selesai tidak boleh sebelum laporan dibuat, ' . Formatter::tanggal($dilaporkan) . '.');
+            }
+        }];
     }
 
     public function messages(): array

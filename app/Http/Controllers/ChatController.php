@@ -592,6 +592,7 @@ class ChatController extends Controller
     {
         $userId = (int) $request->user()->id_user;
         $this->authorizeGroup($conversation, $userId);
+        $this->pastikanAdaAdmin($conversation);
 
         return $this->memberResponse($conversation, $userId);
     }
@@ -667,14 +668,7 @@ class ChatController extends Controller
 
             $conversation->participants()->where('id_user', $user)->firstOrFail()->delete();
 
-            // Grup harus selalu punya admin: anggota terlama menggantikan.
-            if (!$conversation->participants()->where('role_in_conversation', 'admin')->exists()) {
-                $conversation->participants()
-                    ->orderBy('joined_at')
-                    ->orderBy('id_participant')
-                    ->first()
-                    ?->update(['role_in_conversation' => 'admin']);
-            }
+            $this->pastikanAdaAdmin($conversation);
         });
 
         $this->broadcastChange('members', $conversation, $userId, also: [$user]);
@@ -783,6 +777,8 @@ class ChatController extends Controller
         abort_unless($conversation->isGroup(), 422, 'Percakapan ini bukan grup.');
 
         if ($admin) {
+            $this->pastikanAdaAdmin($conversation);
+
             abort_unless(
                 $conversation->participants()
                     ->where('id_user', $userId)
@@ -791,6 +787,23 @@ class ChatController extends Controller
                 403,
                 'Hanya admin grup yang dapat mengatur anggota.'
             );
+        }
+    }
+
+    /**
+     * Grup harus selalu punya admin yang aktif. Bila semua admin keluar atau
+     * akunnya nonaktif, anggota aktif terlama menggantikan.
+     */
+    private function pastikanAdaAdmin(ChatConversation $conversation): void
+    {
+        $aktif = fn () => $conversation->participants()->whereIn('id_user', $this->activeUsers()->select('id_user'));
+
+        if (!$aktif()->where('role_in_conversation', 'admin')->exists()) {
+            $aktif()
+                ->orderBy('joined_at')
+                ->orderBy('id_participant')
+                ->first()
+                ?->update(['role_in_conversation' => 'admin']);
         }
     }
 
@@ -857,6 +870,7 @@ class ChatController extends Controller
 
     /**
      * ID pesan terakhir yang sudah dibaca oleh seluruh peserta lain.
+     * Di grup, anggota yang akunnya nonaktif tidak ditunggu.
      */
     private function readUpTo(ChatConversation $conversation, int $userId): int
     {
@@ -874,6 +888,7 @@ class ChatController extends Controller
         // Pesan sebelum anggota baru bergabung tidak menunggu dibaca olehnya.
         return (int) $conversation->participants()
             ->where('id_user', '!=', $userId)
+            ->when($conversation->isGroup(), fn ($q) => $q->whereIn('id_user', $this->activeUsers()->select('id_user')))
             ->select('id_participant')
             ->addSelect(['joined_after' => $joinedAfter, 'last_read' => $lastRead])
             ->get()

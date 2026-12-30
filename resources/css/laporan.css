@@ -61,6 +61,7 @@
 .l-table tbody tr td:first-child { border-radius: 16px 0 0 16px; }
 .l-table tbody tr td:last-child { border-radius: 0 16px 16px 0; }
 .l-table small { display: block; color: #64748b; font-size: 13px; }
+.l-table .l-berhenti, .l-rc .l-berhenti { display: block; color: #b45309; font-size: 13px; }
 .l-table td.w { width: 30%; max-width: 0; }
 .l-table td.w a { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .l-table td.act { text-align: right; width: 1%; white-space: nowrap; }

@@ -43,6 +43,7 @@ class WhatsAppNotificationTest extends TestCase
         $this->placeLeader($this->leader, $this->master['lineA']->id_line_produksi, $this->master['shift']->id_shift);
 
         Storage::fake('public');
+        Storage::fake('local');
     }
 
     protected function configureWhatsApp(): void

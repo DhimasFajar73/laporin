@@ -302,7 +302,7 @@ class LeaderLaporanController extends Controller
             'user',
             'mesin',
             'line.gedung',
-            'teknisiAktif',
+            'teknisiAktif.role',
         ])
             ->whereIn(
                 'id_line_produksi',

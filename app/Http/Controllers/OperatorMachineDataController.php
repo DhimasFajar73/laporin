@@ -8,7 +8,7 @@ use App\Models\SesiShiftOperator;
 use App\Models\User;
 use App\Services\OperatorShiftService;
 use App\Support\AuditLogger;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -191,7 +191,7 @@ class OperatorMachineDataController extends Controller
                     $user->id_user
                 );
             });
-        } catch (QueryException $e) {
+        } catch (UniqueConstraintViolationException) {
             return back()
                 ->withInput()
                 ->withErrors([

@@ -5,12 +5,14 @@ namespace Tests\Feature;
 use App\Models\AnggotaJadwalRotasi;
 use App\Models\DataMesinPerJam;
 use App\Models\JadwalRotasiShift;
+use App\Models\Mesin;
 use App\Models\SesiShiftOperator;
 use App\Models\Shift;
 use App\Models\User;
 use App\Support\Formatter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\BuildsLaporinData;
 use Tests\TestCase;
 
@@ -96,6 +98,48 @@ class RedesignOperatorTest extends TestCase
         ]);
     }
 
+    public function test_mesin_yang_sedang_dipakai_operator_tidak_bisa_diarsipkan(): void
+    {
+        $sesi = $this->sesi();
+        $mesin = $this->master['mesinA'];
+        $admin = $this->makeUser('Data Entry');
+        $admin->role->update(['hak_akses' => $admin->role->hak_akses . '|mesin.delete']);
+        $arsipkan = fn () => $this->actingAs($admin)
+            ->withSession(['auth.password_confirmed_at' => now()->getTimestamp()])
+            ->delete(route('mesin.destroy', $mesin));
+
+        $arsipkan()->assertSessionHas('error', "{$mesin->nama_mesin} sedang dipakai {$this->operator->nama_user}. Arsipkan setelah operatornya check out.");
+        $this->assertNotSoftDeleted($mesin);
+        $this->actingAs($this->operator)->get(route('operator.machine-data.index'))->assertOk();
+
+        // Lupa check out: sesi yang sudah lewat batas tidak menahan mesin, walau scheduler mati.
+        $this->jam('14:31');
+        $arsipkan()->assertSessionHas('success');
+        $this->assertSoftDeleted($mesin);
+        $this->assertSame(SesiShiftOperator::STATUS_AKTIF, $sesi->fresh()->status);
+    }
+
+    public function test_check_in_ditolak_bila_mesin_baru_saja_diarsipkan(): void
+    {
+        $this->rotasi();
+        $this->jam('06:10');
+        $mesin = $this->master['mesinA'];
+        $sudah = false;
+
+        // Orang lain mengarsipkan mesin setelah pemeriksaan pertama lolos.
+        DB::listen(function ($query) use (&$sudah, $mesin) {
+            if (!$sudah && preg_match('/^select .* from .mesin. where .*id_line_produksi/', $query->sql)) {
+                $sudah = true;
+                Mesin::whereKey($mesin->id_mesin)->delete();
+            }
+        });
+
+        $this->post(route('operator.checkin.store'), ['id_mesin' => $mesin->id_mesin])
+            ->assertSessionHas('error', 'Mesin yang dipilih tidak tersedia pada line penempatan Anda.');
+        $this->assertTrue($sudah);
+        $this->assertSame(0, SesiShiftOperator::count());
+    }
+
     public function test_check_in_page_follows_the_shift_from_open_to_finished(): void
     {
         $this->rotasi();
@@ -123,6 +167,53 @@ class RedesignOperatorTest extends TestCase
         $this->post(route('operator.checkin.checkout'));
         $halaman()->assertSee('Shift Pagi sudah ditutup')
             ->assertSee(route('operator.machine-usage.show', $sesi));
+    }
+
+    public function test_satu_mesin_hanya_dipegang_satu_operator(): void
+    {
+        $this->rotasi();
+        $mesin = $this->master['mesinA'];
+        $lain = $this->makeUser('Operator', ['nama_user' => 'Budi Pemegang']);
+        $sesiLain = $this->sesi(['id_user' => $lain->id_user]);
+        $this->jam('06:10');
+        $pesan = 'Mesin Bubut A sedang dipakai Budi Pemegang. Pilih mesin lain, atau minta ia check out dulu.';
+        $checkIn = fn () => $this->post(route('operator.checkin.store'), ['id_mesin' => $mesin->id_mesin]);
+
+        $checkIn()->assertSessionHas('error', $pesan);
+        $this->assertSame(1, SesiShiftOperator::count());
+
+        // Terlihat sejak memilih: di daftar, lewat scan, dan di halaman QR mesin.
+        $this->get(route('operator.checkin.index'))->assertSee('data-dipakai="Budi Pemegang"', false);
+        $this->get(route('operator.checkin.index', ['qr_token' => $mesin->qr_token]))->assertSee($pesan)->assertDontSee('berhasil dipilih');
+        $this->getJson(route('operator.checkin.lookup', $mesin->qr_token))->assertUnprocessable()->assertJson(['message' => $pesan]);
+        $this->get(route('qr.handle', $mesin->qr_token))->assertSee('Mesin ini sedang dipakai Budi Pemegang')->assertDontSee('Check in di mesin ini');
+
+        // Setelah check out, mesinnya bebas lagi.
+        $sesiLain->update(['status' => SesiShiftOperator::STATUS_SELESAI, 'check_out_at' => now()]);
+        $this->get(route('operator.checkin.index'))->assertDontSee('data-dipakai', false);
+        $checkIn()->assertSessionHas('success');
+
+        // Kirim dua kali tetap dianggap satu check in.
+        $checkIn()->assertSessionHas('success');
+        $this->assertSame(2, SesiShiftOperator::count());
+    }
+
+    public function test_operator_shift_sebelumnya_tidak_menahan_mesin(): void
+    {
+        $this->rotasi();
+
+        // Shift malam selesai pukul 06:00 dan belum check out, shift pagi sudah boleh masuk.
+        $this->sesi([
+            'id_user' => $this->makeUser('Operator')->id_user,
+            'tanggal_shift' => '2026-12-15',
+            'shift_mulai_at' => '2026-12-15 22:00:00',
+            'shift_selesai_at' => '2026-12-16 06:00:00',
+            'batas_check_out_at' => '2026-12-16 06:30:00',
+        ]);
+        $this->jam('05:45');
+
+        $this->post(route('operator.checkin.store'), ['id_mesin' => $this->master['mesinA']->id_mesin])->assertSessionHas('success');
+        $this->assertSame(2, SesiShiftOperator::aktif()->count());
     }
 
     public function test_failed_check_in_shows_the_reason(): void

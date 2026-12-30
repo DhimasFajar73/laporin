@@ -9,9 +9,9 @@ use App\Models\Role;
 use App\Support\BacaTabel;
 use App\Support\BukuExcel;
 use App\Support\ImporUser;
+use App\Support\NikGenerator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Facades\Excel;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -201,6 +201,7 @@ class UserImportController extends Controller
 
         try {
             Excel::import($import, $file);
+            $import->simpan();
         } catch (Throwable $e) {
             Log::error('Import users gagal.', ['message' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);
 
@@ -235,7 +236,7 @@ class UserImportController extends Controller
         $tersimpan = 0;
 
         foreach (array_keys($isian) as $id) {
-            $tersimpan += DB::transaction(function () use ($request, $impor, $isian, $id) {
+            $tersimpan += NikGenerator::bergiliran(function () use ($request, $impor, $isian, $id) {
                 $item = ImportUserTertunda::query()->milik($request->user())->lockForUpdate()->find($id);
 
                 if (!$item) {

@@ -41,9 +41,10 @@ class LaporanKerusakan extends Model
         ];
     }
 
+    /** Termasuk user yang diarsipkan, supaya laporan lama tetap menyebut pelapornya. */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'id_user', 'id_user');
+        return $this->belongsTo(User::class, 'id_user', 'id_user')->withTrashed();
     }
 
     /** Termasuk mesin yang diarsipkan, supaya laporan lama tetap menyebut mesinnya. */
@@ -67,7 +68,7 @@ class LaporanKerusakan extends Model
             User::class,
             'id_teknisi_aktif',
             'id_user'
-        );
+        )->withTrashed();
     }
 
     public function pengalihanTeknisi(): HasMany
@@ -328,6 +329,14 @@ class LaporanKerusakan extends Model
         'sedang_diperbaiki',
         'perbaikan_ulang',
     ];
+
+    /** Sedang dikerjakan, tetapi teknisinya sudah nonaktif atau berganti role. */
+    public function teknisiBerhenti(): bool
+    {
+        return in_array($this->status_laporan, self::STATUS_DIKERJAKAN, true)
+            && $this->id_teknisi_aktif !== null
+            && !$this->teknisiAktif?->hasPermission('laporan.repair');
+    }
 
     /** Jumlah laporan per status dari query daftar, tanpa mengubah query itu. */
     public static function jumlahPerStatus(Builder $query): Collection

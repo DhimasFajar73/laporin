@@ -4,10 +4,28 @@ namespace App\Support;
 
 use App\Models\PengaturanNik;
 use App\Models\User;
+use Closure;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 class NikGenerator
 {
+    /**
+     * Jalankan penyimpanan user baru bergiliran supaya dua orang yang menambah
+     * user bersamaan tidak mendapat NIK yang sama.
+     *
+     * Kuncinya harus menjadi query pertama di transaksi: bila ada SELECT biasa
+     * lebih dulu, MySQL membaca data lama walaupun gilirannya sudah tiba.
+     */
+    public static function bergiliran(Closure $simpan): mixed
+    {
+        return DB::transaction(function () use ($simpan) {
+            PengaturanNik::query()->lockForUpdate()->find(1);
+
+            return $simpan();
+        });
+    }
+
     /**
      * Membuat NIK otomatis berdasarkan pengaturan perusahaan.
      *

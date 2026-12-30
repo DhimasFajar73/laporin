@@ -410,6 +410,38 @@ class OperatorShiftService
     }
 
     /**
+     * Mesin yang sudah dipegang operator lain pada jam shift ini, supaya satu
+     * mesin tidak punya dua catatan produksi. Shift sebelumnya yang belum check
+     * out tidak dihitung, karena jamnya tidak bertumpuk.
+     *
+     * @param array $jadwal hasil checkInSchedule()
+     * @return array<int, string> id_mesin => nama pemegangnya
+     */
+    public function mesinDipakai(
+        User $user,
+        array $jadwal,
+        array $idMesin,
+        ?CarbonInterface $at = null
+    ): array {
+        return SesiShiftOperator::query()
+            ->aktif()
+            ->whereIn('id_mesin', $idMesin)
+            ->where('id_user', '!=', $user->id_user)
+            ->where('batas_check_out_at', '>', $this->now($at))
+            ->where('shift_mulai_at', '<', $jadwal['shift_selesai_at'])
+            ->where('shift_selesai_at', '>', $jadwal['shift_mulai_at'])
+            ->with(['user' => fn ($q) => $q->withTrashed()])
+            ->get()
+            ->mapWithKeys(fn ($sesi) => [(int) $sesi->id_mesin => $sesi->user?->nama_user ?? 'operator lain'])
+            ->all();
+    }
+
+    public static function pesanDipakai(Mesin $mesin, string $pemegang): string
+    {
+        return "{$mesin->nama_mesin} sedang dipakai {$pemegang}. Pilih mesin lain, atau minta ia check out dulu.";
+    }
+
+    /**
      * Check in operator pada jadwal yang sedang dibuka.
      *
      * Mesin wajib dipilih saat check in dan harus berada pada line
@@ -459,6 +491,13 @@ class OperatorShiftService
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            // Mesin bisa saja baru diarsipkan sejak pemeriksaan di atas.
+            if (!Mesin::query()->whereKey($mesin->id_mesin)->lockForUpdate()->first(['id_mesin'])) {
+                throw new RuntimeException(
+                    'Mesin yang dipilih tidak tersedia pada line penempatan Anda.'
+                );
+            }
+
             $jadwal = $this->checkInSchedule($user, $at);
 
             $sesiAktif = SesiShiftOperator::query()
@@ -501,6 +540,13 @@ class OperatorShiftService
                 throw new RuntimeException(
                     'Sesi untuk shift ini sudah ditutup. Check in ulang pada shift yang sama tidak diizinkan.'
                 );
+            }
+
+            // Baris mesin sudah dikunci, jadi dua operator tidak bisa lolos bersamaan.
+            $pemegang = $this->mesinDipakai($user, $jadwal, [$mesin->id_mesin], $at)[$mesin->id_mesin] ?? null;
+
+            if ($pemegang !== null) {
+                throw new RuntimeException(self::pesanDipakai($mesin, $pemegang));
             }
 
             $sesi = SesiShiftOperator::create([
@@ -659,6 +705,53 @@ class OperatorShiftService
         }
 
         return $ditutup;
+    }
+
+    /**
+     * Tutup sesi yang sedang berjalan karena user dinonaktifkan atau bukan
+     * operator lagi. Ia tidak bisa check out sendiri, dan tanpa ini mesinnya
+     * tercatat masih dipakai sampai akhir shift. Data yang sudah diisi tetap ada.
+     */
+    public function tutupSesiBerjalan(User $user, ?CarbonInterface $at = null): void
+    {
+        $at = $this->now($at);
+
+        // Yang sudah lewat batas dicatat tepat pada batasnya.
+        $this->closeExpired($user, $at);
+
+        DB::transaction(function () use ($user, $at) {
+            $berjalan = SesiShiftOperator::query()
+                ->where('id_user', $user->id_user)
+                ->aktif()
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($berjalan as $sesi) {
+                $sebelum = $this->sessionAuditPayload($sesi);
+
+                $sesi->update([
+                    'check_out_at' => $at,
+                    'status' => SesiShiftOperator::STATUS_SELESAI,
+                    'check_out_jenis' => SesiShiftOperator::CHECKOUT_OTOMATIS,
+                ]);
+
+                AuditLogger::record(
+                    action: 'CHECK_OUT',
+                    module: 'CHECK_IN',
+                    description: 'Sistem melakukan Check Out otomatis karena user dinonaktifkan atau berganti role.',
+                    subjectType: 'sesi_shift_operator',
+                    subjectId: $sesi->id_sesi,
+                    old: $sebelum,
+                    new: $this->sessionAuditPayload($sesi->fresh()),
+                    metadata: [
+                        'process' => 'user_lepas_tugas',
+                        'id_user_operator' => $sesi->id_user,
+                    ],
+                    status: 'success',
+                    actorType: 'system',
+                );
+            }
+        });
     }
 
     /**

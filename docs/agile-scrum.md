@@ -41,7 +41,7 @@ Pada proyek kecil ini, satu orang dapat merangkap beberapa peran, tetapi **artef
 
 Artefak pendukung yang sudah ada:
 
-- [`README.md`](../README.md) — panduan operasional dan alur per role.
+- [`README.md`](../README.md) — instalasi, server, dan ringkasan alur.
 - [`docs/prd.md`](prd.md) — kebutuhan produk *as-built* dan aturan bisnis.
 - [`docs/design.md`](design.md) — design system dan pola UI.
 
@@ -143,6 +143,7 @@ Estimasi memakai **story point** (skala Fibonacci: 1, 2, 3, 5, 8, 13).
 - Mesin wajib dipilih saat check in dan hanya mesin pada line penempatan aktif operator yang tersedia.
 - Shift tidak dipilih manual; nilai shift berasal dari rotasi aktif.
 - Check in ganda pada shift dan mesin yang sama tidak membuat sesi baru.
+- Satu mesin hanya dipegang satu operator pada jam shift yang sama. Operator lain bisa check in setelah pemegangnya check out.
 - Operator dengan sesi aktif lain ditolak dengan pesan yang jelas.
 
 ### AC-03 — Akses data mesin

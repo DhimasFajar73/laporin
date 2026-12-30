@@ -39,6 +39,8 @@
 </div>
 
 <fieldset class="l-field">
+    {{-- Kondisi saat form dibuka, supaya perubahan dari laporan tidak tertimpa isian lama. --}}
+    @if($mesin)<input type="hidden" name="kondisi_awal" value="{{ $errors->has('kondisi_mesin') ? $mesin->kondisi_mesin : old('kondisi_awal', $mesin->kondisi_mesin) }}">@endif
     <legend class="l-label">{{ $mesin ? 'Kondisi saat ini' : 'Kondisi awal' }}</legend>
     <div class="l-opts">
         @foreach(array_keys(config('laporin.machine_conditions', [])) as $kondisi)

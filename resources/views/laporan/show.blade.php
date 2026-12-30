@@ -64,8 +64,8 @@
             @if($bisaDialihkan)
                 <section class="l-card">
                     <div class="l-head l-sebaris">
-                        <div><h2>Dikerjakan {{ $laporan->teknisiAktif?->nama_user ?? 'Teknisi' }}</h2><p>Alihkan jika teknisi berhalangan melanjutkan.</p></div>
-                        <a class="l-btn" href="{{ route('leader.laporan.handover.form', $laporan) }}"><x-ph name="user-switch" />Alihkan teknisi</a>
+                        <div><h2>Dikerjakan {{ $laporan->teknisiAktif?->nama_user ?? 'Teknisi' }}</h2><p>{{ $laporan->teknisiBerhenti() ? 'Ia sudah tidak bertugas sebagai teknisi. Alihkan supaya perbaikannya berlanjut.' : 'Alihkan jika teknisi berhalangan melanjutkan.' }}</p></div>
+                        <a @class(['l-btn', 'dark' => $laporan->teknisiBerhenti()]) href="{{ route('leader.laporan.handover.form', $laporan) }}"><x-ph name="user-switch" />Alihkan teknisi</a>
                     </div>
                 </section>
             @endif

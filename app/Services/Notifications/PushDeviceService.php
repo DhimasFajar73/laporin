@@ -43,6 +43,21 @@ class PushDeviceService
             ->delete();
     }
 
+    /** Password diganti orang lain: semua perangkat akun ini ikut keluar. */
+    public function releaseAll(User $user): void
+    {
+        WebPushSubscription::query()->where('id_user', $user->id_user)->delete();
+    }
+
+    /** Password diganti sendiri: hanya browser ini yang tetap masuk. */
+    public function releaseOtherDevices(Request $request, User $user): void
+    {
+        WebPushSubscription::query()
+            ->where('id_user', $user->id_user)
+            ->where('endpoint_hash', '!=', (string) $request->cookie(self::COOKIE))
+            ->delete();
+    }
+
     private function currentDevice(Request $request)
     {
         $hash = $request->cookie(self::COOKIE);

@@ -382,27 +382,20 @@ class DashboardAndCeoScopeTest extends TestCase
             'status_laporan' => 'selesai',
         ]);
 
-        $export = new \App\Exports\LaporanExport(
-            collect([$this->reportA, $emptyProduct])
-        );
+        $buku = (fn () => $this->buku)->call(\App\Exports\LaporanExport::buku([$this->reportA, $emptyProduct], ''));
+        $isi = $buku->getActiveSheet()->rangeToArray('A5:L7', null, false, false);
 
-        $headings = $export->headings();
-        $this->assertContains('Produk', $headings);
-        $productIndex = array_search('Produk', $headings, true);
-
-        $firstRow = $export->map($this->reportA);
-        $secondRow = $export->map($emptyProduct);
-
-        $this->assertSame('Poros Spesial', $firstRow[$productIndex]);
-        $this->assertSame('-', $secondRow[$productIndex]);
-        $this->assertSame(1, $firstRow[0]);
-        $this->assertSame(2, $secondRow[0]);
+        $this->assertSame('Produk', $isi[0][8]);
+        $this->assertSame([1, 'Poros Spesial'], [$isi[1][0], $isi[1][8]]);
+        $this->assertSame([2, '-'], [$isi[2][0], $isi[2][8]]);
 
         // PDF view menampilkan produk terisi dan '-' bila kosong.
         $html = view('ceo.laporan.pdf', [
             'laporan' => collect([$this->reportA, $emptyProduct]),
             'total' => 302,
-            'filters' => ['periode' => 'all'],
+            'keterangan' => 'Periode: Semua waktu.',
+            'perStatus' => ['selesai' => 300, 'ditolak_leader' => 2],
+            'perUrgensi' => ['tinggi' => 302],
             'generatedAt' => now(),
         ])->render();
 

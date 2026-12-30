@@ -167,4 +167,27 @@ class RedesignMesinTest extends TestCase
             ->post(route('qr.handle.manual'), ['kode_mesin' => 'TIDAK-ADA'])
             ->assertSee('Mesin dengan kode tersebut tidak ditemukan.');
     }
+
+    public function test_form_yang_sudah_lama_terbuka_tidak_menimpa_kondisi_dari_laporan(): void
+    {
+        $mesin = $this->master['mesinA'];
+        $isi = ['kode_mesin' => $mesin->kode_mesin, 'nama_mesin' => 'Bubut Baru', 'id_line_produksi' => $mesin->id_line_produksi, 'kondisi_awal' => 'baik'];
+        $this->actingAs($this->support);
+
+        // Sesudah form dibuka, laporan disetujui dan mesinnya jadi rusak berat.
+        $mesin->update(['kondisi_mesin' => 'rusak_berat']);
+
+        // Kondisi tidak disentuh: hanya namanya yang berubah.
+        $this->put(route('mesin.update', $mesin), $isi + ['kondisi_mesin' => 'baik'])->assertSessionHasNoErrors();
+        $this->assertSame(['Bubut Baru', 'rusak_berat'], [$mesin->fresh()->nama_mesin, $mesin->fresh()->kondisi_mesin]);
+
+        // Kondisi sengaja diubah dari keadaan yang sudah basi: diminta memastikan dulu.
+        $this->from(route('mesin.edit', $mesin))->put(route('mesin.update', $mesin), $isi + ['kondisi_mesin' => 'maintenance'])
+            ->assertSessionHasErrors('kondisi_mesin');
+        $this->assertSame('rusak_berat', $mesin->fresh()->kondisi_mesin);
+        $this->get(route('mesin.edit', $mesin))->assertSee('name="kondisi_awal" value="rusak_berat"', false);
+
+        $this->put(route('mesin.update', $mesin), ['kondisi_awal' => 'rusak_berat', 'kondisi_mesin' => 'maintenance'] + $isi)->assertSessionHasNoErrors();
+        $this->assertSame('maintenance', $mesin->fresh()->kondisi_mesin);
+    }
 }

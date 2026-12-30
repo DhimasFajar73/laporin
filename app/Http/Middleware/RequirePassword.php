@@ -16,7 +16,7 @@ class RequirePassword
     public const BERLAKU = 900;
 
     /** Isian yang tidak boleh ikut tersimpan di session. */
-    private const RAHASIA = ['password', 'password_confirmation', 'password_baru', 'password_baru_confirmation'];
+    public const RAHASIA = ['password', 'password_confirmation', 'password_baru', 'password_baru_confirmation'];
 
     public function handle(Request $request, Closure $next): Response
     {

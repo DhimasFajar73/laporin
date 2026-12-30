@@ -86,10 +86,14 @@
                                     <select class="l-in" name="id_mesin" id="id_mesin" required>
                                         <option value="">Pilih mesin</option>
                                         @foreach($mesinOptions as $m)
-                                            @php $kode = Formatter::kodeMesin($m->kode_mesin, $m->id_line_produksi); @endphp
+                                            @php
+                                                $kode = Formatter::kodeMesin($m->kode_mesin, $m->id_line_produksi);
+                                                $pemegang = $mesinDipakai[$m->id_mesin] ?? null;
+                                            @endphp
                                             <option value="{{ $m->id_mesin }}" data-kode="{{ $m->kode_mesin }}" data-nama="{{ $m->nama_mesin }}"
                                                     data-awalan="{{ $kode['label'] }}" data-nada="{{ $kode['nada'] }}" data-line="{{ $m->line?->nama_line_produksi }}"
-                                                    @selected((string) old('id_mesin', $mesinTerpilihId) === (string) $m->id_mesin)>{{ $m->kode_mesin }} - {{ $m->nama_mesin }}</option>
+                                                    @if($pemegang) data-dipakai="{{ $pemegang }}" disabled @endif
+                                                    @selected(!$pemegang && (string) old('id_mesin', $mesinTerpilihId) === (string) $m->id_mesin)>{{ $m->kode_mesin }} - {{ $m->nama_mesin }}@if($pemegang) (Dipakai {{ $pemegang }})@endif</option>
                                         @endforeach
                                     </select>
                                 </div>

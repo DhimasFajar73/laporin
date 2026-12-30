@@ -37,6 +37,7 @@ class KabarNotifikasi
             !empty($data['reset_user_id']) => ['Permintaan reset password', 'key', 'violet'],
             // Statusnya tetap tahap laporan, tetapi kabarnya tentang hal lain.
             str_contains($pesan, 'dialihkan'), str_contains($pesan, 'telah berubah') => ['Teknisi diganti', 'user-switch', 'violet'],
+            str_contains($pesan, 'tidak bisa melanjutkan') => ['Laporan perlu teknisi baru', 'user-switch', 'orange'],
             str_starts_with($pesan, 'Tingkat urgensi') => ['Urgensi laporan diubah', 'warning', 'orange'],
             default => self::STATUS[$status] ?? ['Kabar laporan', 'bell', 'netral'],
         };

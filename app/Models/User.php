@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\Notifications\LaporanNotifier;
+use App\Services\OperatorShiftService;
 use App\Support\AuditLogger;
 use App\Support\Penempatan;
 use Illuminate\Database\Eloquent\Builder;
@@ -544,15 +546,21 @@ class User extends Authenticatable
         return true;
     }
 
-    /** Keluarkan user dari semua line dan jadwal rotasi shift. */
+    /**
+     * Keluarkan user dari semua line, jadwal rotasi shift, dan sesi shift yang
+     * sedang berjalan. Laporan yang sedang ia perbaiki dikabarkan ke Leader.
+     */
     public function lepasTugas(string $tanggalAkhir): void
     {
         Penempatan::tutupSemua($this, $tanggalAkhir);
+        app(OperatorShiftService::class)->tutupSesiBerjalan($this);
 
         AnggotaJadwalRotasi::query()
             ->where('id_user', $this->id_user)
             ->where('status_aktif', true)
             ->update(['status_aktif' => false, 'updated_at' => now()]);
+
+        app(LaporanNotifier::class)->teknisiBerhenti($this);
     }
 
     /*

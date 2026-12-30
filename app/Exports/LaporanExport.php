@@ -2,76 +2,45 @@
 
 namespace App\Exports;
 
-use Maatwebsite\Excel\Concerns\FromCollection;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
-use Maatwebsite\Excel\Concerns\WithHeadings;
-use Maatwebsite\Excel\Concerns\WithMapping;
-use Maatwebsite\Excel\Concerns\WithStyles;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
-use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use App\Support\BukuExcel;
+use App\Support\GayaDokumen;
 
-class LaporanExport implements FromCollection, WithHeadings, WithMapping, WithStyles, ShouldAutoSize
+/** Laporan kerusakan untuk CEO. */
+class LaporanExport
 {
-    protected int $rowNumber = 0;
-
-    public function __construct(protected $laporan) {}
-
-    public function collection()
+    public static function buku(iterable $laporan, string $keterangan): BukuExcel
     {
-        return $this->laporan;
-    }
+        $baris = [];
 
-    public function headings(): array
-    {
-        return [
-            'No',
-            'Nomor Tiket',
-            'Tanggal Lapor',
-            'Pelapor',
-            'Mesin',
-            'Kode Mesin',
-            'Line Produksi',
-            'Gedung',
-            'Produk',
-            'Urgensi',
-            'Status',
-            'Deskripsi Kerusakan',
-        ];
-    }
+        foreach ($laporan as $item) {
+            $baris[] = [
+                count($baris) + 1,
+                $item->nomor_tiket,
+                $item->tanggal_lapor?->format('d/m/Y H:i') ?? '-',
+                $item->user?->nama_user ?? '-',
+                $item->mesin?->nama_mesin ?? '-',
+                $item->mesin?->kode_mesin ?? '-',
+                $item->line?->nama_line_produksi ?? '-',
+                $item->line?->gedung?->nama_gedung ?? '-',
+                $item->produk ?: '-',
+                $item->urgencyLabel(),
+                $item->statusLabel(),
+                $item->deskripsi_kerusakan ?? '-',
+            ];
+        }
 
-    public function map($item): array
-    {
-        $no = ++$this->rowNumber;
+        $buku = new BukuExcel();
+        $buku->lembar(
+            'Laporan',
+            ['No', 'Nomor Tiket', 'Tanggal Lapor', 'Pelapor', 'Mesin', 'Kode Mesin', 'Line Produksi', 'Gedung', 'Produk', 'Urgensi', 'Status', 'Deskripsi Kerusakan'],
+            $baris,
+            [
+                'judul' => 'Laporan Kerusakan Mesin',
+                'keterangan' => $keterangan,
+                'warna' => ['Urgensi' => GayaDokumen::urgensi(), 'Status' => GayaDokumen::status()],
+            ]
+        );
 
-        return [
-            $no,
-            $item->nomor_tiket,
-            $item->tanggal_lapor?->format('d/m/Y H:i') ?? '-',
-            $item->user?->nama_user ?? '-',
-            $item->mesin?->nama_mesin ?? '-',
-            $item->mesin?->kode_mesin ?? '-',
-            $item->line?->nama_line_produksi ?? '-',
-            $item->line?->gedung?->nama_gedung ?? '-',
-            $item->produk ?: '-',
-            $item->urgencyLabel(),
-            $item->statusLabel(),
-            $item->deskripsi_kerusakan ?? '-',
-        ];
-    }
-
-    public function styles(Worksheet $sheet)
-    {
-        return [
-            1 => [
-                'font' => [
-                    'bold'  => true,
-                    'color' => ['rgb' => 'FFFFFF'],
-                ],
-                'fill' => [
-                    'fillType'   => Fill::FILL_SOLID,
-                    'startColor' => ['rgb' => '0F172A'],
-                ],
-            ],
-        ];
+        return $buku;
     }
 }

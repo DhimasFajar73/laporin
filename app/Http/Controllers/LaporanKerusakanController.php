@@ -15,7 +15,6 @@ use App\Support\AuditLogger;
 use App\Support\DaftarLaporan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -217,7 +216,7 @@ class LaporanKerusakanController extends Controller
                 ]);
 
                 foreach ($uploadedFiles as $file) {
-                    $path = $file->store('laporan/kerusakan', 'public');
+                    $path = $file->store('laporan/kerusakan', LampiranLaporan::DISK);
                     $storedPaths[] = $path;
 
                     LampiranLaporan::create([
@@ -233,7 +232,7 @@ class LaporanKerusakanController extends Controller
             });
         } catch (Throwable $e) {
             foreach ($storedPaths as $path) {
-                Storage::disk('public')->delete($path);
+                LampiranLaporan::disk($path)->delete($path);
             }
 
             throw $e;
@@ -290,10 +289,11 @@ class LaporanKerusakanController extends Controller
             404
         );
 
-        $disk = Storage::disk('public');
         $path = trim((string) $lampiran->file_path);
 
         abort_if($path === '', 404);
+
+        $disk = LampiranLaporan::disk($path);
         abort_unless($disk->exists($path), 404);
 
         $mimeType = trim((string) $lampiran->file_type);
@@ -452,7 +452,7 @@ class LaporanKerusakanController extends Controller
                 }
 
                 foreach ($uploadedFiles as $file) {
-                    $path = $file->store('laporan/kerusakan', 'public');
+                    $path = $file->store('laporan/kerusakan', LampiranLaporan::DISK);
                     $storedPaths[] = $path;
 
                     LampiranLaporan::create([
@@ -466,7 +466,7 @@ class LaporanKerusakanController extends Controller
             });
         } catch (Throwable $e) {
             foreach ($storedPaths as $path) {
-                Storage::disk('public')->delete($path);
+                LampiranLaporan::disk($path)->delete($path);
             }
 
             throw $e;
@@ -474,7 +474,7 @@ class LaporanKerusakanController extends Controller
 
         // File lama baru dihapus setelah transaksi berhasil.
         foreach ($oldPathsToDelete as $path) {
-            Storage::disk('public')->delete($path);
+            LampiranLaporan::disk($path)->delete($path);
         }
 
         AuditLogger::write(

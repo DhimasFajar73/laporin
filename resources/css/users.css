@@ -115,6 +115,7 @@
 }
 .u-kolom { min-width: 0!important; }
 .u-kolom td { white-space: normal!important; }
+.u-sw .l-opt:has(:disabled) { opacity: .55; cursor: not-allowed; }
 .u-lines .l-opt:has(:disabled) { background: none; box-shadow: inset 0 0 0 1px #e2e8f0; cursor: not-allowed; }
 .u-lines .l-opt:has(:disabled) b { color: #64748b; font-weight: 500; }
 .u-lines .l-opt:has(:disabled) small { color: #4d7c0f; font-weight: 600; }

@@ -9,6 +9,7 @@ use App\Models\OperatorLine;
 use App\Models\Role;
 use App\Models\TeknisiLine;
 use App\Models\User;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -192,6 +193,107 @@ class Penempatan
         }
 
         return $jumlah;
+    }
+
+    /**
+     * Sesuaikan akhir penempatan dengan tanggal keluar yang baru diubah.
+     * Yang sudah punya tanggal akhir sendiri, misalnya karena dijadwalkan pindah
+     * line, tidak diperpanjang supaya user tidak tercatat di dua line sekaligus.
+     *
+     * @return int jumlah penempatan yang berubah
+     */
+    public static function ikutiTanggalKeluar(User $user, ?string $lama, ?string $baru): int
+    {
+        $jumlah = 0;
+
+        foreach (self::JENIS as [, $model, $tabel]) {
+            $berjalan = self::belumBerakhir($model::query())->where('id_user', $user->id_user)->get();
+
+            // Yang baru mulai setelah tanggal keluar tidak akan pernah terjadi.
+            [$batal, $tetap] = $berjalan->partition(fn ($p) => $baru !== null
+                && $p->tanggal_bergabung?->toDateString() > max($baru, now()->toDateString()));
+            self::hapusBelumMulai($batal, $tabel);
+
+            $berubah = $tetap->filter(function ($p) use ($lama, $baru) {
+                $akhir = $p->tanggal_berakhir?->toDateString();
+
+                return $akhir !== $baru
+                    && ($akhir === null || $akhir === $lama || ($baru !== null && $akhir > $baru));
+            });
+
+            foreach ($berubah as $p) {
+                $p->update(['tanggal_berakhir' => $baru]);
+            }
+
+            if ($berubah->isNotEmpty()) {
+                AuditLogger::write('Sinkronisasi tanggal penempatan', $tabel, $user->id_user, null, [
+                    'jumlah_penempatan' => $berubah->count(),
+                    'tanggal_berakhir_baru' => $baru,
+                ]);
+            }
+
+            $jumlah += $batal->count() + $berubah->count();
+        }
+
+        return $jumlah;
+    }
+
+    /**
+     * Penempatan yang ditutup karena user pindah ke $hapus, yaitu yang berakhir
+     * tepat sehari sebelumnya. Dilanjutkan lagi bila $hapus dibatalkan, supaya
+     * user tidak tertinggal tanpa line. Riwayat yang sudah lewat tidak disentuh.
+     *
+     * @param iterable $semua penempatan user pada jenis yang sama
+     */
+    public static function sebelum(User $user, iterable $semua, $hapus)
+    {
+        $keluar = $user->tanggal_berakhir_join?->toDateString();
+
+        if (!$user->status_aktif
+            || ($keluar !== null && $keluar <= now()->toDateString())
+            || $hapus->tanggal_bergabung === null
+            || !in_array(self::keadaan($hapus), ['kini', 'nanti'], true)) {
+            return null;
+        }
+
+        $sehariSebelum = $hapus->tanggal_bergabung->copy()->subDay()->toDateString();
+
+        return collect($semua)->first(fn ($p) => $p->id !== $hapus->id
+            && $p->tanggal_berakhir?->toDateString() === $sehariSebelum
+            && self::keadaan($p) !== 'batal');
+    }
+
+    /** Lanjutkan $sebelum sampai jadwal berikutnya, atau sampai tanggal keluar user. */
+    public static function lanjutkan(User $user, iterable $semua, $hapus, $sebelum): void
+    {
+        $berikutnya = collect($semua)
+            ->filter(fn ($p) => $p->id !== $hapus->id && $p->tanggal_bergabung?->gt($hapus->tanggal_bergabung))
+            ->min(fn ($p) => $p->tanggal_bergabung->toDateString());
+
+        $lama = $sebelum->toArray();
+        $sebelum->update(['tanggal_berakhir' => $berikutnya !== null
+            ? Carbon::parse($berikutnya)->subDay()->toDateString()
+            : $user->tanggal_berakhir_join?->toDateString()]);
+
+        AuditLogger::write(
+            'Melanjutkan penempatan karena pindah line dibatalkan',
+            $sebelum->getTable(),
+            $sebelum->id,
+            $lama,
+            $sebelum->fresh()->toArray()
+        );
+    }
+
+    /** Masih ada penempatan yang berjalan atau terjadwal, apa pun jenisnya. */
+    public static function adaBerjalan(User $user): bool
+    {
+        foreach (self::JENIS as [, $model]) {
+            if (self::belumBerakhir($model::query())->where('id_user', $user->id_user)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function hapusBelumMulai(iterable $penempatan, string $tabel): void

@@ -123,8 +123,10 @@ class SitusTest extends TestCase
         $this->get('/tim?lihat=masukan&jenis=revisi&cari=tombol')->assertOk()->assertSee(self::MASUKAN['pesan']);
         $this->get('/tim?lihat=masukan&jenis=positif')->assertOk()->assertDontSee(self::MASUKAN['pesan']);
 
-        $berkas = $this->get('/tim/ekspor')->assertOk()->baseResponse->getFile()->getPathname();
-        $sel = \PhpOffice\PhpSpreadsheet\IOFactory::createReader('Xlsx')->load($berkas)->getActiveSheet()->getCell('G2');
+        $berkas = tempnam(sys_get_temp_dir(), 'uji');
+        file_put_contents($berkas, $this->get('/tim/ekspor')->assertOk()->streamedContent());
+        $sel = \PhpOffice\PhpSpreadsheet\IOFactory::createReader('Xlsx')->load($berkas)->getActiveSheet()->getCell('G6');
+        unlink($berkas);
         $this->assertSame(['=1+1', 's'], [$sel->getValue(), $sel->getDataType()]);
         $this->get('/tim/ekspor?lihat=masukan')->assertOk();
 

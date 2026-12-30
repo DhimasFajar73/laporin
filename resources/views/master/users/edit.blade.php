@@ -95,7 +95,7 @@
                                                 @endif
                                             </small>
                                         </div>
-                                        <form method="POST" action="{{ route('master.users.penempatan.destroy', [$user, $p->id]) }}" data-periksa="hapus-tempat" data-nama="{{ $user->nama_user }}" data-line="{{ $line }}">
+                                        <form method="POST" action="{{ route('master.users.penempatan.destroy', [$user, $p->id]) }}" data-periksa="hapus-tempat" data-nama="{{ $user->nama_user }}" data-line="{{ $line }}" data-kembali="{{ Penempatan::sebelum($user, $penempatan, $p)?->line?->nama_line_produksi }}">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="l-x" aria-label="Hapus penempatan {{ $line }}" title="Hapus penempatan"><x-ph name="trash" /></button>
@@ -120,14 +120,14 @@
                     <label class="l-label" for="id_role">Role</label>
                     <div class="u-ik">
                         <x-ph name="shield-check" />
-                        <select class="l-in" name="id_role" id="id_role" @disabled($roleTerkunci) aria-describedby="galat-id_role" @error('id_role') aria-invalid="true" @enderror>
+                        <select class="l-in" name="id_role" id="id_role" @disabled($roleTerkunci !== null) aria-describedby="galat-id_role" @error('id_role') aria-invalid="true" @enderror>
                             @unless($user->id_role)<option value="">Pilih role</option>@endunless
                             @foreach($roles as $role)
                                 <option value="{{ $role->id_role }}" @selected((string) old('id_role', $user->id_role) === (string) $role->id_role)>{{ $role->nama_role }}</option>
                             @endforeach
                         </select>
                     </div>
-                    @if($roleTerkunci)<p class="l-help">Role CEO tidak bisa diubah.</p>@endif
+                    @if($roleTerkunci)<p class="l-help">{{ $roleTerkunci }}</p>@endif
                     <x-laporan.galat untuk="id_role" />
                 </div>
                 <x-user.masa-kerja :user="$user" />

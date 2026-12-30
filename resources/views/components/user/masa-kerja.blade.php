@@ -1,6 +1,9 @@
 @props(['user' => null])
 {{-- Tanggal masuk dan keluar, status akun, dan alasan nonaktif. $user kosong saat menambah. --}}
-@php $aktif = (string) old('status_aktif', $user ? (int) $user->status_aktif : 1) === '1'; @endphp
+@php
+    $sendiri = $user && \App\Support\AturanUser::akunSendiri($user);
+    $aktif = $sendiri || (string) old('status_aktif', $user ? (int) $user->status_aktif : 1) === '1';
+@endphp
 
 <div class="l-fields">
     <div class="l-field">
@@ -29,10 +32,11 @@
             <span><b>Aktif</b><small>Bisa login</small></span>
         </label>
         <label class="l-opt" style="--c:#64748b">
-            <input type="radio" name="status_aktif" value="0" @checked(!$aktif)><i></i>
+            <input type="radio" name="status_aktif" value="0" @checked(!$aktif) @disabled($sendiri)><i></i>
             <span><b>Nonaktif</b><small>Tidak bisa login</small></span>
         </label>
     </div>
+    @if($sendiri)<p class="l-help">{{ \App\Support\AturanUser::NONAKTIF_SENDIRI }}</p>@endif
     <x-laporan.galat untuk="status_aktif" />
 </fieldset>
 

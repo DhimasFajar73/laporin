@@ -44,6 +44,13 @@
             </section>
         @endif
 
+        @if($pemegang)
+            <section class="q-ket">
+                <b>Mesin ini sedang dipakai {{ $pemegang }}</b>
+                Anda baru bisa check in di sini setelah ia check out.
+            </section>
+        @endif
+
         <div class="q-pilih">
             @if($laporanBerjalan)
                 @can('view', $laporanBerjalan)
@@ -69,7 +76,7 @@
             @endif
         </div>
 
-        @unless($adaPilihan || $diLuarLine || $laporanBerjalan)
+        @unless($adaPilihan || $diLuarLine || $pemegang || $laporanBerjalan)
             <section class="q-ket"><b>Tidak ada tindakan untuk Anda</b>Akun Anda hanya bisa melihat informasi mesin ini.</section>
         @endunless
 

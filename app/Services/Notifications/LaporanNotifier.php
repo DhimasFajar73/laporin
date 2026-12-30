@@ -9,6 +9,7 @@ use App\Models\WhatsAppNotification;
 use App\Notifications\LaporanStatusNotification;
 use App\Services\WhatsApp\WhatsAppService;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 class LaporanNotifier
@@ -70,10 +71,32 @@ class LaporanNotifier
         }
     }
 
+    /** Kabari Leader untuk semua laporan yang sedang dikerjakan user yang baru saja berhenti menjadi teknisi. */
+    public function teknisiBerhenti(User $teknisi): void
+    {
+        LaporanKerusakan::query()
+            ->where('id_teknisi_aktif', $teknisi->id_user)
+            ->whereIn('status_laporan', LaporanKerusakan::STATUS_DIKERJAKAN)
+            ->get()
+            ->each(fn (LaporanKerusakan $laporan) => $this->mintaTeknisiBaru($laporan));
+    }
+
+    /** Hanya Leader di line laporan, karena hanya mereka yang bisa mengalihkannya. */
+    public function mintaTeknisiBaru(LaporanKerusakan $laporan): void
+    {
+        $this->notifyLineLeaders(
+            $laporan,
+            "Teknisi {$laporan->teknisiAktif?->nama_user} tidak bisa melanjutkan laporan {$laporan->nomor_tiket}. Alihkan ke teknisi lain.",
+            'teknisi_berhenti:' . Str::ulid(),
+            hanyaLine: true
+        );
+    }
+
     public function notifyLineLeaders(
         LaporanKerusakan $laporan,
         string $message,
-        string $eventKey
+        string $eventKey,
+        bool $hanyaLine = false
     ): void {
         $today = now()->toDateString();
 
@@ -97,7 +120,7 @@ class LaporanNotifier
             ->filter(fn (User $leader) => $leader->hasPermission('laporan.verify'))
             ->values();
 
-        if ($leaderUsers->isEmpty()) {
+        if ($leaderUsers->isEmpty() && !$hanyaLine) {
             $leaderUsers = User::with('role')
                 ->where('status_aktif', true)
                 ->get()

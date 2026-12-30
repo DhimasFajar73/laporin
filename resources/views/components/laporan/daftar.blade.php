@@ -79,7 +79,7 @@
                                                 {{ $item->user?->nama_user ?? '-' }}<small>{{ Formatter::tanggal($item->tanggal_lapor) }}</small>
                                                 @break
                                             @case('teknisi')
-                                                <span class="l-who"><x-laporan.inisial :nama="$item->teknisiAktif?->nama_user" />{{ $item->teknisiAktif?->nama_user ?? '-' }}</span>
+                                                <span class="l-who"><x-laporan.inisial :nama="$item->teknisiAktif?->nama_user" /><span>{{ $item->teknisiAktif?->nama_user ?? '-' }}@if($item->teknisiBerhenti())<small class="l-berhenti">Tidak bertugas lagi</small>@endif</span></span>
                                                 @break
                                             @case('shift')
                                                 @if($shift = $shifts[$item->id_laporan_kerusakan] ?? null)
@@ -158,7 +158,7 @@
                             @if(array_intersect(['pelapor', 'teknisi'], $kolom) || ($produk && $item->produk) || $shift || $durasi !== null || $hasil)
                                 <dl>
                                     @if(in_array('pelapor', $kolom, true))<div><dt>Pelapor</dt><dd>{{ $item->user?->nama_user ?? '-' }}</dd></div>@endif
-                                    @if(in_array('teknisi', $kolom, true))<div><dt>Teknisi</dt><dd>{{ $item->teknisiAktif?->nama_user ?? '-' }}</dd></div>@endif
+                                    @if(in_array('teknisi', $kolom, true))<div><dt>Teknisi</dt><dd>{{ $item->teknisiAktif?->nama_user ?? '-' }}@if($item->teknisiBerhenti())<small class="l-berhenti">Tidak bertugas lagi</small>@endif</dd></div>@endif
                                     @if($produk && $item->produk)<div><dt>Produk</dt><dd>{{ $item->produk }}</dd></div>@endif
                                     @if($shift)<div><dt>Shift</dt><dd>{{ $shift->nama_shift }}</dd></div>@endif
                                     @if($durasi !== null)<div><dt>Durasi</dt><dd>{{ Formatter::durasi($durasi) }}</dd></div>@endif

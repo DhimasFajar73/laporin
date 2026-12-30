@@ -7,7 +7,7 @@ Dokumen ini menjelaskan prosedur backup dan restore untuk database dan file uplo
 | Komponen | Lokasi | Frekuensi minimum yang disarankan |
 |---|---|---|
 | Database | MySQL/MariaDB produksi (`DB_DATABASE`) | Harian penuh + binary log/log transaksi bila tersedia |
-| File upload | `storage/app/public` (lampiran laporan, foto profil, QR) | Harian (inkremental) + sebelum deploy |
+| File upload | `storage/app/private` (lampiran laporan dan chat) dan `storage/app/public` (foto profil, lampiran laporan lama) | Harian (inkremental) + sebelum deploy |
 | Konfigurasi aplikasi | `.env` produksi, `config/` yang di-override | Setiap perubahan, disimpan di secret manager/terenkripsi |
 | Kode aplikasi | Repositori Git | Setiap rilis (tag) |
 
@@ -32,15 +32,15 @@ Catatan:
 ## 3. Backup File Upload
 
 ```bash
-# Arsipkan storage/app/public (termasuk symlink storage:link tidak perlu diarsipkan)
+# Arsipkan kedua folder unggahan (symlink dari storage:link tidak perlu diarsipkan)
 tar -czf "/var/backups/laporin/files/laporin-storage-$(date +%F).tar.gz" \
-  -C /path/ke/laporin storage/app/public
+  -C /path/ke/laporin storage/app/private storage/app/public
 ```
 
 Jika file sangat banyak, gunakan `rsync` inkremental ke storage eksternal:
 
 ```bash
-rsync -a --delete /path/ke/laporin/storage/app/public/ backup-user@backup-host:/backups/laporin/storage/
+rsync -a --delete /path/ke/laporin/storage/app/private /path/ke/laporin/storage/app/public backup-user@backup-host:/backups/laporin/storage/
 ```
 
 ## 4. Prosedur Restore (Staging terlebih dahulu)

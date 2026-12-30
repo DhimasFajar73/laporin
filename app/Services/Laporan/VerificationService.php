@@ -207,6 +207,10 @@ class VerificationService
             );
         }
 
+        if ($laporan->teknisiBerhenti()) {
+            $this->notifier->mintaTeknisiBaru($laporan);
+        }
+
         event(new LaporanUpdated($laporan, 'leader_final_verification'));
 
         return $laporan;

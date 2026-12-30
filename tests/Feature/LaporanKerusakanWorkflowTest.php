@@ -40,6 +40,7 @@ class LaporanKerusakanWorkflowTest extends TestCase
         $this->placeLeader($this->leader, $this->master['lineA']->id_line_produksi, $this->master['shift']->id_shift);
 
         Storage::fake('public');
+        Storage::fake('local');
     }
 
     public function test_operator_can_create_report_with_product_and_uploads(): void
@@ -69,7 +70,7 @@ class LaporanKerusakanWorkflowTest extends TestCase
 
         foreach ($laporan->lampiran as $lampiran) {
             $this->assertStringStartsWith('laporan/kerusakan/', $lampiran->file_path);
-            Storage::disk('public')->assertExists($lampiran->file_path);
+            Storage::disk('local')->assertExists($lampiran->file_path);
         }
 
         // Notifikasi database untuk leader pada line terkait.
@@ -329,7 +330,7 @@ class LaporanKerusakanWorkflowTest extends TestCase
         Storage::disk('public')->assertExists('laporan/kerusakan/lama-2.jpg');
         Storage::disk('public')->assertExists($oldTwo->fresh()->file_path);
         $newPath = collect($paths)->first(fn ($path) => $path !== 'laporan/kerusakan/lama-2.jpg');
-        Storage::disk('public')->assertExists($newPath);
+        Storage::disk('local')->assertExists($newPath);
 
         // Leader menerima notifikasi revisi (bukan notifikasi created).
         $this->assertSame(1, $this->leader->notifications()->count());

@@ -6,6 +6,7 @@ use App\Models\LampiranLaporan;
 use App\Models\LaporanKerusakan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\BuildsLaporinData;
 use Tests\TestCase;
@@ -38,6 +39,7 @@ class LampiranLaporanEndpointTest extends TestCase
         $this->placeLeader($this->leader, $this->master['lineA']->id_line_produksi, $this->master['shift']->id_shift);
 
         Storage::fake('public');
+        Storage::fake('local');
     }
 
     protected function fixtureBytes(string $type): string
@@ -112,6 +114,24 @@ class LampiranLaporanEndpointTest extends TestCase
             $this->assertStringContainsString(basename($path), (string) $response->headers->get('Content-Disposition'));
             $this->assertSame($bytes, $response->streamedContent());
         }
+    }
+
+    public function test_lampiran_baru_tidak_masuk_folder_yang_bisa_dibuka_tanpa_login(): void
+    {
+        $this->actingAs($this->operator)->post(route('laporan.store'), [
+            'id_mesin' => $this->master['mesinA']->id_mesin,
+            'deskripsi_kerusakan' => 'Mesin berhenti mendadak dan berbunyi keras.',
+            'tingkat_urgensi' => 'tinggi',
+            'lampiran' => [UploadedFile::fake()->createWithContent('foto.png', $this->fixtureBytes('png'))],
+        ])->assertSessionHasNoErrors();
+
+        $lampiran = LampiranLaporan::sole();
+        Storage::disk('local')->assertExists($lampiran->file_path);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+
+        $alamat = route('laporan.lampiran', [$lampiran->id_laporan_kerusakan, $lampiran]);
+        $this->actingAs($this->leader)->get($alamat)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->actingAs($this->makeUser('Operator'))->get($alamat)->assertForbidden();
     }
 
     public function test_legacy_attachment_path_and_generic_mime_fallbacks_are_supported(): void

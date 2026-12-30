@@ -7,10 +7,10 @@ use App\Models\Gedung;
 use App\Models\LaporanKerusakan;
 use App\Models\LineProduksi;
 use App\Services\DashboardCacheService;
+use App\Support\Formatter;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Maatwebsite\Excel\Facades\Excel;
 
 class CeoLaporanController extends Controller
 {
@@ -164,7 +164,23 @@ class CeoLaporanController extends Controller
 
         $filename = 'laporan-kerusakan-' . now()->format('Ymd-His') . '.xlsx';
 
-        return Excel::download(new LaporanExport($laporan), $filename);
+        return LaporanExport::buku($laporan, Formatter::angka($laporan->count()) . ' laporan. ' . $this->keteranganFilter($filters))->unduh($filename);
+    }
+
+    /** Filter yang sedang dipakai dalam satu baris, untuk kepala Excel dan PDF. */
+    private function keteranganFilter(array $filters): string
+    {
+        $periode = ['hari' => 'Hari ini', 'minggu' => 'Minggu ini', 'bulan' => 'Bulan ini', 'tahun' => 'Tahun ini'][$filters['periode']] ?? 'Semua waktu';
+        $isi = array_filter([
+            'Periode' => $periode,
+            'Gedung' => $filters['idGedung'] ? Gedung::find($filters['idGedung'])?->nama_gedung : null,
+            'Line' => $filters['idLine'] ? LineProduksi::find($filters['idLine'])?->nama_line_produksi : null,
+            'Status' => $filters['status'] ? config("laporin.report_statuses.{$filters['status']}", $filters['status']) : null,
+            'Urgensi' => $filters['urgensi'] ? config("laporin.urgencies.{$filters['urgensi']}", $filters['urgensi']) : null,
+            'Pencarian' => $filters['search'],
+        ], 'filled');
+
+        return implode(' ', array_map(fn ($nama, $nilai) => "{$nama}: {$nilai}.", array_keys($isi), $isi));
     }
 
     public function exportPdf(Request $request)
@@ -177,9 +193,16 @@ class CeoLaporanController extends Controller
         $pdf = Pdf::loadView('ceo.laporan.pdf', [
             'laporan'     => $laporan,
             'total'       => $total,
-            'filters'     => $filters,
+            'keterangan'  => $this->keteranganFilter($filters),
+            'perStatus'   => $this->buildQuery($filters)->toBase()->selectRaw('status_laporan, COUNT(*) as jumlah')->groupBy('status_laporan')->pluck('jumlah', 'status_laporan')->all(),
+            'perUrgensi'  => $this->buildQuery($filters)->toBase()->selectRaw('tingkat_urgensi, COUNT(*) as jumlah')->groupBy('tingkat_urgensi')->pluck('jumlah', 'tingkat_urgensi')->all(),
             'generatedAt' => now(),
         ])->setPaper('a4', 'landscape');
+
+        $pdf->render();
+        $kanvas = $pdf->getDomPDF()->getCanvas();
+        $huruf = $pdf->getDomPDF()->getFontMetrics()->getFont('Helvetica');
+        $kanvas->page_text($kanvas->get_width() - 74, $kanvas->get_height() - 20, 'Halaman {PAGE_NUM} dari {PAGE_COUNT}', $huruf, 5.7, [0.39, 0.45, 0.55]);
 
         $filename = 'laporan-kerusakan-' . now()->format('Ymd-His') . '.pdf';
 

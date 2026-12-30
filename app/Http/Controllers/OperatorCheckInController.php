@@ -104,6 +104,10 @@ class OperatorCheckInController extends Controller
             ->orderBy('nama_mesin')
             ->get();
 
+        $mesinDipakai = $jadwalCheckIn
+            ? $service->mesinDipakai($user, $jadwalCheckIn, $mesinOptions->modelKeys())
+            : [];
+
         return view('operator.check-in.index', compact(
             'sesiAktif',
             'jadwalAktif',
@@ -113,6 +117,7 @@ class OperatorCheckInController extends Controller
             'jadwalBerikutnya',
             'riwayat',
             'mesinOptions',
+            'mesinDipakai',
             'mesinTerpilihId',
             'qrTokenTerpilih',
             'qrNotice'
@@ -321,6 +326,16 @@ class OperatorCheckInController extends Controller
             QrScanLog::HASIL_BERHASIL,
             $token
         );
+
+        $service = app(OperatorShiftService::class);
+        $jadwal = $service->checkInSchedule($user);
+        $pemegang = $jadwal
+            ? $service->mesinDipakai($user, $jadwal, [$mesin->id_mesin])[$mesin->id_mesin] ?? null
+            : null;
+
+        if ($pemegang !== null) {
+            return ['mesin' => null, 'message' => OperatorShiftService::pesanDipakai($mesin, $pemegang)];
+        }
 
         return ['mesin' => $mesin, 'message' => null];
     }

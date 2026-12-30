@@ -85,6 +85,7 @@ class QrController extends Controller
                 'laporanBerjalan' => $laporanBerjalan,
                 'bolehLapor' => false,
                 'jadwalCheckIn' => null,
+                'pemegang' => null,
                 'memegangMesin' => false,
                 'diLuarLine' => false,
             ];
@@ -99,13 +100,18 @@ class QrController extends Controller
         );
 
         $sesiAktif = $hakCheckIn ? $shiftService->activeSession($user) : null;
+        $jadwal = $hakCheckIn && $diLineSendiri && !$sesiAktif
+            ? $this->jadwalCheckInTerbuka($user, $shiftService)
+            : null;
+        $pemegang = $jadwal
+            ? $shiftService->mesinDipakai($user, $jadwal, [$mesin->id_mesin])[$mesin->id_mesin] ?? null
+            : null;
 
         return [
             'laporanBerjalan' => $laporanBerjalan,
             'bolehLapor' => $hakLapor && $diLineSendiri && !$laporanBerjalan,
-            'jadwalCheckIn' => $hakCheckIn && $diLineSendiri && !$sesiAktif
-                ? $this->jadwalCheckInTerbuka($user, $shiftService)
-                : null,
+            'jadwalCheckIn' => $pemegang === null ? $jadwal : null,
+            'pemegang' => $pemegang,
             'memegangMesin' => $user->hasPermission('operator.machine_data')
                 && (int) $sesiAktif?->id_mesin === (int) $mesin->id_mesin,
             'diLuarLine' => ($hakLapor || $hakCheckIn) && !$diLineSendiri,
