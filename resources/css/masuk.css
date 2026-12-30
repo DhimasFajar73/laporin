@@ -93,15 +93,17 @@
     .mk-kanan { display: grid; align-content: center; padding: 56px 56px 64px 0; }
     .mk-kartu { padding: 40px 38px 34px; }
     .mk-hak { position: absolute; right: 56px; bottom: 20px; width: 464px; }
-    /* Lupa password: meja Data Entry di kanan, form di kiri. */
-    .mk-lupa { grid-template-columns: 560px minmax(0, 1fr); }
-    .mk-lupa .mk-blok { order: 2; padding: 116px 56px 0 40px; } .mk-lupa .mk-kanan { order: 1; padding: 56px 40px 64px 56px; }
-    .mk-lupa .mk-adegan { right: -7vw; left: auto; width: min(66vw, 118vh); } .mk-lupa .mk-kata p { max-width: 38ch; } .mk-lupa .mk-hak { right: auto; left: 56px; }
+    /* Lupa password: judul dan form satu kolom di kiri, meja Data Entry mengisi sisa layar. */
+    .mk-lupa { grid-template-columns: 464px; align-content: center; gap: 28px; padding: 112px 56px 64px; }
+    .mk-lupa .mk-blok { display: contents; } .mk-lupa .mk-kanan { display: block; padding: 0; }
+    .mk-lupa .mk-adegan { right: 0; left: auto; width: min(74vw, 142vh); } .mk-lupa .mk-hak { right: auto; left: 56px; text-align: left; }
 }
 @media (min-width: 1024px) and (max-height: 820px) {
     .mk-adegan { bottom: -10vh; }
-    .mk-blok, .mk-lupa .mk-blok { padding-top: 100px; } .mk-logo { top: 28px; width: 144px; } .mk .mk-kata h2 { font-size: clamp(30px, 2.9vw, 40px); } .mk-kata p { margin-top: 10px; font-size: 16px; }
-    .mk-kanan, .mk-lupa .mk-kanan { padding-block: 18px 44px; } .mk-hak { bottom: 12px; } .mk-kartu { padding: 28px 32px 22px; }
+    .mk-blok { padding-top: 100px; } .mk-logo { top: 28px; width: 144px; } .mk .mk-kata h2 { font-size: clamp(30px, 2.9vw, 40px); } .mk-kata p { margin-top: 10px; font-size: 16px; }
+    .mk-kanan { padding-block: 18px 44px; }
+    .mk-lupa { gap: 18px; padding-block: 88px 48px; } .mk-lupa .mk-kanan { padding: 0; } .mk.mk-lupa .mk-kata h2 { max-width: none; font-size: 30px; } .mk-lupa .mk-kata p { display: none; }
+    .mk-hak { bottom: 12px; } .mk-kartu { padding: 28px 32px 22px; }
     .mk form[data-periksa] { gap: 14px; margin-top: 18px; } .mk-kabar { margin-top: 14px; } .mk-kaki { margin-top: 12px; }
     .mk-sandi h1 { font-size: 25px; } .mk-sandi .mk-kartu { padding: 20px 30px 12px; }
     .mk-sandi .s-akun { margin-top: 10px; padding: 8px 12px; } .mk-sandi .s-akun .l-av.dark { width: 36px; height: 36px; }
