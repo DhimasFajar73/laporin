@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PengaturanNik;
 use App\Support\AuditLogger;
+use App\Support\NikGenerator;
 use Illuminate\Http\Request;
 
 class PengaturanNikController extends Controller
@@ -17,7 +18,25 @@ class PengaturanNikController extends Controller
 
         return view(
             'master.pengaturan-nik.index',
-            compact('pengaturan')
+            [
+                'pengaturan' => $pengaturan,
+                'berikutnya' => NikGenerator::berikutnya(3),
+            ]
+        );
+    }
+
+    /**
+     * Tiga NIK berikutnya untuk format yang sedang diketik.
+     */
+    public function pratinjau(Request $request)
+    {
+        $data = $request->validate([
+            'prefix' => ['required', 'string', 'regex:/^[A-Za-z0-9]{1,10}$/'],
+            'jumlah_digit' => ['required', 'integer', 'min:1', 'max:19'],
+        ]);
+
+        return response()->json(
+            NikGenerator::berikutnya(3, $data['prefix'], (int) $data['jumlah_digit'])
         );
     }
 

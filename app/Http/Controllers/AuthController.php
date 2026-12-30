@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\Notifications\PushDeviceService;
 use App\Support\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -205,23 +206,6 @@ class AuthController extends Controller
             $expiredOtomatis = $user->deactivateIfEmploymentExpired();
 
             if ($expiredOtomatis) {
-
-                AuditLogger::write(
-                    'Menonaktifkan user otomatis karena tanggal keluar',
-                    'users',
-                    $user->id_user,
-                    [
-                        'status_aktif' => true,
-                    ],
-                    [
-                        'status_aktif' => false,
-                        'tanggal_berakhir_join' => $user->tanggal_berakhir_join?->toDateString(),
-                        'tanggal_nonaktif' => $user->tanggal_nonaktif?->toDateString(),
-                        'alasan_nonaktif' => $user->alasan_nonaktif,
-                    ],
-                    $user->id_user
-                );
-
                 $user->refresh();
             }
         }
@@ -371,6 +355,8 @@ class AuthController extends Controller
 
         $request->session()->regenerate();
 
+        app(PushDeviceService::class)->releaseOthers($request, $user);
+
         AuditLogger::write(
             'Login berhasil',
             'auth',
@@ -430,6 +416,8 @@ class AuthController extends Controller
             ],
             $userId
         );
+
+        app(PushDeviceService::class)->releaseFor($request, $request->user());
 
         Auth::logout();
 

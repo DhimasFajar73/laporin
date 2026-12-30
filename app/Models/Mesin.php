@@ -85,14 +85,27 @@ class Mesin extends Model
         );
     }
 
+    public function dataMesinPerJam(): HasMany
+    {
+        return $this->hasMany(
+            DataMesinPerJam::class,
+            'id_mesin',
+            'id_mesin'
+        );
+    }
+
     /*
     |--------------------------------------------------------------------------
     | Helper: URL QR
     |--------------------------------------------------------------------------
     */
 
+    /**
+     * Memakai APP_URL, bukan alamat browser saat ini, karena alamat ini
+     * dicetak dan harus bisa dibuka dari perangkat lain.
+     */
     public function getQrUrlAttribute(): string
     {
-        return route('qr.handle', $this->qr_token);
+        return rtrim((string) config('app.url'), '/') . '/qr/' . $this->qr_token;
     }
 }

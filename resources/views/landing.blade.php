@@ -1,639 +1,476 @@
+@php
+    $masuk = auth()->check() ? route('dashboard') : route('login');
+    $kataMasuk = auth()->check() ? 'Buka Dashboard' : 'Masuk';
+    $menu = ['manfaat' => 'Manfaat', 'alur' => 'Cara kerja', 'fitur' => 'Fitur', 'keamanan' => 'Keamanan'] + ($demo ? ['demo' => 'Demo'] : []);
+    // [ilustrasi, judul, isi]
+    $manfaat = [
+        ['lapor', 'Laporan tidak tercecer', 'Foto, waktu, mesin, dan nama pelapor tersimpan sejak operator menekan kirim.'],
+        ['tangani', 'Jelas siapa yang menangani', 'Nama teknisi tercatat sejak laporan diambil, jadi tidak ada mesin yang ditangani dua kali.'],
+        ['kondisi', 'Kondisi mesin terlihat', 'Buka daftar mesin, atau pindai stiker QR di mesinnya.'],
+        ['hasil', 'Hasil produksi terkumpul', 'Hasil dan reject per jam dijumlahkan per hari dan per mesin.'],
+        ['rekap', 'Rekap siap untuk rapat', 'Saring menurut waktu atau line, lalu unduh ke Excel atau PDF.'],
+    ];
+    // Denah pembuka: tahap laporan CNC Milling 3, lalu mesin lain yang bisa dipilih.
+    $denah = App\Support\Iso::pabrik();
+    $tahap = [
+        ['08.12', 'Dilaporkan', 'Andi melaporkan spindle bergetar dari HP di samping mesin.', 'warning'],
+        ['08.20', 'Disetujui', 'Rina menyetujui laporan. Dimas mendapat pemberitahuan.', 'thumbs-up'],
+        ['08.31', 'Diperbaiki', 'Dimas mengganti bearing dan mencatat penyebabnya.', 'wrench'],
+        ['10.05', 'Selesai', 'Mesin beroperasi lagi. Riwayatnya tersimpan di data mesin.', 'check'],
+    ];
+    // [nama, kelas, kondisi, isi, x, y, z]
+    $mesin = [
+        ['Reflow Oven 1', 'baik', 'Baik', 'Tidak ada laporan terbuka. Perbaikan terakhir 12 Desember.', 515, 138, 150],
+        ['Injection Press 1', 'baik', 'Baik', 'Tidak ada laporan terbuka. Perbaikan terakhir 20 November.', 135, 406, 176],
+        ['CNC Milling 4', 'ringan', 'Rusak Ringan', 'Masih bisa dipakai. Pendingin menunggu diganti sore ini.', 515, 406, 158],
+        ['Reflow Oven 2', 'baik', 'Baik', 'Tidak ada laporan terbuka. Perbaikan terakhir 18 Desember.', 825, 414, 150],
+    ];
+    $alur = [
+        ['08.12', 'AS', 'Andi Saputra', 'Operator', 'Melaporkan spindle CNC Milling 3 yang bergetar, langsung dari HP di samping mesin.', 'Dilaporkan', '#f59e0b'],
+        ['08.20', 'RK', 'Rina Kartika', 'Leader Area', 'Memeriksa laporan dan menyetujuinya. Teknisi di line itu mendapat pemberitahuan.', 'Disetujui', '#3b82f6'],
+        ['08.31', 'DP', 'Dimas Prasetyo', 'Teknisi', 'Mengambil laporan, mengganti bearing, dan mencatat penyebab serta tindakannya.', 'Diperbaiki', '#8b5cf6'],
+        ['10.05', 'RK', 'Rina Kartika', 'Leader Area', 'Memverifikasi hasil perbaikan. Durasi dan riwayatnya tersimpan di data mesin.', 'Selesai', '#10b981'],
+    ];
+    // Empat pertama tampil di strip, sisanya dibuka lewat tombol.
+    $fitur = [
+        ['verifikasi', 'Verifikasi laporan', 'Laporan paling mendesak tampil paling atas, siap disetujui atau ditolak Leader.'],
+        ['mesin', 'Data mesin dan QR', 'Setiap mesin punya stiker QR untuk melihat kondisi dan membuat laporan.'],
+        ['produksi', 'Hasil produksi', 'Isian operator terkumpul otomatis per hari dan per mesin.'],
+        ['analitik', 'Laporan dan analitik', 'Mesin dan line yang paling sering bermasalah terlihat dalam grafik.'],
+        ['teknisi', 'Antrean teknisi', 'Satu laporan dipegang satu teknisi, dari diambil sampai selesai.'],
+        ['data-mesin', 'Data mesin per jam', 'Operator mengisi hasil dan reject tiap jam dari samping mesin.'],
+        ['jadwal', 'Kalender jadwal', 'Rotasi shift disusun sekali dan terlihat oleh semua karyawan.'],
+        ['pesan', 'Pesan', 'Koordinasi antarkaryawan tanpa berpindah aplikasi.'],
+    ];
+    // [kemampuan, role yang memilikinya]
+    $semua = array_keys($peran);
+    $akses = [
+        ['Melaporkan kerusakan mesin', ['operator']],
+        ['Menyetujui dan menutup laporan', ['leader']],
+        ['Mengerjakan perbaikan', ['teknisi']],
+        ['Mengelola data mesin dan stiker QR', ['ms']],
+        ['Mengelola akun, line, dan shift', ['data-entry']],
+        ['Melihat analitik semua laporan', ['ceo']],
+        ['Membaca audit log', ['data-entry', 'ceo']],
+        ['Melihat jadwal sendiri dan berkirim pesan', $semua],
+    ];
+    $aman = [
+        ['scroll', 'Perubahan penting tercatat', 'Audit log menyimpan siapa yang mengubah, kapan, dan apa yang berubah.'],
+        ['lock-key', 'Tindakan berisiko dikonfirmasi ulang', 'Reset password atau ganti role meminta password sekali lagi.'],
+        ['archive', 'Riwayat tidak ikut hilang', 'Akun karyawan yang keluar bisa diarsipkan. Laporan lamanya tetap tersimpan.'],
+    ];
+    if ($demo) $aman[] = ['shield-check', 'Demo terpisah dari data perusahaan', 'Demo di halaman ini hanya berisi data contoh.'];
+    $mulai = [
+        ['temu', 'Jadwalkan demo', 'Kami tunjukkan aplikasinya dengan contoh yang mirip kondisi pabrik Anda.'],
+        ['qr', 'Siapkan data', 'Data mesin dan karyawan bisa diimpor dari Excel, lalu stiker QR dicetak.'],
+        ['line', 'Mulai dari satu line', 'Coba dulu di satu line. Setelah terbiasa, lanjutkan ke line lain.'],
+    ];
+    $tanya = [
+        ['Apakah harus memasang aplikasi?', 'Tidak perlu. LaporIN dibuka lewat browser di HP, tablet, atau komputer.'],
+        ['Bagaimana karyawan mendapat akun?', 'Data Entry di perusahaan Anda yang membuatkan akun, satu per satu atau lewat import Excel.'],
+        ['Data mesin lama bisa dipindahkan?', 'Bisa. Data mesin, karyawan, dan hasil produksi dapat diimpor dari Excel.'],
+        ['Apakah menu semua orang sama?', 'Tidak. Setiap role hanya melihat menu sesuai tugasnya, dan izinnya bisa diatur.'],
+        ['Tersedia bahasa Inggris?', 'Tersedia. Bahasa dan mode gelap bisa dipilih tiap pengguna.'],
+    ];
+    if ($demo) array_splice($tanya, 4, 0, [['Apakah data demo aman?', 'Aman. Anda mencoba di salinan data contoh yang hanya Anda lihat, lalu salinan itu dihapus otomatis.']]);
+    $ringkas = 'Catat kerusakan mesin pabrik dari laporan operator sampai perbaikannya selesai. ' . ($demo ? 'Coba demonya langsung di browser, tanpa akun.' : 'Bisa dibuka dari HP, tablet, dan komputer.');
+    // Keterangan untuk mesin pencari.
+    $data = ['@context' => 'https://schema.org', '@graph' => [
+        ['@type' => 'Organization', '@id' => url('/') . '#organisasi', 'name' => 'LaporIN', 'url' => url('/'), 'logo' => asset('android-chrome-512x512.png')],
+        ['@type' => 'WebSite', 'name' => 'LaporIN', 'url' => url('/'), 'inLanguage' => 'id', 'publisher' => ['@id' => url('/') . '#organisasi']],
+        ['@type' => 'SoftwareApplication', 'name' => 'LaporIN', 'applicationCategory' => 'BusinessApplication', 'operatingSystem' => 'Web', 'url' => url('/'), 'image' => asset('images/situs/pratinjau.jpg'), 'description' => $ringkas, 'featureList' => array_column($fitur, 1), 'publisher' => ['@id' => url('/') . '#organisasi']],
+    ]];
+    $wajah = [1 => ['smiley-angry', 'Tidak puas'], 2 => ['smiley-sad', 'Kurang puas'], 3 => ['smiley-meh', 'Biasa saja'], 4 => ['smiley', 'Puas'], 5 => ['smiley-wink', 'Sangat puas']];
+    $angka = fn ($n, $d = 0) => number_format($n, $d, ',', '.');
+@endphp
 <!doctype html>
-<html lang="id" class="scroll-smooth">
+<html lang="id" data-tema="terang">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>LaporIN — Pelaporan Kerusakan Mesin Lebih Cepat dan Terpantau</title>
-    <meta name="description" content="LaporIN adalah sistem monitoring dan pelaporan kerusakan infrastruktur industri: buat laporan, verifikasi berjenjang, antrean teknisi, dan analitik dalam satu alur.">
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+    <title>LaporIN: laporan kerusakan mesin untuk pabrik</title>
+    <meta name="description" content="{{ $ringkas }}">
+    <link rel="canonical" href="{{ url('/') }}">
+    <script type="application/ld+json">{!! json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="LaporIN">
+    <meta property="og:locale" content="id_ID">
+    <meta property="og:url" content="{{ url('/') }}">
+    <meta property="og:title" content="Mesin ngadat? Laporin aja.">
+    <meta property="og:description" content="{{ $ringkas }}">
+    <meta property="og:image" content="{{ asset('images/situs/pratinjau.jpg') }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Ilustrasi lantai pabrik dengan satu mesin yang dilaporkan rusak">
+    <meta name="twitter:card" content="summary_large_image">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-
-    {{-- FAVICON --}}
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}">
-
-    {{-- FONT INTER --}}
-    <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-
-    {{-- ALPINE.JS (menu mobile) --}}
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-
-    <style>
-        [x-cloak] { display: none !important; }
-        html { scroll-padding-top: 88px; }
-
-        @keyframes lp-float   { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
-        @keyframes lp-float-2 { 0%,100% { transform: translateY(0); } 50% { transform: translateY(10px); } }
-        .lp-float   { animation: lp-float 7s ease-in-out infinite; }
-        .lp-float-2 { animation: lp-float-2 8s ease-in-out infinite; }
-
-        /* grid halus untuk background hero */
-        .lp-grid {
-            background-image:
-                linear-gradient(to right, rgba(255,255,255,.05) 1px, transparent 1px),
-                linear-gradient(to bottom, rgba(255,255,255,.05) 1px, transparent 1px);
-            background-size: 56px 56px;
-            -webkit-mask-image: radial-gradient(ellipse at 50% 30%, #000 20%, transparent 70%);
-                    mask-image: radial-gradient(ellipse at 50% 30%, #000 20%, transparent 70%);
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    @include('partials.tampilan')
+    @vite(['resources/css/situs.css', 'resources/css/lantai.css', 'resources/js/situs.js'])
+    <script>
+        // Gambar fitur mengikuti tema dan bahasa. Dijalankan sebelum gambarnya sempat diunduh.
+        function pasangGambar() {
+            var akar = document.documentElement, map = (akar.lang === 'en' ? 'en' : 'id') + (akar.dataset.tema === 'gelap' ? '-gelap' : '');
+            document.querySelectorAll('[data-g]').forEach(function (el) {
+                var alamat = el.dataset.g.replace(/\{\}/g, '/images/situs/' + map);
+                if (el.tagName === 'SOURCE') el.srcset = alamat;
+                else el.src = alamat;
+            });
         }
-
-        details > summary { list-style: none; }
-        details > summary::-webkit-details-marker { display: none; }
-
-        @media (prefers-reduced-motion: reduce) {
-            .lp-float, .lp-float-2 { animation: none; }
-        }
-    </style>
+    </script>
 </head>
+<body>
+@include('components.situs.warna')
+<a href="#isi" class="s-lewati">Langsung ke isi</a>
 
-<body class="bg-white font-sans text-slate-900 antialiased">
-
-{{-- ============================================ --}}
-{{-- NAVBAR                                        --}}
-{{-- ============================================ --}}
-<header x-data="{ open: false, scrolled: false }"
-        @scroll.window="scrolled = window.scrollY > 24"
-        class="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-6">
-
-    <div class="mx-auto flex max-w-6xl items-center justify-between rounded-2xl border px-4 py-3 backdrop-blur-xl transition-all duration-300 sm:px-6"
-         :class="scrolled ? 'border-white/10 bg-slate-900/85 shadow-2xl shadow-slate-900/20' : 'border-white/10 bg-slate-900/40'">
-
-        <a href="#beranda" class="flex shrink-0 items-center">
-            <img src="{{ asset('images/Long.svg') }}" alt="LaporIN" class="h-8 w-auto">
-        </a>
-
-        <nav class="hidden items-center gap-1 md:flex" aria-label="Navigasi utama">
-            <a href="#fitur"  class="rounded-xl px-3.5 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white">Fitur</a>
-            <a href="#alur"   class="rounded-xl px-3.5 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white">Alur Kerja</a>
-            <a href="#peran"  class="rounded-xl px-3.5 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white">Peran</a>
-            <a href="#faq"    class="rounded-xl px-3.5 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white">FAQ</a>
+<header class="s-nav">
+    <div class="s-lebar">
+        <a href="#atas" class="s-logo"><x-situs.logo /></a>
+        <nav aria-label="Navigasi utama">
+            @foreach($menu as $id => $nama)<a href="#{{ $id }}">{{ $nama }}</a>@endforeach
         </nav>
-
-        <div class="flex items-center gap-2">
-            @auth
-                <a href="{{ route('dashboard') }}"
-                   class="inline-flex items-center gap-2 rounded-xl bg-brand-300 px-4 py-2 text-sm font-semibold text-slate-900 transition hover:brightness-110">
-                    <i data-lucide="layout-dashboard" class="h-4 w-4"></i>
-                    <span class="hidden sm:inline">Buka Dashboard</span>
-                    <span class="sm:hidden">Dashboard</span>
-                </a>
-            @else
-                <a href="{{ route('login') }}"
-                   class="inline-flex items-center gap-2 rounded-xl bg-brand-300 px-4 py-2 text-sm font-semibold text-slate-900 transition hover:brightness-110">
-                    <i data-lucide="log-in" class="h-4 w-4"></i>
-                    <span>Masuk</span>
-                </a>
-            @endauth
-
-            <button type="button" @click="open = !open"
-                    class="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 text-white transition hover:bg-white/10 md:hidden"
-                    :aria-expanded="open" aria-label="Menu">
-                <i data-lucide="menu" class="h-5 w-5" x-show="!open"></i>
-                <i data-lucide="x" class="h-5 w-5" x-show="open" x-cloak></i>
-            </button>
+        <div class="s-alat">
+            <div class="s-pilih" role="group" aria-label="Bahasa"><button type="button" data-bahasa="id" data-asli aria-label="ID, Indonesia">ID</button><button type="button" data-bahasa="en" data-asli aria-label="EN, English">EN</button></div>
+            <button type="button" class="s-tema" data-tema-ganti aria-label="Mode gelap" aria-pressed="false"><x-ph name="moon" class="ke-gelap" /><x-ph name="sun" class="ke-terang" /></button>
         </div>
+        <a href="{{ $masuk }}" class="s-masuk">{{ $kataMasuk }}</a>
+        <a href="#kontak" class="s-btn utama">Jadwalkan demo</a>
+        <button type="button" class="s-buka" popovertarget="menu" aria-label="Menu"><x-ph name="list" /></button>
     </div>
-
-    {{-- Menu mobile --}}
-    <div x-show="open" x-cloak
-         x-transition.opacity.duration.200ms
-         @click.away="open = false"
-         class="mx-auto mt-2 max-w-6xl rounded-2xl border border-white/10 bg-slate-900/95 p-2 shadow-2xl backdrop-blur-xl md:hidden">
-        <a @click="open = false" href="#fitur"  class="block rounded-xl px-4 py-3 text-sm font-medium text-slate-200 hover:bg-white/10">Fitur</a>
-        <a @click="open = false" href="#alur"   class="block rounded-xl px-4 py-3 text-sm font-medium text-slate-200 hover:bg-white/10">Alur Kerja</a>
-        <a @click="open = false" href="#peran"  class="block rounded-xl px-4 py-3 text-sm font-medium text-slate-200 hover:bg-white/10">Peran</a>
-        <a @click="open = false" href="#faq"    class="block rounded-xl px-4 py-3 text-sm font-medium text-slate-200 hover:bg-white/10">FAQ</a>
+    <div id="menu" class="s-menu" popover>
+        @foreach($menu as $id => $nama)<a href="#{{ $id }}">{{ $nama }}</a>@endforeach
+        <a href="{{ $masuk }}">{{ $kataMasuk }}</a>
+        <div class="s-alat">
+            <span>Bahasa</span>
+            <div class="s-pilih" role="group" aria-label="Bahasa"><button type="button" data-bahasa="id" data-asli>Indonesia</button><button type="button" data-bahasa="en" data-asli>English</button></div>
+            <span>Tema</span>
+            <div class="s-pilih" role="group" aria-label="Tema"><button type="button" data-tema-ke="terang"><x-ph name="sun" />Terang</button><button type="button" data-tema-ke="gelap"><x-ph name="moon" />Gelap</button></div>
+        </div>
     </div>
 </header>
 
-
-<main>
-
-{{-- ============================================ --}}
-{{-- HERO                                          --}}
-{{-- ============================================ --}}
-<section id="beranda" class="relative overflow-hidden bg-slate-900 pb-20 pt-32 text-white sm:pb-28 sm:pt-40">
-    <div class="lp-grid pointer-events-none absolute inset-0"></div>
-    <div data-parallax="-60" class="pointer-events-none absolute -top-24 right-[-6rem] h-96 w-96 rounded-full bg-brand-300/20 blur-3xl"></div>
-    <div data-parallax="40"  class="pointer-events-none absolute -bottom-32 left-[-6rem] h-96 w-96 rounded-full bg-blue-500/20 blur-3xl"></div>
-
-    <div class="relative z-10 mx-auto grid max-w-6xl items-center gap-14 px-4 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:gap-10">
-
-        {{-- Teks --}}
-        <div>
-            <div data-reveal class="glass-chip inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 py-1.5 pl-2 pr-4 text-xs font-medium text-slate-200">
-                <span class="flex h-5 w-5 items-center justify-center rounded-full bg-brand-300"><i data-lucide="wrench" class="h-3 w-3 text-slate-900"></i></span>
-                Monitoring &amp; Pelaporan Kerusakan Infrastruktur Industri
+<main id="isi">
+    <section class="k-atas" id="atas" data-adegan data-denah data-tahap="0" aria-labelledby="j-atas">
+        <div class="s-lebar"><div class="k-kata">
+            <h1 id="j-atas">Mesin ngadat?<br>Laporin aja.</h1>
+            <p>LaporIN mencatat kerusakan mesin dari laporan operator sampai perbaikannya selesai, dan memberi tahu orang yang harus menanganinya.</p>
+            <div class="s-aksi">
+                <a href="#kontak" class="s-btn utama besar">Jadwalkan demo</a>
+                @if($demo)<a href="#demo" class="s-btn garis besar">Coba sendiri</a>@else<a href="#alur" class="s-btn garis besar">Lihat cara kerja</a>@endif
             </div>
-
-            <h1 data-split class="mt-6 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
-                Laporkan kerusakan mesin, selesaikan lebih cepat.
-            </h1>
-
-            <p data-reveal class="mt-6 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-                LaporIN menyatukan pelaporan, verifikasi, penanganan teknisi, dan analitik dalam satu alur yang jelas —
-                dari lantai produksi sampai meja pimpinan.
-            </p>
-
-            <div data-reveal class="mt-8 flex flex-col gap-3 sm:flex-row">
-                @auth
-                    <a href="{{ route('dashboard') }}"
-                       class="group inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-300 px-6 py-3.5 text-sm font-bold text-slate-900 shadow-lg shadow-brand-300/20 transition hover:-translate-y-0.5 hover:brightness-110">
-                        Buka Dashboard
-                        <i data-lucide="arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5"></i>
-                    </a>
-                @else
-                    <a href="{{ route('login') }}"
-                       class="group inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-300 px-6 py-3.5 text-sm font-bold text-slate-900 shadow-lg shadow-brand-300/20 transition hover:-translate-y-0.5 hover:brightness-110">
-                        Masuk ke LaporIN
-                        <i data-lucide="arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5"></i>
-                    </a>
-                @endauth
-                <a href="#alur"
-                   class="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10">
-                    <i data-lucide="play-circle" class="h-4 w-4"></i>
-                    Lihat Alur Kerja
-                </a>
-            </div>
-
-            <ul data-reveal class="mt-10 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-400">
-                <li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="h-4 w-4 text-brand-300"></i> Verifikasi berjenjang</li>
-                <li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="h-4 w-4 text-brand-300"></i> Hak akses per peran</li>
-                <li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="h-4 w-4 text-brand-300"></i> Nyaman di HP</li>
-            </ul>
-        </div>
-
-        {{-- Ilustrasi dashboard (dibuat dengan HTML, bukan gambar) --}}
-        <div data-reveal class="relative mx-auto w-full max-w-lg lg:max-w-none">
-            <div class="lp-float relative rounded-3xl border border-white/10 bg-white p-4 text-slate-900 shadow-2xl shadow-black/30 sm:p-5">
-                <div class="mb-4 flex items-center justify-between">
-                    <div>
-                        <p class="text-sm font-bold">Laporan Terbaru</p>
-                        <p class="text-[11px] text-slate-500">Status terkini tiap tiket</p>
-                    </div>
-                    <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-500">Ilustrasi</span>
-                </div>
-
-                <ul class="space-y-2.5">
-                    <li class="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
-                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100"><i data-lucide="cpu" class="h-5 w-5 text-amber-600"></i></span>
-                        <div class="min-w-0 flex-1">
-                            <p class="truncate text-sm font-semibold">Mesin Press 02</p>
-                            <p class="truncate text-[11px] text-slate-500">Line A · Gedung 1</p>
-                        </div>
-                        <span class="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-semibold text-amber-700">Menunggu verifikasi</span>
-                    </li>
-                    <li class="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
-                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100"><i data-lucide="wrench" class="h-5 w-5 text-blue-600"></i></span>
-                        <div class="min-w-0 flex-1">
-                            <p class="truncate text-sm font-semibold">Conveyor 01</p>
-                            <p class="truncate text-[11px] text-slate-500">Line B · Gedung 1</p>
-                        </div>
-                        <span class="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-700">Dalam perbaikan</span>
-                    </li>
-                    <li class="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
-                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100"><i data-lucide="check-circle-2" class="h-5 w-5 text-emerald-600"></i></span>
-                        <div class="min-w-0 flex-1">
-                            <p class="truncate text-sm font-semibold">Mesin Cutting 03</p>
-                            <p class="truncate text-[11px] text-slate-500">Line C · Gedung 2</p>
-                        </div>
-                        <span class="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">Selesai</span>
-                    </li>
-                </ul>
-            </div>
-
-            {{-- kartu melayang: kondisi mesin --}}
-            <div class="lp-float-2 absolute -right-2 -top-6 hidden w-48 rounded-2xl border border-white/10 bg-slate-800 p-4 shadow-2xl sm:block lg:-right-6">
-                <p class="text-[11px] font-medium text-slate-400">Kondisi Baik</p>
-                <p class="mt-1 text-2xl font-extrabold text-white">78<span class="text-sm font-semibold text-slate-400">%</span></p>
-                <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-700"><div class="h-full w-[78%] rounded-full bg-emerald-400"></div></div>
-            </div>
-
-            {{-- kartu melayang: shift --}}
-            <div class="lp-float absolute -bottom-6 -left-2 hidden items-center gap-3 rounded-2xl bg-gradient-to-br from-indigo-500 to-indigo-600 p-3 pr-5 text-white shadow-2xl shadow-indigo-900/40 sm:flex lg:-left-8">
-                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20"><i data-lucide="clock" class="h-5 w-5"></i></span>
-                <div class="leading-tight">
-                    <p class="text-[10px] font-medium text-indigo-100">Shift saat ini</p>
-                    <p class="text-sm font-bold">Shift 1 · 07:00–15:00</p>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
-
-{{-- ============================================ --}}
-{{-- FITUR (bento)                                 --}}
-{{-- ============================================ --}}
-<section id="fitur" class="relative bg-slate-50 py-20 sm:py-28">
-    <div class="mx-auto max-w-6xl px-4 sm:px-6">
-
-        <div class="mx-auto max-w-2xl text-center">
-            <span data-reveal class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600">
-                <i data-lucide="sparkles" class="h-3.5 w-3.5 text-indigo-500"></i> Fitur
-            </span>
-            <h2 data-split class="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
-                Semua yang dibutuhkan tim maintenance
-            </h2>
-            <p data-reveal class="mt-4 text-base text-slate-500 sm:text-lg">
-                Dirancang untuk alur kerja pabrik: cepat dipakai di lapangan, rapi untuk dipantau pimpinan.
-            </p>
-        </div>
-
-        <div class="mt-12 grid gap-4 sm:mt-16 sm:gap-5 md:grid-cols-6">
-
-            {{-- Buat laporan (lebar) --}}
-            <article data-reveal class="group relative overflow-hidden rounded-3xl border border-slate-200/70 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl sm:p-8 md:col-span-4">
-                <div class="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-emerald-100 blur-2xl"></div>
-                <span class="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 transition group-hover:scale-110"><i data-lucide="file-plus-2" class="h-6 w-6 text-emerald-600"></i></span>
-                <h3 class="relative mt-5 text-xl font-bold">Buat laporan dalam hitungan detik</h3>
-                <p class="relative mt-2 max-w-md text-sm leading-relaxed text-slate-500">
-                    Pilih mesin, tentukan tingkat urgensi, dan kirim. Setiap laporan mendapat nomor tiket sehingga mudah dilacak dari awal sampai selesai.
-                </p>
-                <div class="relative mt-6 flex flex-wrap gap-2">
-                    <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">Nomor tiket otomatis</span>
-                    <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">Tingkat urgensi</span>
-                    <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">Riwayat laporan</span>
-                </div>
-            </article>
-
-            {{-- Verifikasi --}}
-            <article data-reveal class="group rounded-3xl border border-slate-200/70 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl sm:p-8 md:col-span-2">
-                <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 transition group-hover:scale-110"><i data-lucide="shield-check" class="h-6 w-6 text-amber-600"></i></span>
-                <h3 class="mt-5 text-xl font-bold">Verifikasi berjenjang</h3>
-                <p class="mt-2 text-sm leading-relaxed text-slate-500">Leader area memeriksa laporan sebelum diteruskan, dan memberi verifikasi akhir setelah perbaikan.</p>
-            </article>
-
-            {{-- Antrean teknisi --}}
-            <article data-reveal class="group rounded-3xl border border-slate-200/70 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl sm:p-8 md:col-span-2">
-                <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-100 transition group-hover:scale-110"><i data-lucide="list-checks" class="h-6 w-6 text-violet-600"></i></span>
-                <h3 class="mt-5 text-xl font-bold">Antrean teknisi</h3>
-                <p class="mt-2 text-sm leading-relaxed text-slate-500">Teknisi melihat pekerjaan yang menunggu, mengambil tugas, dan memperbarui status perbaikan.</p>
-            </article>
-
-            {{-- Analitik (lebar, dengan mini chart) --}}
-            <article data-reveal class="group relative overflow-hidden rounded-3xl bg-slate-900 p-6 text-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl sm:p-8 md:col-span-4">
-                <div class="pointer-events-none absolute -bottom-16 -right-10 h-56 w-56 rounded-full bg-brand-300/20 blur-3xl"></div>
-                <div class="relative grid items-center gap-6 sm:grid-cols-2">
-                    <div>
-                        <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 transition group-hover:scale-110"><i data-lucide="bar-chart-3" class="h-6 w-6 text-brand-300"></i></span>
-                        <h3 class="mt-5 text-xl font-bold">Analitik untuk pimpinan</h3>
-                        <p class="mt-2 text-sm leading-relaxed text-slate-300">Tren laporan, status, mesin dan line dengan laporan terbanyak — difilter berdasarkan rentang tanggal.</p>
-                    </div>
-                    <div class="flex h-32 items-end justify-center gap-2" aria-hidden="true">
-                        <span class="w-6 rounded-t-lg bg-white/20" style="height:35%"></span>
-                        <span class="w-6 rounded-t-lg bg-white/30" style="height:55%"></span>
-                        <span class="w-6 rounded-t-lg bg-white/20" style="height:42%"></span>
-                        <span class="w-6 rounded-t-lg bg-brand-300"  style="height:90%"></span>
-                        <span class="w-6 rounded-t-lg bg-white/30" style="height:62%"></span>
-                        <span class="w-6 rounded-t-lg bg-white/20" style="height:48%"></span>
-                        <span class="w-6 rounded-t-lg bg-white/30" style="height:70%"></span>
-                    </div>
-                </div>
-            </article>
-
-            {{-- Rotasi shift --}}
-            <article data-reveal class="group rounded-3xl border border-slate-200/70 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl sm:p-8 md:col-span-3">
-                <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-100 transition group-hover:scale-110"><i data-lucide="calendar-clock" class="h-6 w-6 text-indigo-600"></i></span>
-                <h3 class="mt-5 text-xl font-bold">Jadwal rotasi shift</h3>
-                <p class="mt-2 text-sm leading-relaxed text-slate-500">Setiap orang bisa melihat shift saat ini dan timeline 7 hari ke depan langsung dari akunnya.</p>
-            </article>
-
-            {{-- Hak akses --}}
-            <article data-reveal class="group rounded-3xl border border-slate-200/70 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl sm:p-8 md:col-span-3">
-                <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-100 transition group-hover:scale-110"><i data-lucide="key-round" class="h-6 w-6 text-sky-600"></i></span>
-                <h3 class="mt-5 text-xl font-bold">Hak akses per peran</h3>
-                <p class="mt-2 text-sm leading-relaxed text-slate-500">Menu, dashboard, dan tindakan menyesuaikan peran — setiap orang hanya melihat yang memang menjadi tanggung jawabnya.</p>
-            </article>
-        </div>
-    </div>
-</section>
-
-
-{{-- ============================================ --}}
-{{-- ALUR KERJA                                    --}}
-{{-- ============================================ --}}
-<section id="alur" class="bg-white py-20 sm:py-28">
-    <div class="mx-auto max-w-6xl px-4 sm:px-6">
-
-        <div class="mx-auto max-w-2xl text-center">
-            <span data-reveal class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600">
-                <i data-lucide="route" class="h-3.5 w-3.5 text-emerald-500"></i> Alur Kerja
-            </span>
-            <h2 data-split class="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
-                Dari laporan sampai selesai, empat langkah
-            </h2>
-            <p data-reveal class="mt-4 text-base text-slate-500 sm:text-lg">
-                Setiap pihak tahu apa gilirannya, dan status laporan selalu terlihat.
-            </p>
-        </div>
-
-        <ol class="relative mt-14 grid gap-5 sm:mt-16 md:grid-cols-2 lg:grid-cols-4">
-            <span class="pointer-events-none absolute left-0 right-0 top-[34px] hidden h-px bg-gradient-to-r from-transparent via-slate-200 to-transparent lg:block" aria-hidden="true"></span>
-
-            <li data-reveal class="relative rounded-3xl border border-slate-200/70 bg-white p-6 shadow-sm">
-                <span class="relative z-10 flex h-[68px] w-[68px] items-center justify-center rounded-2xl bg-emerald-100 ring-8 ring-white"><i data-lucide="file-plus-2" class="h-7 w-7 text-emerald-600"></i></span>
-                <p class="mt-5 text-xs font-bold uppercase tracking-wider text-emerald-600">Langkah 1</p>
-                <h3 class="mt-1 text-lg font-bold">Buat laporan</h3>
-                <p class="mt-2 text-sm leading-relaxed text-slate-500">Pelapor memilih mesin dan mengisi detail kerusakan beserta tingkat urgensinya.</p>
-            </li>
-
-            <li data-reveal class="relative rounded-3xl border border-slate-200/70 bg-white p-6 shadow-sm">
-                <span class="relative z-10 flex h-[68px] w-[68px] items-center justify-center rounded-2xl bg-amber-100 ring-8 ring-white"><i data-lucide="shield-check" class="h-7 w-7 text-amber-600"></i></span>
-                <p class="mt-5 text-xs font-bold uppercase tracking-wider text-amber-600">Langkah 2</p>
-                <h3 class="mt-1 text-lg font-bold">Verifikasi leader</h3>
-                <p class="mt-2 text-sm leading-relaxed text-slate-500">Leader area memeriksa dan memverifikasi laporan sebelum masuk ke antrean teknisi.</p>
-            </li>
-
-            <li data-reveal class="relative rounded-3xl border border-slate-200/70 bg-white p-6 shadow-sm">
-                <span class="relative z-10 flex h-[68px] w-[68px] items-center justify-center rounded-2xl bg-violet-100 ring-8 ring-white"><i data-lucide="wrench" class="h-7 w-7 text-violet-600"></i></span>
-                <p class="mt-5 text-xs font-bold uppercase tracking-wider text-violet-600">Langkah 3</p>
-                <h3 class="mt-1 text-lg font-bold">Perbaikan teknisi</h3>
-                <p class="mt-2 text-sm leading-relaxed text-slate-500">Teknisi mengambil tugas dari antrean dan memperbarui progres sampai mesin pulih.</p>
-            </li>
-
-            <li data-reveal class="relative rounded-3xl border border-slate-200/70 bg-white p-6 shadow-sm">
-                <span class="relative z-10 flex h-[68px] w-[68px] items-center justify-center rounded-2xl bg-sky-100 ring-8 ring-white"><i data-lucide="badge-check" class="h-7 w-7 text-sky-600"></i></span>
-                <p class="mt-5 text-xs font-bold uppercase tracking-wider text-sky-600">Langkah 4</p>
-                <h3 class="mt-1 text-lg font-bold">Verifikasi akhir &amp; arsip</h3>
-                <p class="mt-2 text-sm leading-relaxed text-slate-500">Hasil diverifikasi, laporan tersimpan sebagai riwayat, dan masuk ke analitik.</p>
-            </li>
-        </ol>
-
-        <p data-reveal class="mt-8 flex items-center justify-center gap-2 text-center text-sm text-slate-500">
-            <i data-lucide="bell" class="h-4 w-4 text-slate-400"></i>
-            Pihak terkait menerima notifikasi setiap ada pembaruan status laporan.
-        </p>
-    </div>
-</section>
-
-
-{{-- ============================================ --}}
-{{-- PREVIEW DASHBOARD                             --}}
-{{-- ============================================ --}}
-<section class="relative overflow-hidden bg-slate-900 py-20 text-white sm:py-28">
-    <div data-parallax="-50" class="pointer-events-none absolute -right-24 top-0 h-96 w-96 rounded-full bg-brand-300/15 blur-3xl"></div>
-
-    <div class="relative z-10 mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:gap-16">
-        <div>
-            <span data-reveal class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-200">
-                <i data-lucide="layout-dashboard" class="h-3.5 w-3.5 text-brand-300"></i> Dashboard
-            </span>
-            <h2 data-split class="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
-                Kondisi mesin terlihat sekilas
-            </h2>
-            <p data-reveal class="mt-4 text-base leading-relaxed text-slate-300 sm:text-lg">
-                Dashboard menyesuaikan peran: ringkasan mesin, line produksi, shift, laporan terbaru, dan mesin yang butuh perhatian — tanpa perlu membuka banyak halaman.
-            </p>
-
-            <ul data-reveal class="mt-8 space-y-4">
-                <li class="flex items-start gap-3"><span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-300"><i data-lucide="check" class="h-3.5 w-3.5 text-slate-900"></i></span><span class="text-sm text-slate-200 sm:text-base">Persentase mesin kondisi baik, rusak, dan maintenance</span></li>
-                <li class="flex items-start gap-3"><span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-300"><i data-lucide="check" class="h-3.5 w-3.5 text-slate-900"></i></span><span class="text-sm text-slate-200 sm:text-base">Tren laporan dengan filter rentang tanggal</span></li>
-                <li class="flex items-start gap-3"><span class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-300"><i data-lucide="check" class="h-3.5 w-3.5 text-slate-900"></i></span><span class="text-sm text-slate-200 sm:text-base">Top mesin dan line produksi dengan laporan terbanyak</span></li>
-            </ul>
-        </div>
-
-        {{-- Ilustrasi --}}
-        <div data-reveal class="rounded-3xl border border-white/10 bg-white/5 p-4 backdrop-blur sm:p-6">
-            <div class="grid grid-cols-2 gap-3 sm:gap-4">
-                <div class="col-span-2 flex items-center justify-between rounded-2xl bg-slate-800 p-4 sm:p-5">
-                    <div>
-                        <p class="text-xs text-slate-400">Total Keseluruhan Mesin</p>
-                        <p class="mt-1 text-4xl font-extrabold">9</p>
-                    </div>
-                    <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10"><i data-lucide="cpu" class="h-7 w-7 text-brand-300"></i></span>
-                </div>
-
-                <div class="rounded-2xl bg-white p-4 text-slate-900">
-                    <p class="text-xs text-slate-500">Proporsi Kondisi</p>
-                    <div class="mx-auto mt-3 flex h-24 w-24 items-center justify-center rounded-full"
-                         style="background: conic-gradient(#10b981 0 78%, #ef4444 78% 89%, #f59e0b 89% 100%);">
-                        <div class="flex h-16 w-16 items-center justify-center rounded-full bg-white text-sm font-extrabold">78%</div>
-                    </div>
-                </div>
-
-                <div class="rounded-2xl bg-white p-4 text-slate-900">
-                    <p class="text-xs text-slate-500">Tren Laporan</p>
-                    <div class="mt-3 flex h-24 items-end gap-1.5" aria-hidden="true">
-                        <span class="flex-1 rounded-t-md bg-blue-200" style="height:30%"></span>
-                        <span class="flex-1 rounded-t-md bg-blue-300" style="height:55%"></span>
-                        <span class="flex-1 rounded-t-md bg-blue-200" style="height:40%"></span>
-                        <span class="flex-1 rounded-t-md bg-blue-500" style="height:85%"></span>
-                        <span class="flex-1 rounded-t-md bg-blue-300" style="height:60%"></span>
-                        <span class="flex-1 rounded-t-md bg-blue-400" style="height:72%"></span>
-                    </div>
-                </div>
-            </div>
-            <p class="mt-4 text-center text-[11px] text-slate-400">Tampilan ilustrasi — data asli mengikuti sistem Anda.</p>
-        </div>
-    </div>
-</section>
-
-
-{{-- ============================================ --}}
-{{-- PERAN                                         --}}
-{{-- ============================================ --}}
-<section id="peran" class="bg-slate-50 py-20 sm:py-28">
-    <div class="mx-auto max-w-6xl px-4 sm:px-6">
-
-        <div class="mx-auto max-w-2xl text-center">
-            <span data-reveal class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600">
-                <i data-lucide="users" class="h-3.5 w-3.5 text-sky-500"></i> Peran
-            </span>
-            <h2 data-split class="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
-                Satu sistem, tampilan sesuai tugas
-            </h2>
-            <p data-reveal class="mt-4 text-base text-slate-500 sm:text-lg">
-                Setiap peran mendapat menu dan dashboard yang relevan.
-            </p>
-        </div>
-
-        <div class="mt-12 grid gap-4 sm:mt-16 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-
-            <article data-reveal class="group rounded-3xl border border-slate-200/70 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl">
-                <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-100 transition group-hover:scale-110"><i data-lucide="user-cog" class="h-6 w-6 text-sky-600"></i></span>
-                <h3 class="mt-4 text-lg font-bold">Operator</h3>
-                <p class="mt-1.5 text-sm leading-relaxed text-slate-500">Membuat laporan kerusakan, melihat riwayat laporan, dan memantau jadwal shift sendiri.</p>
-            </article>
-
-            <article data-reveal class="group rounded-3xl border border-slate-200/70 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl">
-                <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-100 transition group-hover:scale-110"><i data-lucide="shield-check" class="h-6 w-6 text-indigo-600"></i></span>
-                <h3 class="mt-4 text-lg font-bold">Leader Area</h3>
-                <p class="mt-1.5 text-sm leading-relaxed text-slate-500">Memverifikasi laporan masuk, memberi verifikasi akhir, dan menelusuri riwayat verifikasi.</p>
-            </article>
-
-            <article data-reveal class="group rounded-3xl border border-slate-200/70 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl">
-                <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 transition group-hover:scale-110"><i data-lucide="wrench" class="h-6 w-6 text-amber-600"></i></span>
-                <h3 class="mt-4 text-lg font-bold">Teknisi</h3>
-                <p class="mt-1.5 text-sm leading-relaxed text-slate-500">Mengambil tugas dari antrean, mengerjakan perbaikan, dan memperbarui status laporan.</p>
-            </article>
-
-            <article data-reveal class="group rounded-3xl border border-slate-200/70 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl">
-                <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 transition group-hover:scale-110"><i data-lucide="settings" class="h-6 w-6 text-emerald-600"></i></span>
-                <h3 class="mt-4 text-lg font-bold">Maintenance Support</h3>
-                <p class="mt-1.5 text-sm leading-relaxed text-slate-500">Mendukung penanganan di line produksi sesuai penempatan yang ditetapkan.</p>
-            </article>
-
-            <article data-reveal class="group rounded-3xl border border-slate-200/70 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl">
-                <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-100 transition group-hover:scale-110"><i data-lucide="database" class="h-6 w-6 text-purple-600"></i></span>
-                <h3 class="mt-4 text-lg font-bold">Data Entry</h3>
-                <p class="mt-1.5 text-sm leading-relaxed text-slate-500">Mengelola user, role, gedung, line produksi, mesin, shift, dan rotasi jadwal.</p>
-            </article>
-
-            <article data-reveal class="group rounded-3xl border border-slate-200/70 bg-white p-6 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl">
-                <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-900 transition group-hover:scale-110"><i data-lucide="chart-no-axes-combined" class="h-6 w-6 text-brand-300"></i></span>
-                <h3 class="mt-4 text-lg font-bold">CEO / Pimpinan</h3>
-                <p class="mt-1.5 text-sm leading-relaxed text-slate-500">Memantau laporan dan analitik untuk pengambilan keputusan, lengkap dengan riwayat laporan.</p>
-            </article>
-        </div>
-    </div>
-</section>
-
-
-{{-- ============================================ --}}
-{{-- FAQ                                           --}}
-{{-- ============================================ --}}
-<section id="faq" class="bg-white py-20 sm:py-28">
-    <div class="mx-auto max-w-3xl px-4 sm:px-6">
-
-        <div class="text-center">
-            <span data-reveal class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600">
-                <i data-lucide="help-circle" class="h-3.5 w-3.5 text-amber-500"></i> FAQ
-            </span>
-            <h2 data-split class="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
-                Pertanyaan yang sering muncul
-            </h2>
-        </div>
-
-        <div class="mt-10 space-y-3 sm:mt-14"
-             x-data>
-            @php
-                $faqs = [
-                    ['Bagaimana cara mendapatkan akun?', 'Akun dibuat oleh Data Entry. Hubungi admin atau Data Entry di perusahaan Anda untuk dibuatkan akun beserta perannya.'],
-                    ['Saya lupa password, apa yang harus dilakukan?', 'Hubungi Data Entry. Mereka dapat mereset password Anda, dan Anda akan diminta membuat password baru saat login berikutnya.'],
-                    ['Apakah menu setiap orang sama?', 'Tidak. Menu, dashboard, dan tindakan yang tersedia mengikuti peran dan hak akses akun, jadi setiap orang hanya melihat yang relevan.'],
-                    ['Apakah LaporIN bisa dipakai lewat HP?', 'Bisa. Tampilannya responsif sehingga nyaman dipakai di HP, tablet, maupun komputer.'],
-                    ['Bagaimana saya tahu laporan saya sudah diproses?', 'Status laporan selalu terlihat di riwayat laporan, dan Anda menerima notifikasi saat ada pembaruan status.'],
-                ];
-            @endphp
-
-            @foreach($faqs as [$q, $a])
-                <details data-reveal class="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition open:shadow-md">
-                    <summary class="flex cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left sm:px-6 sm:py-5">
-                        <span class="text-sm font-semibold text-slate-900 sm:text-base">{{ $q }}</span>
-                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 transition group-open:rotate-45 group-open:bg-slate-900">
-                            <i data-lucide="plus" class="h-4 w-4 text-slate-600 group-open:text-white"></i>
-                        </span>
-                    </summary>
-                    <p class="px-5 pb-5 text-sm leading-relaxed text-slate-500 sm:px-6 sm:text-base">{{ $a }}</p>
-                </details>
+        </div></div>
+        <div class="k-denah" role="group" aria-label="Contoh lantai pabrik, pilih mesin untuk melihat kondisinya">
+            {{ $denah->svg() }}
+            <button type="button" class="k-pin cerita" style="{{ $denah->persen(135, 138, 160) }}" aria-pressed="true" aria-label="CNC Milling 3">@foreach($tahap as [, , , $ikon])<x-ph :name="$ikon" />@endforeach</button>
+            @foreach($mesin as [$nama, $kelas, $kondisi, $isi, $x, $y, $z])
+                <button type="button" class="k-pin {{ $kelas }}" style="{{ $denah->persen($x, $y, $z) }}" aria-pressed="false" aria-label="{{ $nama }}" data-kondisi="{{ $kondisi }}" data-isi="{{ $isi }}"><x-ph :name="$kelas === 'baik' ? 'check' : 'warning'" /></button>
             @endforeach
         </div>
-    </div>
-</section>
+        <div class="k-kartu" data-kartu data-nama="CNC Milling 3">
+            <header><h2 data-asli>CNC Milling 3</h2><time>08.12</time></header>
+            <b>Dilaporkan</b>
+            <p>{{ $tahap[0][2] }}</p>
+            <small>Data contoh. Pilih mesin lain di denah.</small>
+        </div>
+        <template>@foreach($tahap as [$jam, $status, $isi])<i data-jam="{{ $jam }}" data-status="{{ $status }}" data-isi="{{ $isi }}"></i>@endforeach</template>
+    </section>
 
+    <section class="s-ikrar" aria-label="Ringkasan">
+        <p class="s-lebar">Operator melapor dari HP. Teknisi tahu mesin mana yang harus didahulukan. Anda tahu kondisi pabrik tanpa menunggu rekap.</p>
+    </section>
 
-{{-- ============================================ --}}
-{{-- CTA                                           --}}
-{{-- ============================================ --}}
-<section class="bg-white px-4 pb-20 sm:px-6 sm:pb-28">
-    <div class="relative mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-slate-900 px-6 py-14 text-center text-white sm:px-12 sm:py-20">
-        <div class="lp-grid pointer-events-none absolute inset-0"></div>
-        <div data-parallax="-40" class="pointer-events-none absolute -top-24 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-brand-300/25 blur-3xl"></div>
+    <section class="k-aplikasi" aria-label="Tampilan aplikasi">
+        <div class="s-panggung s-lebar">
+            <picture><source media="(max-width: 639px)" data-g="{}/role-leader.webp" width="1200" height="750"><img class="s-layar" data-g="{}/leader-besar.webp" width="1920" height="1200" alt="Dashboard Leader Area di LaporIN" loading="lazy"></picture>
+            <img class="s-hp" data-g="{}/hp-data-mesin.webp" width="640" height="1385" alt="Halaman Data Mesin di HP operator" loading="lazy">
+        </div>
+    </section>
 
-        <div class="relative z-10 mx-auto max-w-2xl">
-            <h2 data-split class="text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
-                Siap melaporkan kerusakan dengan lebih rapi?
-            </h2>
-            <p data-reveal class="mt-4 text-base text-slate-300 sm:text-lg">
-                Masuk dengan akun Anda dan mulai pantau kondisi mesin hari ini.
-            </p>
-            <div data-reveal class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                @auth
-                    <a href="{{ route('dashboard') }}"
-                       class="group inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-300 px-7 py-4 text-sm font-bold text-slate-900 shadow-lg shadow-brand-300/20 transition hover:-translate-y-0.5 hover:brightness-110">
-                        Buka Dashboard <i data-lucide="arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5"></i>
-                    </a>
-                @else
-                    <a href="{{ route('login') }}"
-                       class="group inline-flex items-center justify-center gap-2 rounded-2xl bg-brand-300 px-7 py-4 text-sm font-bold text-slate-900 shadow-lg shadow-brand-300/20 transition hover:-translate-y-0.5 hover:brightness-110">
-                        Masuk ke LaporIN <i data-lucide="arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5"></i>
-                    </a>
-                @endauth
+    <section class="s-bagian" id="manfaat" aria-labelledby="j-manfaat">
+        <div class="s-lebar">
+            <div class="s-kepala"><h2 id="j-manfaat">Yang berubah di pabrik Anda</h2></div>
+            <ul class="k-petak" data-pasang>
+                @foreach($manfaat as [$gambar, $judul, $isi])<li><h3>{{ $judul }}</h3><p>{{ $isi }}</p>{{ App\Support\Iso::adegan($gambar)->svg() }}</li>@endforeach
+            </ul>
+        </div>
+    </section>
+
+    <section class="s-bagian abu" id="alur" aria-labelledby="j-alur">
+        <div class="d-lintas"><div class="d-layar">
+        <div class="s-lebar d-dua" data-adegan data-tahap="0">
+            <div class="d-kiri">
+                <h2 id="j-alur">Satu laporan, dari masuk sampai mesin beroperasi lagi</h2>
+                <div class="d-jam" aria-hidden="true">@foreach(str_split('08.12') as $h)<span @class(['titik' => $h === '.'])>{{ $h }}</span>@endforeach</div>
+                <div class="d-langkah" role="group" aria-label="Pilih tahap">
+                    @foreach($alur as [$jam, , , $sebagai, , $status, $warna])
+                        <button type="button" style="--w: {{ $warna }}" data-jam="{{ $jam }}" @if($loop->first) aria-current="step" @endif><i></i><span><b>{{ $status }}</b><span>{{ $sebagai }}</span></span></button>
+                    @endforeach
+                </div>
+            </div>
+            <div class="d-panggung">
+                <div class="d-lantai" aria-hidden="true">{{ App\Support\Iso::tahap()->svg() }}</div>
+                <div class="d-hp">
+                    @foreach($alur as $i => [, , , , , $status])<img data-g="{}/hp-tahap-{{ $i + 1 }}.webp" width="640" height="755" alt="Halaman Detail Laporan, tahap {{ $status }}" loading="lazy" decoding="async">@endforeach
+                </div>
+                <div class="d-teks">
+                    @foreach($alur as [$jam, $inisial, $siapa, $sebagai, $kata, $status])
+                        <article class="d-isi">
+                            <header><span class="s-inisial" aria-hidden="true">{{ $inisial }}</span><h3><span data-asli>{{ $siapa }}</span><small>{{ $sebagai }}</small></h3><time>{{ $jam }}</time></header>
+                            <p>{{ $kata }}</p>
+                        </article>
+                    @endforeach
+                </div>
             </div>
         </div>
-    </div>
-</section>
+        </div></div>
+    </section>
 
+    <section class="s-bagian" id="fitur" aria-labelledby="j-fitur">
+        <div class="z-lintas"><div class="z-layar">
+        <div class="s-lebar s-kepala s-sejajar">
+            <div>
+                <h2 id="j-fitur">Fitur untuk setiap bagian</h2>
+                <p>Tampilan asli dengan data contoh. Buka fiturnya satu per satu, lalu pilih gambarnya untuk memperbesar.</p>
+            </div>
+            <div class="z-kendali">
+                <button type="button" data-geser="-1" aria-label="Fitur sebelumnya"><x-ph name="arrow-left" /></button>
+                <button type="button" data-geser="1" aria-label="Fitur berikutnya"><x-ph name="arrow-right" /></button>
+            </div>
+        </div>
+        <div class="z-rel" tabindex="0" role="group" aria-label="Gambar fitur, geser ke samping">
+            @foreach(array_slice($fitur, 0, 4) as $i => [$file, $nama, $isi])
+                <figure class="z-kartu" data-i="{{ $i }}" style="--i: {{ $i }}">
+                    <button type="button" data-besar="{{ $i }}" aria-label="Perbesar gambar {{ $nama }}"><picture><source media="(max-width: 639px)" data-g="{}/hp-{{ $file }}.webp" width="640" height="1385"><img data-g="{}/{{ $file }}.webp" width="1920" height="1200" alt="Halaman {{ $nama }}" loading="lazy" decoding="async" draggable="false"></picture><span><x-ph name="magnifying-glass-plus" /></span></button>
+                    <span class="z-tegak" aria-hidden="true">{{ $nama }}</span>
+                    <figcaption><h3>{{ $nama }}</h3><p>{{ $isi }}</p></figcaption>
+                </figure>
+            @endforeach
+        </div>
+        <div class="s-lebar z-titik" aria-hidden="true">@foreach(range(1, 4) as $satu)<i></i>@endforeach</div>
+        </div></div>
+        <div class="s-lebar z-sisa">
+            <button type="button" class="s-btn garis" aria-expanded="false" aria-controls="fitur-lain">Lihat 4 fitur lainnya</button>
+            <div class="z-lain" id="fitur-lain" hidden>
+                @foreach(array_slice($fitur, 4) as $i => [$file, $nama, $isi])
+                    <figure class="z-mini">
+                        <button type="button" data-besar="{{ $i + 4 }}" aria-label="Perbesar gambar {{ $nama }}"><img data-g="{}/{{ $file }}.webp" width="1920" height="1200" alt="Halaman {{ $nama }}" loading="lazy" decoding="async"></button>
+                        <figcaption><h3>{{ $nama }}</h3><p>{{ $isi }}</p></figcaption>
+                    </figure>
+                @endforeach
+            </div>
+        </div>
+    </section>
+
+    <section class="s-bagian abu" id="keamanan" aria-labelledby="j-keamanan">
+        <div class="s-lebar">
+            <div class="s-kepala">
+                <h2 id="j-keamanan">Setiap orang hanya melihat bagiannya</h2>
+                <p>Ini pembagian bawaannya. Role dan izinnya bisa diubah mengikuti struktur perusahaan Anda.</p>
+            </div>
+            <div class="a-akses">
+                <div class="a-peran" role="group" aria-label="Pilih role">
+                    @foreach($peran as $kunci => $satu)<button type="button" data-peran="{{ $kunci }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}"><x-ph :name="$satu['ikon']" />{{ $satu['nama'] }}</button>@endforeach
+                </div>
+                <ul class="a-izin">
+                    @foreach($akses as [$bisa, $siapa])
+                        <li data-siapa="{{ implode(' ', $siapa) }}" @class(['bisa' => in_array(array_key_first($peran), $siapa, true)])><span class="a-tanda"><x-ph name="check" /><x-ph name="lock-simple" /></span><b>{{ $bisa }}</b><small>@if(count($siapa) === count($peran))<span>Semua role</span>@else @foreach($siapa as $k)<span>{{ $peran[$k]['nama'] }}</span>@endforeach @endif</small></li>
+                    @endforeach
+                </ul>
+            </div>
+            <ul class="a-daftar">
+                @foreach($aman as [$ikon, $judul, $isi])<li><x-ph :name="$ikon" /><div><h3>{{ $judul }}</h3><p>{{ $isi }}</p></div></li>@endforeach
+            </ul>
+        </div>
+    </section>
+
+    @if($demo)
+    <section class="s-bagian s-demo" id="demo" aria-labelledby="j-demo">
+        <div class="s-lebar">
+            <div class="s-kepala">
+                <h2 id="j-demo">Coba langsung, tanpa akun</h2>
+                <p>Ini aplikasi yang sebenarnya dengan data contoh yang hanya Anda lihat. Kirim laporan sebagai Operator, lalu masuk sebagai Leader Area untuk menyetujuinya.</p>
+            </div>
+            @if(session('kabar'))<p class="s-kabar" role="status">{{ session('kabar') }}</p>@endif
+            <div class="r-daftar">
+                @foreach($peran as $kunci => $satu)
+                    <h3><button type="button" class="r-nama" id="r-{{ $kunci }}" aria-controls="p-{{ $kunci }}" aria-expanded="{{ $loop->first ? 'true' : 'false' }}">
+                        <x-ph :name="$satu['ikon']" />
+                        <span>{{ $satu['nama'] }}@if(in_array($kunci, $sudahDicoba, true))<small>Sudah dicoba</small>@endif</span>
+                        <x-ph name="caret-down" class="r-panah" />
+                    </button></h3>
+                    <div class="r-panel" id="p-{{ $kunci }}" role="region" aria-labelledby="r-{{ $kunci }}" @if(!$loop->first) hidden @endif>
+                        <picture><source media="(max-width: 639px)" data-g="{}/hp-role-{{ $kunci }}.webp" width="640" height="1385"><img data-g="{}/role-{{ $kunci }}.webp" width="1200" height="750" alt="Dashboard {{ $satu['nama'] }}" loading="lazy" decoding="async"></picture>
+                        <div class="r-isi">
+                            <div>
+                                <p>{{ $satu['tugas'] }}</p>
+                                <form method="POST" action="{{ route('demo.mulai', $kunci) }}">
+                                    @csrf
+                                    <button type="submit" class="s-btn lime besar">Masuk sebagai {{ $satu['nama'] }}</button>
+                                </form>
+                            </div>
+                            <div>
+                                <h4>{{ $satu['judul'] }}</h4>
+                                <ol>@foreach($satu['langkah'] as [, $teks])<li>{{ $teks }}</li>@endforeach</ol>
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+            <p class="r-masukan">Sudah mencoba? <a href="#masukan">Beri masukan</a></p>
+        </div>
+    </section>
+    @endif
+
+    @if($hasil)
+    <section class="s-bagian" id="hasil" aria-labelledby="j-hasil">
+        <div class="s-lebar">
+            <div class="s-kepala">
+                <h2 id="j-hasil">Hasil pengujian demo</h2>
+                <p>Dihitung otomatis dari orang yang mencoba demo dan mengisi masukan.</p>
+            </div>
+            <dl class="h-angka">
+                <div><dt>Skenario selesai</dt><dd>{{ $hasil['berhasil'] }}%</dd><dd>{{ $angka($hasil['selesai']) }} dari {{ $angka($hasil['mulai']) }} skenario selesai</dd></div>
+                <div><dt>Jumlah penguji</dt><dd>{{ $angka($hasil['penguji']) }}</dd><dd>{{ $angka($hasil['mulai']) }} kali demo dibuka</dd></div>
+                <div><dt>Kepuasan</dt><dd>{{ $angka($hasil['puas'], 1) }}</dd><dd>dari 5</dd></div>
+                <div><dt>Berminat memakai</dt><dd>{{ $hasil['minat'] }}%</dd><dd>{{ $angka($hasil['tertarik']) }} dari {{ $angka($hasil['jawaban']) }} orang menjawab ya</dd></div>
+            </dl>
+        </div>
+    </section>
+    @endif
+
+    <section class="s-bagian" id="mulai" aria-labelledby="j-mulai">
+        <div class="s-lebar">
+            <div class="s-kepala"><h2 id="j-mulai">Tiga langkah untuk mulai</h2></div>
+            <ol class="l-langkah" data-pasang>@foreach($mulai as [$gambar, $judul, $isi])<li><div>{{ App\Support\Iso::adegan($gambar)->svg() }}</div><h3>{{ $judul }}</h3><p>{{ $isi }}</p></li>@endforeach</ol>
+        </div>
+    </section>
+
+    <section class="s-bagian s-tanya" id="tanya" aria-labelledby="j-tanya">
+        <div class="s-lebar q-dua" data-adegan>
+            <div class="q-lapo">
+                <div><h2 id="j-tanya">Tanya Lapo</h2><p>Lapo adalah asisten di halaman ini. Pilih pertanyaannya, jawabannya langsung muncul.</p></div>
+                <x-situs.lapo rupa="404" kelas="biru" />
+            </div>
+            <div class="q-kotak">
+                <div class="q-obrolan" role="log" aria-label="Obrolan dengan Lapo" tabindex="0" data-lenis-prevent>
+                    <p class="q-jawab">Halo, saya Lapo. Apa yang ingin Anda ketahui?</p>
+                </div>
+                <div class="q-pilih" role="group" aria-label="Pilih pertanyaan">
+                    @foreach($tanya as [$q, $a])<button type="button" data-jawab="{{ $a }}">{{ $q }}</button>@endforeach
+                </div>
+                <noscript><dl>@foreach($tanya as [$q, $a])<dt>{{ $q }}</dt><dd>{{ $a }}</dd>@endforeach</dl></noscript>
+            </div>
+        </div>
+    </section>
+
+    <section class="s-bagian abu" id="kontak" aria-labelledby="j-kontak">
+        <div class="s-lebar m-dua">
+            <div class="m-kata">
+                <h2 id="j-kontak">Jadwalkan demo untuk tim Anda</h2>
+                <p>Isi data singkat ini. Kami akan menghubungi Anda untuk menentukan waktunya.</p>
+                <ul class="m-kontak">
+                    <li><a href="mailto:laporin.project@gmail.com"><x-ph name="envelope-simple" /><span>Email<b>laporin.project@gmail.com</b></span></a></li>
+                    <li><a href="https://www.instagram.com/laporin_" target="_blank" rel="noopener"><x-ph name="instagram-logo" /><span>Instagram<b>@@laporin_</b></span></a></li>
+                </ul>
+            </div>
+            <form class="m-form" method="POST" action="{{ route('situs.kontak') }}" data-form="Kirim permintaan" novalidate>
+                @csrf
+                <div class="m-pasang">
+                    <div class="m-isian" data-isian="nama"><label for="t-nama">Nama</label><input id="t-nama" name="nama" maxlength="80" autocomplete="name" required></div>
+                    <div class="m-isian" data-isian="perusahaan"><label for="t-perusahaan">Perusahaan</label><input id="t-perusahaan" name="perusahaan" maxlength="120" autocomplete="organization" required></div>
+                    <div class="m-isian" data-isian="email"><label for="t-email">Email</label><input id="t-email" name="email" type="email" maxlength="120" autocomplete="email" required></div>
+                    <div class="m-isian" data-isian="telepon"><label for="t-telepon">Nomor WhatsApp <small>opsional</small></label><input id="t-telepon" name="telepon" type="tel" maxlength="25" autocomplete="tel"></div>
+                </div>
+                <div class="m-isian" data-isian="mesin">
+                    <label for="t-mesin">Jumlah mesin <small>opsional</small></label>
+                    <select id="t-mesin" name="mesin"><option value="">Belum tahu</option>@foreach($jumlahMesin as $k => $nama)<option value="{{ $k }}">{{ $nama }}</option>@endforeach</select>
+                </div>
+                <div class="m-isian" data-isian="pesan"><label for="t-pesan">Yang ingin dibahas <small>opsional</small></label><textarea id="t-pesan" name="pesan" rows="3" maxlength="1000"></textarea></div>
+                <input type="text" name="situs_web" class="m-jebak" tabindex="-1" autocomplete="off" aria-hidden="true">
+                <p class="m-galat" role="alert" hidden></p>
+                <button type="submit" class="s-btn utama besar">Kirim permintaan</button>
+                <small class="m-catatan">Data ini hanya dibaca tim LaporIN untuk menghubungi Anda. <a href="{{ route('situs.privasi') }}">Kebijakan privasi</a></small>
+                <div class="m-beres" hidden tabindex="-1"><x-ph name="check-circle" /><h3>Permintaan terkirim</h3><p>Kami akan menghubungi Anda lewat email atau WhatsApp yang Anda isi.</p></div>
+            </form>
+        </div>
+    </section>
 </main>
 
-
-{{-- ============================================ --}}
-{{-- FOOTER                                        --}}
-{{-- ============================================ --}}
-<footer class="bg-slate-900 text-slate-400">
-    <div class="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 sm:px-6 md:flex-row md:items-center md:justify-between">
-        <div class="max-w-sm">
-            <img src="{{ asset('images/Long.svg') }}" alt="LaporIN" class="h-8 w-auto">
-            <p class="mt-4 text-sm leading-relaxed">Sistem Monitoring dan Pelaporan Kerusakan Infrastruktur Industri.</p>
+<footer class="s-kaki">
+    <div class="s-lebar s-kaki-isi">
+        <div>
+            <img src="{{ asset('images/Long.svg') }}" alt="LaporIN" width="136" height="32" loading="lazy">
+            <p>Laporan kerusakan mesin untuk pabrik.</p>
         </div>
-
-        <nav class="flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="Footer">
-            <a href="#fitur"  class="transition hover:text-white">Fitur</a>
-            <a href="#alur"   class="transition hover:text-white">Alur Kerja</a>
-            <a href="#peran"  class="transition hover:text-white">Peran</a>
-            <a href="#faq"    class="transition hover:text-white">FAQ</a>
-            @guest
-                <a href="{{ route('login') }}" class="font-semibold text-brand-300 transition hover:brightness-110">Masuk</a>
-            @endguest
-        </nav>
+        <nav aria-label="Navigasi kaki">@foreach($menu + ['tanya' => 'Pertanyaan'] + ($demo ? ['masukan' => 'Beri masukan'] : []) + ['kontak' => 'Jadwalkan demo'] as $id => $nama)<a href="#{{ $id }}">{{ $nama }}</a>@endforeach</nav>
+        <ul>
+            <li><a href="mailto:laporin.project@gmail.com"><x-ph name="envelope-simple" />laporin.project@gmail.com</a></li>
+            <li><a href="https://www.instagram.com/laporin_" target="_blank" rel="noopener"><x-ph name="instagram-logo" />@@laporin_</a></li>
+        </ul>
     </div>
-
-    <div class="border-t border-white/10">
-        <p class="mx-auto max-w-6xl px-4 py-6 text-xs sm:px-6">© {{ date('Y') }} LaporIN. Seluruh hak cipta dilindungi.</p>
+    <div class="s-lebar s-kaki-bawah">
+        <p>&copy; {{ date('Y') }} LaporIN <a href="{{ route('situs.privasi') }}">Kebijakan privasi</a></p>
+        <button type="button" id="mampir" popovertarget="mampir-isi"><x-ph name="users" /><span><b data-mampir>&ndash;</b> pengunjung</span></button>
+    </div>
+    <div id="mampir-isi" class="s-mampir" popover>
+        <h2><span data-mampir>&ndash;</span> pengunjung</h2>
+        <p><b data-mampir-kini>0</b> di antaranya hari ini</p>
+        <div class="s-mampir-graf" role="img" aria-label="Pengunjung 7 hari terakhir"></div>
+        <small>Satu perangkat dihitung satu kali. Kami tidak menyimpan alamat IP.</small>
     </div>
 </footer>
 
+@if($demo)
+<dialog class="m-dialog" id="masukan" aria-labelledby="j-masukan">
+    <form class="m-form" method="POST" action="{{ route('situs.masukan') }}" data-form="Kirim masukan" novalidate data-lenis-prevent>
+        @csrf
+        <header><h2 id="j-masukan">Beri masukan</h2><button type="button" data-tutup-dialog aria-label="Tutup"><x-ph name="x" /></button></header>
+        <fieldset data-isian="kategori">
+            <legend>Jenis masukan</legend>
+            <div class="m-minat">@foreach($kategori as $k => [$nama, , $petunjuk])<label><input type="radio" name="kategori" value="{{ $k }}" data-petunjuk="{{ $petunjuk }}">{{ $nama }}</label>@endforeach</div>
+        </fieldset>
+        <fieldset data-isian="puas">
+            <legend>Seberapa puas Anda dengan demonya?</legend>
+            <div class="m-wajah">
+                @foreach($wajah as $n => [$ikon, $nama])<label><input type="radio" name="puas" value="{{ $n }}"><x-ph :name="$ikon" /><span>{{ $nama }}</span></label>@endforeach
+            </div>
+        </fieldset>
+        <fieldset data-isian="minat">
+            <legend>Apakah Anda berminat memakainya di tempat kerja?</legend>
+            <div class="m-minat">@foreach(['ya' => 'Ya', 'mungkin' => 'Mungkin', 'tidak' => 'Tidak'] as $v => $nama)<label><input type="radio" name="minat" value="{{ $v }}">{{ $nama }}</label>@endforeach</div>
+        </fieldset>
+        <div class="m-isian" data-isian="pesan"><label for="m-pesan">Masukan Anda</label><textarea id="m-pesan" name="pesan" rows="4" maxlength="1000"></textarea></div>
+        <div class="m-isian" data-isian="peran">
+            <label for="m-peran">Role yang dibahas <small>opsional</small></label>
+            <select id="m-peran" name="peran"><option value="">Semua atau umum</option>@foreach($peran as $k => $satu)<option value="{{ $k }}" @selected(count($sudahDicoba) && end($sudahDicoba) === $k)>{{ $satu['nama'] }}</option>@endforeach</select>
+        </div>
+        <div class="m-pasang">
+            <div class="m-isian" data-isian="nama"><label for="m-nama">Nama <small>opsional</small></label><input id="m-nama" name="nama" maxlength="80" autocomplete="name"></div>
+            <div class="m-isian" data-isian="email"><label for="m-email">Email <small>opsional</small></label><input id="m-email" name="email" type="email" maxlength="120" autocomplete="email"></div>
+        </div>
+        <input type="text" name="situs_web" class="m-jebak" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <p class="m-galat" role="alert" hidden></p>
+        <button type="submit" class="s-btn utama besar">Kirim masukan</button>
+        <div class="m-beres" hidden tabindex="-1"><x-ph name="check-circle" /><h3>Masukan terkirim</h3><p>Terima kasih. Tim LaporIN akan membacanya.</p><button type="button" class="s-btn garis" data-tutup-dialog>Tutup</button></div>
+    </form>
+</dialog>
+@endif
 
-{{-- LUCIDE ICONS --}}
-<script src="https://unpkg.com/lucide@latest"></script>
-<script>
-    if (window.lucide) { lucide.createIcons(); }
-
-    document.addEventListener('DOMContentLoaded', function () {
-        if (window.lucide) { lucide.createIcons(); }
-
-        // Scroll halus ke anchor (memakai Lenis kalau aktif)
-        document.querySelectorAll('a[href^="#"]').forEach(function (link) {
-            link.addEventListener('click', function (e) {
-                const id = this.getAttribute('href');
-                if (id.length < 2) return;
-                const target = document.querySelector(id);
-                if (!target) return;
-
-                e.preventDefault();
-                if (window.lenis) {
-                    window.lenis.scrollTo(target, { offset: -88, duration: 1.2 });
-                } else {
-                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }
-            });
-        });
-
-        // FAQ: ikon lucide di dalam <summary> tetap dirender saat dibuka
-        document.querySelectorAll('details').forEach(function (d) {
-            d.addEventListener('toggle', function () {
-                if (window.ScrollTrigger) ScrollTrigger.refresh();
-            });
-        });
-    });
-</script>
-
-{{-- Animasi: Lenis + GSAP + ScrollTrigger (partial bersama) --}}
-@include('partials.motion')
-
+<dialog class="v" id="besar" aria-label="Gambar fitur">
+    <header><h2></h2>
+        <div>
+            <button type="button" data-zoom="-1" aria-label="Perkecil"><x-ph name="magnifying-glass-minus" /></button>
+            <output>100%</output>
+            <button type="button" data-zoom="1" aria-label="Perbesar"><x-ph name="magnifying-glass-plus" /></button>
+        </div>
+        <button type="button" data-tutup aria-label="Tutup"><x-ph name="x" /></button>
+    </header>
+    <div class="v-bidang"><img alt="" draggable="false"></div>
+    <footer><button type="button" data-ganti="-1" aria-label="Gambar sebelumnya"><x-ph name="arrow-left" /></button><p></p><button type="button" data-ganti="1" aria-label="Gambar berikutnya"><x-ph name="arrow-right" /></button></footer>
+</dialog>
+<script>pasangGambar();</script>
 </body>
 </html>

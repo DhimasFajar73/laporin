@@ -9,6 +9,7 @@ use App\Observers\LaporanObserver;
 use App\Observers\MesinObserver;
 use App\Observers\UserObserver;
 use App\Observers\NotificationObserver;
+use App\Support\Navigation;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -64,12 +65,6 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($nik . '|' . $request->ip());
         });
 
-        RateLimiter::for('password-confirm', function (Request $request) {
-            return Limit::perMinute(3)->by(
-                ($request->user()?->id_user ?? 'guest') . '|' . $request->ip()
-            );
-        });
-
         /*
         |--------------------------------------------------------------------------
         | Scalability: Cache notifikasi (30 detik)
@@ -93,6 +88,7 @@ class AppServiceProvider extends ServiceProvider
             $view->with([
                 'notifications' => $notifications,
                 'unreadCount'   => $unreadCount,
+                'navigation'    => Navigation::for(Auth::user()),
             ]);
         });
 

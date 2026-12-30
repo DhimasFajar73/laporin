@@ -7,6 +7,10 @@ use Illuminate\Contracts\Validation\ValidationRule;
 
 class StrongPassword implements ValidationRule
 {
+    /**
+     * Semua syarat yang kurang disebutkan dalam satu pesan agar user tidak
+     * perlu mengirim form berkali-kali.
+     */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (!is_string($value)) {
@@ -14,29 +18,16 @@ class StrongPassword implements ValidationRule
             return;
         }
 
-        if (strlen($value) < 8) {
-            $fail('Password minimal 8 karakter.');
-            return;
-        }
+        $kurang = array_keys(array_filter([
+            'minimal 8 karakter' => strlen($value) < 8,
+            'maksimal 72 karakter' => strlen($value) > 72,
+            'mengandung huruf besar' => !preg_match('/[A-Z]/', $value),
+            'mengandung huruf kecil' => !preg_match('/[a-z]/', $value),
+            'mengandung angka' => !preg_match('/[0-9]/', $value),
+        ]));
 
-        if (strlen($value) > 72) {
-            $fail('Password maksimal 72 karakter.');
-            return;
-        }
-
-        if (!preg_match('/[A-Z]/', $value)) {
-            $fail('Password harus mengandung huruf besar.');
-            return;
-        }
-
-        if (!preg_match('/[a-z]/', $value)) {
-            $fail('Password harus mengandung huruf kecil.');
-            return;
-        }
-
-        if (!preg_match('/[0-9]/', $value)) {
-            $fail('Password harus mengandung angka.');
-            return;
+        if ($kurang !== []) {
+            $fail('Password harus ' . implode(', ', $kurang) . '.');
         }
     }
 }

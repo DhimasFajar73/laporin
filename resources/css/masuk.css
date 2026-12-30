@@ -1,0 +1,151 @@
+/* ============================================================ */
+/* MASUK: login, lupa password, dan password sementara.         */
+/* Kerangkanya resources/views/components/masuk.blade.php.      */
+/* Lantai pabrik memenuhi layar, form berupa kartu di atasnya.  */
+/* ============================================================ */
+@import "./iso.css";
+
+.mk { --muka: #fff; --latar: #e9edf2; --isian: #f1f4f8; --lime: #bef264; --tinta-tetap: #0f172a; position: relative; isolation: isolate; min-height: 100dvh; background: var(--latar); color: #0f172a; overflow: clip; }
+:root[data-tema=gelap] .mk { --muka: #162036; --latar: #0d1526; --isian: #0f182b; --lime: #bef264; --tinta-tetap: #0f172a; }
+.mk-logo { display: block; }
+.mk-logo img { width: 100%; }
+.mk-logo .terang { display: none; }
+.mk .mk-kata h2 { max-width: 12em; font-size: clamp(32px, 3.4vw, 50px); font-weight: 600; line-height: 1.06; letter-spacing: -.04em; text-wrap: balance; }
+.mk-kata p { max-width: 44ch; margin-top: 14px; color: #334155; font-size: 17px; line-height: 1.55; }
+.mk-hak { color: #475569; font-size: 13px; text-align: center; }
+.mk-kartu { position: relative; width: 100%; }
+.mk-kartu h1 { font-size: 30px; font-weight: 600; line-height: 1.15; letter-spacing: -.035em; }
+.mk-ket { margin-top: 10px; color: #334155; font-size: 16px; text-wrap: pretty; }
+.mk-balik { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -14px 0 8px -4px; padding: 0 4px; font-weight: 600; }
+.mk-balik svg.ph { width: 20px; height: 20px; transition: transform .3s cubic-bezier(.22,.8,.24,1); }
+.mk-balik:hover svg.ph { transform: translateX(-4px); }
+.mk-kaki { margin-top: 22px; color: #334155; text-align: center; }
+.mk-taut { display: inline-flex; align-items: center; min-height: 44px; color: #0f172a; font-weight: 600; text-decoration: underline 2px; text-underline-offset: 5px; cursor: pointer; }
+
+/* ---------- Isian ---------- */
+.mk form[data-periksa] { display: grid; gap: 18px; margin-top: 28px; }
+.mk form > .l-field { margin: 0; }
+.mk .u-ik .l-in { height: 52px; padding: 0 16px 0 46px; border: 1px solid #c3ccd8; border-radius: 12px; background: var(--isian); font-size: 15px; transition: border-color .2s, background-color .2s, box-shadow .2s; }
+.mk .u-ik .l-in:focus { border-color: #4d7c0f; outline: 0; background: var(--muka); box-shadow: 0 0 0 4px #84cc1640; }
+.mk .u-ik .l-in[aria-invalid=true] { border-color: #dc2626; }
+.mk .u-ik .l-in:disabled { background: #e2e8f0; color: #475569; cursor: not-allowed; }
+.mk .u-ik > svg.ph { top: 16px; left: 16px; color: #475569; }
+.mk .u-mata button { top: 4px; right: 4px; }
+.mk .u-mata button:disabled { display: none; }
+.mk-nik .l-in { text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.mk-nik .l-in::placeholder { text-transform: none; }
+.mk-caps { display: flex; align-items: center; gap: 6px; margin-top: 7px; color: #92400e; font-size: 13px; font-weight: 500; }
+.mk-caps[hidden] { display: none; }
+.mk-caps svg.ph { width: 16px; height: 16px; }
+.mk-sebaris { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
+.mk-ingat { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.mk-ingat input { appearance: none; width: 22px; height: 22px; flex: none; border: 1px solid #64748b; border-radius: 7px; background: var(--muka); cursor: pointer; transition: background-color .2s, border-color .2s; }
+.mk-ingat input:checked { border-color: #0f172a; background: #0f172a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='none' stroke='%23bef264' stroke-width='28' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M56 136l48 48L204 80'/%3E%3C/svg%3E") center / 18px no-repeat; }
+.mk .mk-kirim { width: 100%; min-height: 52px; border: 0; border-radius: 12px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mk .mk-kirim:disabled { opacity: .72; box-shadow: none; cursor: not-allowed; }
+
+/* Di mode gelap tombol navy menyatu dengan latar, jadi limau. */
+:root[data-tema=gelap] .mk .mk-kirim { background: var(--lime); color: var(--tinta-tetap); }
+
+/* ---------- Kabar dan langkah ---------- */
+.mk-kabar { display: flex; gap: 12px; margin-top: 22px; padding: 14px 16px; border-radius: 12px; line-height: 1.5; }
+.mk-kabar > div { flex: 1; min-width: 0; }
+.mk-kabar b { display: block; font-weight: 600; }
+.mk-kabar svg.ph { width: 20px; height: 20px; flex: none; margin-top: 1px; }
+.mk-kabar.merah { background: #fee2e2e6; color: #991b1b; }
+.mk-kabar.kuning { background: #fef3c7e6; color: #92400e; }
+.mk-kabar.hijau { background: #dcfce7e6; color: #166534; }
+.mk-sisa { height: 5px; margin-top: 10px; overflow: hidden; border-radius: 9px; background: #991b1b26; }
+.mk-sisa i { display: block; height: 100%; border-radius: 9px; background: #b91c1c; transform-origin: left; transition: transform 1s linear; }
+.mk-langkah { display: grid; gap: 18px; margin: 26px 0 30px; list-style: none; counter-reset: langkah; }
+.mk-langkah li { position: relative; min-height: 34px; padding-left: 50px; color: #334155; }
+.mk-langkah b { display: block; color: #0f172a; font-weight: 600; }
+.mk-langkah li::before { counter-increment: langkah; content: counter(langkah); position: absolute; top: 3px; left: 0; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--lime); color: var(--tinta-tetap); font-weight: 600; }
+
+/* ---------- Password sementara ---------- */
+.s-akun { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 14px; border-radius: 12px; background: var(--isian); }
+.s-akun .l-av.dark { width: 42px; height: 42px; font-size: 14px; }
+.s-akun > span:nth-child(2) { flex: 1 1 110px; min-width: 0; }
+.s-akun b { display: block; font-weight: 600; }
+.s-akun small { color: #475569; font-size: 13px; font-variant-numeric: tabular-nums; }
+.s-akun em { padding: 4px 12px; border-radius: 99px; background: #fef3c7; color: #92400e; font-size: 12.5px; font-style: normal; font-weight: 600; white-space: nowrap; }
+.mk-sandi form[data-periksa] { gap: 16px; margin-top: 20px; }
+.mk-sandi .mk-kaki { margin-top: 10px; }
+.mk .u-bar > span { background: #0f172a1f; }
+.mk .u-bar small { color: #334155; }
+.mk .u-bar[data-n="4"] small { color: #166534; }
+.mk .u-syarat li { background: #eef1f5; color: #334155; }
+.mk .u-syarat .ok { background: #0f172a; color: #bef264; }
+
+/* ---------- Ilustrasi: tidak ada panel, lantainya menyatu dengan halaman ---------- */
+.mk-adegan { position: absolute; z-index: -1; }
+.mk-kanan { position: relative; }
+.mk-kartu { --tebal: 12px; border-radius: 24px; background: var(--muka); }
+/* ---------- Laptop ---------- */
+@media (min-width: 1024px) {
+    /* --tepi: isi berhenti melebar di 1600px, lalu ditengahkan, supaya kartu tidak menjauh dari ilustrasinya di monitor lebar. */
+    .mk { --tepi: max(56px, (100vw - 1600px) / 2); display: grid; grid-template-columns: minmax(0, 1fr) calc(464px + var(--tepi)); }
+    .mk-merek { position: absolute; }
+    .mk-logo { position: fixed; z-index: 2; top: 40px; left: var(--tepi); width: 160px; }
+    :root[data-tema=gelap] .mk-logo .gelap { display: none; } :root[data-tema=gelap] .mk-logo .terang { display: block; }
+    .mk-blok { padding: 132px 24px 0 var(--tepi); }
+    .mk-kata { position: relative; }
+    .mk-adegan { bottom: -4vh; left: calc(var(--tepi) - 56px - 3vw); width: min(66vw, 122vh, 1360px); }
+    .mk-kanan { display: grid; align-content: center; padding: 56px var(--tepi) 64px 0; }
+    .mk-kartu { padding: 40px 38px 34px; }
+    .mk-hak { position: absolute; right: var(--tepi); bottom: 20px; width: 464px; }
+    /* Password sementara: kalimatnya paling panjang, jadi dibuat dua baris dan lokernya lebih kecil supaya tidak bersentuhan. */
+    .mk-baru .mk-kata p { max-width: 62ch; } .mk-baru .mk-adegan { left: calc(var(--tepi) - 56px + 3vw); width: min(60vw, 106vh, 1240px); }
+    /* Lupa password: judul dan form satu kolom di kiri, meja Data Entry mengisi sisa layar. */
+    .mk-lupa { grid-template-columns: 464px; align-content: center; gap: 28px; padding: 112px var(--tepi) 64px; }
+    .mk-lupa .mk-blok { display: contents; } .mk-lupa .mk-kanan { display: block; padding: 0; }
+    .mk-lupa .mk-adegan { right: calc(var(--tepi) - 56px); left: auto; width: min(74vw, 142vh, 1480px); } .mk-lupa .mk-hak { right: auto; left: var(--tepi); text-align: left; }
+}
+@media (min-width: 1024px) and (max-height: 820px) {
+    .mk-adegan { bottom: -10vh; }
+    .mk-blok { padding-top: 100px; } .mk-logo { top: 28px; width: 144px; } .mk .mk-kata h2 { font-size: clamp(30px, 2.9vw, 40px); } .mk-kata p { margin-top: 10px; font-size: 16px; }
+    .mk-kanan { padding-block: 18px 44px; }
+    .mk-lupa { gap: 18px; padding-block: 88px 48px; } .mk-lupa .mk-kanan { padding: 0; } .mk.mk-lupa .mk-kata h2 { max-width: none; font-size: 30px; } .mk-lupa .mk-kata p { display: none; }
+    .mk-hak { bottom: 12px; } .mk-kartu { padding: 28px 32px 22px; }
+    .mk form[data-periksa] { gap: 14px; margin-top: 18px; } .mk-kabar { margin-top: 14px; } .mk-kaki { margin-top: 12px; }
+    .mk-sandi h1 { font-size: 25px; } .mk-sandi .mk-kartu { padding: 20px 30px 12px; }
+    .mk-sandi .s-akun { margin-top: 10px; padding: 8px 12px; } .mk-sandi .s-akun .l-av.dark { width: 36px; height: 36px; }
+    .mk.mk-sandi form[data-periksa] { gap: 11px; margin-top: 14px; } .mk-sandi .l-label { margin-bottom: 5px; }
+    .mk-sandi .u-ik .l-in { height: 44px; } .mk-sandi .u-ik > svg.ph { top: 12px; } .mk-sandi .u-mata button { top: 0; }
+    .mk-sandi .u-bar { margin-top: 9px; } .mk-sandi .u-syarat { gap: 5px; margin-top: 8px; } .mk-sandi .u-syarat li { padding: 3px 8px; font-size: 12px; }
+    .mk-sandi .mk-kirim { min-height: 46px; } .mk-sandi .mk-kaki { margin-top: 6px; }
+}
+
+/* ---------- HP dan tablet: ilustrasi di atas, kartu form menutupi tepi bawahnya ---------- */
+@media (max-width: 1023px) {
+    html:has(.mk) { background: #e9edf2; } :root[data-tema=gelap]:has(.mk) { background: #0d1526; }
+    .mk { display: flex; flex-direction: column; justify-content: center; padding: 24px 16px; }
+    :root[data-tema=gelap] .mk-logo .gelap { display: none; } :root[data-tema=gelap] .mk-logo .terang { display: block; }
+    .mk-logo { width: 158px; margin: 0 auto; }
+    .mk-kata { display: none; }
+    .mk-blok { height: clamp(140px, 40dvh - 140px, 330px); }
+    .mk-adegan { left: 50%; width: clamp(430px, 62dvh, 760px); margin: -8px 0 0 calc(clamp(430px, 62dvh, 760px) * -.5); }
+    .mk-hak { margin-top: 22px; }
+    .mk-kanan { width: 100%; max-width: 480px; margin: 0 auto; }
+    .mk-kartu { padding: 26px 22px; }
+}
+@media (min-width: 600px) and (max-width: 1023px) { .mk-kartu { padding: 40px; } }
+/* Di bawah 16px, iPhone memperbesar halaman saat isian disentuh. */
+@media (max-width: 1023px) { .mk .u-ik .l-in { font-size: 16px; } }
+@media (max-width: 599px) {
+    .s-akun em { display: none; }
+    .mk form[data-periksa] { margin-top: 20px; } .mk-kaki { margin-top: 14px; }
+}
+/* Tanpa tempat untuk ilustrasi: layar pendek, atau form password sementara yang panjang. */
+@media (max-width: 1023px) and (max-height: 759px) { .mk-blok { display: none; } .mk-logo { margin-bottom: 20px; } }
+@media (min-width: 600px) and (max-width: 1023px) and (max-height: 880px) { .mk-blok { display: none; } .mk-logo { margin-bottom: 20px; } }
+@media (max-width: 1023px) and (max-height: 1040px) { .mk-baru .mk-blok { display: none; } .mk-baru .mk-logo { margin-bottom: 20px; } }
+/* Keyboard terbuka: sisa layar pendek, jadi yang tidak dibutuhkan saat mengetik disembunyikan. */
+@media (max-width: 599px) and (max-height: 520px) {
+    .mk { padding-block: 10px; }
+    .mk-merek, .mk-hak, .mk-ket:not(.tetap), .mk-kaki, .mk .s-akun, .mk-balik { display: none; }
+    .mk-kartu { padding: 16px 20px; border-radius: 16px; } .mk-kartu h1 { font-size: 20px; }
+    .mk form[data-periksa] { gap: 8px; margin-top: 10px; } .mk .l-label { margin-bottom: 5px; }
+    .mk .u-ik .l-in { height: 46px; } .mk .u-ik > svg.ph { top: 13px; } .mk .u-mata button { top: 1px; } .mk .mk-kirim { min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .mk-sisa i, .mk-balik svg.ph, .mk .mk-kirim { transition: none; } }

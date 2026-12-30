@@ -8,18 +8,21 @@ use App\Models\LaporanKerusakan;
 use App\Models\LeaderLine;
 use App\Models\LineProduksi;
 use App\Models\User;
-use App\Models\TeknisiLine;
+use App\Services\Laporan\KondisiMesinService;
 use App\Services\Laporan\RepairService;
 use App\Services\Laporan\VerificationService;
+use App\Services\Notifications\LaporanNotifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class LeaderLaporanController extends Controller
 {
     public function __construct(
         protected VerificationService $verificationService,
-        protected RepairService $repairService
+        protected RepairService $repairService,
+        protected LaporanNotifier $notifier
     ) {}
 
     /*
@@ -91,13 +94,7 @@ class LeaderLaporanController extends Controller
 
     private function handoverAllowedStatuses(): array
     {
-        return [
-            'diambil_teknisi',
-            'dalam_pengecekan',
-            'menunggu_sparepart',
-            'sedang_diperbaiki',
-            'perbaikan_ulang',
-        ];
+        return LaporanKerusakan::STATUS_DIKERJAKAN;
     }
 
     /*
@@ -147,8 +144,6 @@ class LeaderLaporanController extends Controller
 
     public function index(Request $request)
     {
-        $this->ensureActivePlacement();
-
         $assignedLineIds = $this->assignedLineIds();
 
         $query = LaporanKerusakan::with([
@@ -156,11 +151,7 @@ class LeaderLaporanController extends Controller
             'mesin',
             'line.gedung',
             'teknisiAktif',
-        ])
-            ->whereIn(
-                'id_line_produksi',
-                $assignedLineIds
-            );
+        ])->bolehDibukaLeader($request->user());
 
         // Pencarian laporan.
         if ($request->filled('search')) {
@@ -206,6 +197,9 @@ class LeaderLaporanController extends Controller
                 $request->input('line')
             );
         }
+
+        // Jumlah pada tab dihitung sebelum tab status dipilih.
+        $jumlah = LaporanKerusakan::jumlahPerStatus($query);
 
         // Filter status.
         if ($request->filled('status')) {
@@ -266,14 +260,19 @@ class LeaderLaporanController extends Controller
 
         $gedungs = Gedung::orderBy('nama_gedung')->get();
 
-        $lines = LineProduksi::whereIn(
-            'id_line_produksi',
-            $assignedLineIds
-        )
-            ->orderBy('kode_line')
-            ->get();
+        $lines = LineProduksi::orderBy('kode_line')->get();
+
+        // Laporan pada halaman ini yang boleh diverifikasi Leader yang masuk.
+        $menunggu = LaporanKerusakan::menungguVerifikasiOleh(auth()->user());
+        $bisaDiverifikasi = (clone $menunggu)
+            ->whereKey($laporan->getCollection()->modelKeys())
+            ->pluck('id_laporan_kerusakan')
+            ->all();
 
         return view('leader.index', [
+            'jumlah' => $jumlah,
+            'jumlahMenunggu' => $menunggu->count(),
+            'bisaDiverifikasi' => $bisaDiverifikasi,
             'laporan' => $laporan,
             'assignedLineIds' => $assignedLineIds,
             'gedungs' => $gedungs,
@@ -303,7 +302,7 @@ class LeaderLaporanController extends Controller
             'user',
             'mesin',
             'line.gedung',
-            'teknisiAktif',
+            'teknisiAktif.role',
         ])
             ->whereIn(
                 'id_line_produksi',
@@ -314,6 +313,8 @@ class LeaderLaporanController extends Controller
                 $this->handoverAllowedStatuses()
             )
             ->whereNotNull('id_teknisi_aktif');
+
+        $total = (clone $query)->count();
 
         // Pencarian laporan, mesin, pelapor, dan teknisi.
         if ($request->filled('search')) {
@@ -410,7 +411,8 @@ class LeaderLaporanController extends Controller
             'laporan',
             'gedungs',
             'lines',
-            'statuses'
+            'statuses',
+            'total'
         ));
     }
 
@@ -424,9 +426,6 @@ class LeaderLaporanController extends Controller
         VerifyLaporanRequest $request,
         LaporanKerusakan $laporan
     ) {
-        $this->ensureActivePlacement();
-        $this->ensureReportPlacement($laporan);
-
         abort_unless(
             $laporan->status_laporan === 'menunggu_verifikasi_leader',
             422,
@@ -457,13 +456,16 @@ class LeaderLaporanController extends Controller
         VerifyLaporanRequest $request,
         LaporanKerusakan $laporan
     ) {
-        $this->ensureActivePlacement();
-        $this->ensureReportPlacement($laporan);
-
         abort_unless(
             $laporan->status_laporan === 'menunggu_verifikasi_selesai',
             422,
             'Laporan ini tidak sedang menunggu verifikasi akhir.'
+        );
+
+        abort_unless(
+            $laporan->bisaDiverifikasiAkhirOleh(auth()->user()),
+            403,
+            'Verifikasi akhir dilakukan Leader yang menyetujui verifikasi awal. Leader lain di line yang sama dapat menggantikan bila Leader tersebut sudah keluar atau pindah.'
         );
 
         $this->verificationService->verifyFinal(
@@ -513,37 +515,9 @@ class LeaderLaporanController extends Controller
             'Laporan belum memiliki teknisi penanggung jawab.'
         );
 
-        $tanggalHariIni = now()->toDateString();
-
-        // Ambil teknisi dengan penempatan aktif pada line laporan.
-        $teknisiLineIds = TeknisiLine::query()
-            ->where(
-                'id_line_produksi',
-                $laporan->id_line_produksi
-            )
-            ->where(function ($query) use ($tanggalHariIni) {
-                $query->whereNull('tanggal_bergabung')
-                    ->orWhereDate(
-                        'tanggal_bergabung',
-                        '<=',
-                        $tanggalHariIni
-                    );
-            })
-            ->where(function ($query) use ($tanggalHariIni) {
-                $query->whereNull('tanggal_berakhir')
-                    ->orWhereDate(
-                        'tanggal_berakhir',
-                        '>=',
-                        $tanggalHariIni
-                    );
-            })
-            ->pluck('id_user')
-            ->unique()
-            ->values();
-
-        // Ambil teknisi aktif dengan permission laporan.repair.
+        // Ambil teknisi aktif dengan permission laporan.repair dari semua line.
         $teknisi = User::query()
-            ->whereIn('id_user', $teknisiLineIds)
+            ->with('role')
             ->where('status_aktif', true)
             ->where(
                 'id_user',
@@ -553,7 +527,8 @@ class LeaderLaporanController extends Controller
             ->orderBy('nama_user')
             ->get()
             ->filter(function ($user) {
-                return $user->hasPermission('laporan.repair');
+                return $user->isActive()
+                    && $user->hasPermission('laporan.repair');
             })
             ->values();
 
@@ -677,16 +652,26 @@ class LeaderLaporanController extends Controller
 
         $before = $laporan->toArray();
 
-        DB::transaction(function () use ($laporan, $data) {
+        $urgensiBerubah = DB::transaction(function () use ($laporan, $data) {
             $laporanTerkunci = LaporanKerusakan::whereKey(
                 $laporan->getKey()
             )
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            $urgensiLama = (string) $laporanTerkunci->tingkat_urgensi;
+
             $laporanTerkunci->update([
                 'tingkat_urgensi' => $data['tingkat_urgensi'],
             ]);
+
+            $berubah = $laporanTerkunci->wasChanged('tingkat_urgensi');
+
+            if ($berubah) {
+                app(KondisiMesinService::class)->saatUrgensiBerubah($laporanTerkunci, $urgensiLama);
+            }
+
+            return $berubah;
         });
 
         $laporan = $laporan->fresh();
@@ -698,6 +683,10 @@ class LeaderLaporanController extends Controller
             $before,
             $laporan->toArray()
         );
+
+        if ($urgensiBerubah) {
+            $this->notifyUrgencyChanged($laporan);
+        }
 
         event(
             new \App\Events\LaporanUpdated(
@@ -712,6 +701,28 @@ class LeaderLaporanController extends Controller
         );
     }
 
+    /**
+     * Kabari teknisi yang sedang mengerjakan. Laporan yang belum diambil atau
+     * pekerjaannya sudah selesai tidak memerlukan pemberitahuan ini.
+     */
+    private function notifyUrgencyChanged(LaporanKerusakan $laporan): void
+    {
+        if (!in_array($laporan->status_laporan, $this->handoverAllowedStatuses(), true)) {
+            return;
+        }
+
+        $teknisi = User::find($laporan->responsibleTechnicianId());
+
+        if ($teknisi) {
+            $this->notifier->notify(
+                $teknisi,
+                $laporan,
+                "Tingkat urgensi laporan {$laporan->nomor_tiket} diubah menjadi {$laporan->urgencyLabel()}.",
+                'urgensi:' . Str::ulid()
+            );
+        }
+    }
+
     /*
     |--------------------------------------------------------------------------
     | Riwayat Verifikasi
@@ -720,8 +731,6 @@ class LeaderLaporanController extends Controller
 
     public function history(Request $request)
     {
-        $this->ensureActivePlacement();
-
         $user = auth()->user();
 
         $assignedLineIds = $this->assignedLineIds();
@@ -738,6 +747,7 @@ class LeaderLaporanController extends Controller
                         $user->id_user
                     );
                 },
+                'verifikasiAwal.leader',
 
                 'verifikasiAkhir' => function ($query) use ($user) {
                     $query->where(
@@ -745,17 +755,16 @@ class LeaderLaporanController extends Controller
                         $user->id_user
                     );
                 },
+                'verifikasiAkhir.leader',
             ])
-            ->whereIn(
-                'id_line_produksi',
-                $assignedLineIds
-            )
             ->whereHas('verifikasi', function ($query) use ($user) {
                 $query->where(
                     'id_leader',
                     $user->id_user
                 );
             });
+
+        $total = (clone $query)->count();
 
         // Pencarian.
         if ($request->filled('search')) {
@@ -809,14 +818,6 @@ class LeaderLaporanController extends Controller
             );
         }
 
-        // Filter status.
-        if ($request->filled('status')) {
-            $query->where(
-                'status_laporan',
-                $request->input('status')
-            );
-        }
-
         // Filter jenis verifikasi.
         if ($request->filled('jenis')) {
             $jenisInput = $request->input('jenis');
@@ -846,6 +847,17 @@ class LeaderLaporanController extends Controller
             });
         }
 
+        // Jumlah pada tab dihitung sebelum tab status dipilih.
+        $jumlah = LaporanKerusakan::jumlahPerStatus($query);
+
+        // Filter status.
+        if ($request->filled('status')) {
+            $query->where(
+                'status_laporan',
+                $request->input('status')
+            );
+        }
+
         $this->prioritizeAssignedLines($query);
 
         $laporan = $query
@@ -855,14 +867,11 @@ class LeaderLaporanController extends Controller
 
         $gedungs = Gedung::orderBy('nama_gedung')->get();
 
-        $lines = LineProduksi::whereIn(
-            'id_line_produksi',
-            $assignedLineIds
-        )
-            ->orderBy('kode_line')
-            ->get();
+        $lines = LineProduksi::orderBy('kode_line')->get();
 
         return view('leader.history', [
+            'total' => $total,
+            'jumlah' => $jumlah,
             'laporan' => $laporan,
             'assignedLineIds' => $assignedLineIds,
             'gedungs' => $gedungs,

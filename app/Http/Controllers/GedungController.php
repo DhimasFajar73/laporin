@@ -4,191 +4,95 @@ namespace App\Http\Controllers;
 
 use App\Models\Gedung;
 use App\Support\AuditLogger;
+use App\Support\Penempatan;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class GedungController extends Controller
 {
-    /**
-     * Menampilkan daftar gedung.
-     */
+    /** Kartu gedung beserta line di dalamnya. */
     public function index(Request $request)
     {
-        $search = trim($request->input('search', ''));
+        $cari = trim((string) $request->input('search', ''));
+        $cocok = fn ($query, array $kolom) => $query->where(fn ($q) => collect($kolom)
+            ->each(fn ($k) => $q->orWhere($k, 'like', "%{$cari}%")));
 
-        $query = Gedung::query()
-            ->withCount('lines');
-
-        if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('kode_gedung', 'like', "%{$search}%")
-                    ->orWhere('nama_gedung', 'like', "%{$search}%")
-                    ->orWhere('lokasi', 'like', "%{$search}%");
-            });
-        }
-
-        $gedung = $query
+        $gedung = Gedung::query()
+            ->with(['lines' => fn ($q) => $q->denganPemakaian()->orderBy('kode_line')])
+            ->when($cari !== '', fn ($q) => $q->where(fn ($sub) => $cocok($sub, ['kode_gedung', 'nama_gedung', 'lokasi'])
+                ->orWhereHas('lines', fn ($line) => $cocok($line, ['kode_line', 'nama_line_produksi']))))
             ->orderBy('nama_gedung')
             ->paginate(12)
             ->withQueryString();
 
-        return view('master.gedung.index', compact(
-            'gedung',
-            'search'
-        ));
+        return view('master.gedung.index', [
+            'gedung' => $gedung,
+            'semuaGedung' => Gedung::orderBy('nama_gedung')->get(['id_gedung', 'nama_gedung']),
+            'orang' => Penempatan::rincianPerLine(),
+        ]);
     }
 
-    /**
-     * Form tambah gedung.
-     */
+    /** Formulirnya berupa panel di halaman daftar. */
     public function create()
     {
-        return view('master.gedung.create');
+        return redirect()->route('master.gedung.index', ['tambah' => 1]);
     }
 
-    /**
-     * Menyimpan gedung baru.
-     */
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'kode_gedung' => [
-                'required',
-                'string',
-                'max:20',
-                'unique:gedung,kode_gedung',
-            ],
+        $gedung = Gedung::create($this->validated($request));
 
-            'nama_gedung' => [
-                'required',
-                'string',
-                'max:100',
-            ],
-
-            'lokasi' => [
-                'nullable',
-                'string',
-                'max:255',
-            ],
-        ]);
-
-        $gedung = Gedung::create($data);
-
-        AuditLogger::write(
-            'Menambah gedung',
-            'gedung',
-            $gedung->id_gedung,
-            null,
-            $gedung->toArray()
-        );
+        AuditLogger::write('Menambah gedung', 'gedung', $gedung->id_gedung, null, $gedung->toArray());
 
         return redirect()
             ->route('master.gedung.index')
-            ->with(
-                'success',
-                'Gedung berhasil ditambahkan.'
-            );
+            ->with('success', "{$gedung->nama_gedung} ditambahkan.");
     }
 
-    /**
-     * Form edit gedung.
-     */
-    public function edit(Gedung $gedung)
+    public function update(Request $request, Gedung $gedung)
     {
-        return view(
-            'master.gedung.edit',
-            compact('gedung')
-        );
-    }
-
-    /**
-     * Memperbarui gedung.
-     */
-    public function update(
-        Request $request,
-        Gedung $gedung
-    ) {
-        $data = $request->validate([
-            'kode_gedung' => [
-                'required',
-                'string',
-                'max:20',
-
-                Rule::unique(
-                    'gedung',
-                    'kode_gedung'
-                )->ignore(
-                    $gedung->id_gedung,
-                    'id_gedung'
-                ),
-            ],
-
-            'nama_gedung' => [
-                'required',
-                'string',
-                'max:100',
-            ],
-
-            'lokasi' => [
-                'nullable',
-                'string',
-                'max:255',
-            ],
-        ]);
-
+        $data = $this->validated($request, $gedung);
         $before = $gedung->toArray();
-
         $gedung->update($data);
 
-        AuditLogger::write(
-            'Mengubah gedung',
-            'gedung',
-            $gedung->id_gedung,
-            $before,
-            $gedung->fresh()->toArray()
-        );
+        AuditLogger::write('Mengubah gedung', 'gedung', $gedung->id_gedung, $before, $gedung->fresh()->toArray());
 
         return redirect()
             ->route('master.gedung.index')
-            ->with(
-                'success',
-                'Gedung berhasil diperbarui.'
-            );
+            ->with('success', "{$gedung->nama_gedung} diubah.");
     }
 
-    /**
-     * Menghapus gedung.
-     */
     public function destroy(Gedung $gedung)
     {
-        /*
-         * Gedung tidak boleh dihapus
-         * jika masih memiliki line produksi.
-         */
         if ($gedung->lines()->exists()) {
-            return back()->withErrors([
-                'gedung' =>
-                    'Gedung masih memiliki line produksi.',
-            ]);
+            return back()->with('error', "{$gedung->nama_gedung} masih punya line. Pindahkan atau hapus linenya dulu.");
         }
 
         $before = $gedung->toArray();
-
         $gedung->delete();
 
-        AuditLogger::write(
-            'Menghapus gedung',
-            'gedung',
-            $gedung->id_gedung,
-            $before,
-            null
-        );
+        AuditLogger::write('Menghapus gedung', 'gedung', $gedung->id_gedung, $before, null);
 
         return redirect()
             ->route('master.gedung.index')
-            ->with(
-                'success',
-                'Gedung berhasil dihapus.'
-            );
+            ->with('success', "{$gedung->nama_gedung} dihapus.");
+    }
+
+    private function validated(Request $request, ?Gedung $gedung = null): array
+    {
+        $request->merge(['kode_gedung' => mb_strtoupper(trim((string) $request->input('kode_gedung')))]);
+
+        return $request->validate([
+            'nama_gedung' => ['required', 'string', 'max:100'],
+            'kode_gedung' => ['required', 'string', 'max:20', Rule::unique('gedung', 'kode_gedung')->ignore($gedung)],
+            'lokasi' => ['nullable', 'string', 'max:255'],
+        ], [
+            'nama_gedung.required' => 'Nama gedung wajib diisi.',
+            'nama_gedung.max' => 'Nama gedung paling banyak 100 karakter.',
+            'kode_gedung.required' => 'Kode gedung wajib diisi.',
+            'kode_gedung.max' => 'Kode gedung paling banyak 20 karakter.',
+            'kode_gedung.unique' => 'Kode ini sudah dipakai gedung lain.',
+            'lokasi.max' => 'Lokasi paling banyak 255 karakter.',
+        ]);
     }
 }

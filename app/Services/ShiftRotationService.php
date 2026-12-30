@@ -3,149 +3,81 @@
 namespace App\Services;
 
 use App\Models\AnggotaJadwalRotasi;
+use App\Models\JadwalRotasiShift;
 use App\Models\Shift;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
-use InvalidArgumentException;
+use Illuminate\Support\Collection;
 
+/**
+ * Menghitung giliran shift. Siklus ditentukan oleh grup: hari kerja, hari
+ * libur, lalu pindah ke shift berikutnya di urutan. Anggota mengikuti posisi
+ * siklus grup sejak tanggal mulai ikutnya.
+ */
 class ShiftRotationService
 {
-    /**
-     * Menghitung shift aktif anggota berdasarkan siklus grup.
-     *
-     * Anggota baru langsung mengikuti posisi siklus grup
-     * berdasarkan tanggal ketika anggota ditambahkan.
-     */
+    public const LIBUR = 'libur';
+
+    /** Shift aktif per ID, diambil sekali untuk banyak hitungan. */
+    private ?Collection $shifts = null;
+
+    /** Shift anggota pada tanggal itu; null saat libur atau tanpa jadwal. */
     public function calculateForMember(
         AnggotaJadwalRotasi $anggota,
         ?CarbonInterface $tanggal = null
     ): ?Shift {
+        $giliran = $this->untukAnggota($anggota, $tanggal ?? now());
+
+        return $giliran instanceof Shift ? $giliran : null;
+    }
+
+    /** Shift, LIBUR, atau null bila anggota belum ikut atau grupnya tidak berjalan. */
+    public function untukAnggota(AnggotaJadwalRotasi $anggota, CarbonInterface $tanggal): Shift|string|null
+    {
+        return $this->sudahIkut($anggota, $tanggal)
+            ? $this->untukGrup($anggota->jadwalRotasi, $tanggal)
+            : null;
+    }
+
+    /** Anggota aktif yang pada tanggal itu sudah mulai mengikuti grupnya. */
+    public function sudahIkut(AnggotaJadwalRotasi $anggota, CarbonInterface $tanggal): bool
+    {
         $anggota->loadMissing(['jadwalRotasi', 'user']);
 
-        $jadwal = $anggota->jadwalRotasi;
+        return $anggota->status_aktif
+            && $anggota->user?->status_aktif
+            && $anggota->jadwalRotasi
+            && $tanggal->toDateString() >= $anggota->tanggal_mulai_rotasi?->toDateString();
+    }
 
-        if (
-            !$anggota->status_aktif ||
-            !$anggota->user?->status_aktif ||
-            !$jadwal ||
-            !$jadwal->status_aktif
-        ) {
+    /** Shift, LIBUR, atau null bila grup nonaktif, belum mulai, atau shiftnya tidak bisa dipakai. */
+    public function untukGrup(JadwalRotasiShift $jadwal, CarbonInterface $tanggal): Shift|string|null
+    {
+        $urutan = $jadwal->idShift();
+        $kerja = $jadwal->interval_hari;
+
+        if (!$jadwal->status_aktif || !$jadwal->tanggal_mulai || $urutan === [] || $kerja < 1) {
             return null;
         }
 
-        $intervalKerja = (int) $jadwal->interval_hari;
-        $jumlahHariLibur = (int) $jadwal->jumlah_hari_libur;
+        $hariKe = (int) CarbonImmutable::parse($jadwal->tanggal_mulai->toDateString())
+            ->diffInDays(CarbonImmutable::parse($tanggal->toDateString()));
 
-        if ($intervalKerja < 1) {
-            throw new InvalidArgumentException(
-                'Interval kerja harus minimal 1 hari.'
-            );
-        }
-
-        if ($jumlahHariLibur < 0) {
-            throw new InvalidArgumentException(
-                'Jumlah hari libur tidak boleh negatif.'
-            );
-        }
-
-        $urutanShift = $jadwal->urutan_shift;
-
-        if (!is_array($urutanShift) || count($urutanShift) === 0) {
-            throw new InvalidArgumentException(
-                'Urutan shift belum dikonfigurasi.'
-            );
-        }
-
-        foreach ($urutanShift as $idShift) {
-            if (
-                !is_int($idShift) &&
-                !(is_string($idShift) && ctype_digit($idShift))
-            ) {
-                throw new InvalidArgumentException(
-                    'Urutan shift harus berisi ID shift berupa angka.'
-                );
-            }
-
-            if ((int) $idShift < 1) {
-                throw new InvalidArgumentException(
-                    'ID shift pada urutan harus lebih besar dari nol.'
-                );
-            }
-        }
-
-        $urutanShift = array_map(
-            'intval',
-            array_values($urutanShift)
-        );
-
-        if (!$jadwal->tanggal_mulai || !$anggota->created_at) {
-            throw new InvalidArgumentException(
-                'Tanggal mulai jadwal dan tanggal penambahan anggota wajib diisi.'
-            );
-        }
-
-        // Awal siklus ditentukan oleh grup.
-        $tanggalMulaiJadwal = CarbonImmutable::parse(
-            $jadwal->tanggal_mulai
-        )->startOfDay();
-
-        // Tanggal anggota didaftarkan ke grup.
-        $tanggalDitambahkan = CarbonImmutable::parse(
-            $anggota->created_at
-        )->startOfDay();
-
-        // Tanggal yang ingin dihitung.
-        $tanggalPerhitungan = $tanggal
-            ? CarbonImmutable::instance($tanggal)->startOfDay()
-            : CarbonImmutable::now()->startOfDay();
-
-        // Anggota belum ditambahkan pada tanggal tersebut.
-        if ($tanggalPerhitungan->lessThan($tanggalDitambahkan)) {
+        if ($hariKe < 0) {
             return null;
         }
 
-        // Jadwal grup belum dimulai.
-        if ($tanggalPerhitungan->lessThan($tanggalMulaiJadwal)) {
-            return null;
+        $putaran = $kerja + max(0, $jadwal->jumlah_hari_libur);
+
+        if ($hariKe % $putaran >= $kerja) {
+            return self::LIBUR;
         }
 
-        // Total satu siklus kerja dan libur.
-        $totalHariSiklus = $intervalKerja + $jumlahHariLibur;
+        return $this->shiftAktif()->get($urutan[intdiv($hariKe, $putaran) % count($urutan)]);
+    }
 
-        // Hitung hari kalender sejak grup mulai.
-        $jumlahHariSejakMulai = (int) $tanggalMulaiJadwal->diffInDays(
-            $tanggalPerhitungan
-        );
-
-        // Posisi hari dalam siklus.
-        $posisiHariSiklus = $jumlahHariSejakMulai % $totalHariSiklus;
-
-        // Jika melewati jumlah hari kerja, berarti libur.
-        if ($posisiHariSiklus >= $intervalKerja) {
-            return null;
-        }
-
-        // Pergantian shift setelah periode kerja dan libur selesai.
-        $jumlahSiklusSelesai = intdiv(
-            $jumlahHariSejakMulai,
-            $totalHariSiklus
-        );
-
-        $indeksShift = $jumlahSiklusSelesai % count($urutanShift);
-
-        $idShiftAktif = $urutanShift[$indeksShift];
-
-        $shift = Shift::query()
-            ->where('id_shift', $idShiftAktif)
-            ->where('status_aktif', true)
-            ->first();
-
-        if (!$shift) {
-            throw new InvalidArgumentException(
-                "Shift ID {$idShiftAktif} tidak ditemukan atau nonaktif."
-            );
-        }
-
-        return $shift;
+    private function shiftAktif(): Collection
+    {
+        return $this->shifts ??= Shift::query()->where('status_aktif', true)->get()->keyBy('id_shift');
     }
 }

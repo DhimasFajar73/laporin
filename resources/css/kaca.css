@@ -1,0 +1,62 @@
+/* ============================================================ */
+/* GAYA KACA untuk semua halaman setelah login. Tanpa           */
+/* backdrop-filter: latarnya sudah lembut, jadi panel tembus    */
+/* pandang biasa terlihat sama dan jauh lebih ringan.           */
+/* Diimpor paling akhir karena menimpa warna dasar kartu.       */
+/* ============================================================ */
+:root { --kc: rgb(255 255 255 / .58); --kc2: rgb(255 255 255 / .72); --kc-tepi: rgb(255 255 255 / .85); --kc-garis: rgb(15 23 42 / .08); --kc-tinta: rgb(15 23 42 / .05); }
+:root[data-tema=gelap] { --kc: rgb(148 178 230 / .09); --kc2: rgb(148 178 230 / .14); --kc-tepi: rgb(190 210 255 / .13); --kc-garis: rgb(190 210 255 / .1); --kc-tinta: rgb(190 210 255 / .1); }
+
+/* Latar di lapisannya sendiri: digambar sekali, tidak diulang saat digulir. Arsir pilihan pengguna ada di atasnya. */
+body:has(.app-shell)::after { content: ""; position: fixed; z-index: -2; inset: 0; pointer-events: none; transform: translateZ(0); background: radial-gradient(60% 55% at 92% 4%, #bfdbfe, transparent), radial-gradient(50% 50% at 30% 30%, #d9f99d99, transparent), radial-gradient(55% 60% at 100% 85%, #a7f3d0, transparent), radial-gradient(60% 60% at 35% 105%, #c7d2fe, transparent), #e8eef6; }
+:root[data-tema=gelap] body:has(.app-shell)::after { background: radial-gradient(60% 55% at 92% 4%, #1d3a6e, transparent), radial-gradient(45% 45% at 30% 30%, #2c451766, transparent), radial-gradient(55% 60% at 100% 85%, #0f4a43, transparent), radial-gradient(60% 60% at 35% 105%, #2b2f6b, transparent), #0b1222; }
+:root[data-latar=gradasi] body:has(.app-shell)::before, :root[data-latar=polos] body::before { display: none; }
+/* Polos: satu warna saja. Kartunya lebih pekat supaya tetap terpisah dari latar. */
+:root[data-latar=polos] { --kc: rgb(255 255 255 / .9); --kc2: #fff; --kc-tepi: rgb(15 23 42 / .06); }
+:root[data-latar=polos] body:has(.app-shell)::after { background: #eef2f7; }
+:root[data-tema=gelap][data-latar=polos] { --kc: rgb(148 178 230 / .1); --kc2: rgb(148 178 230 / .15); --kc-tepi: rgb(190 210 255 / .13); }
+:root[data-tema=gelap][data-latar=polos] body:has(.app-shell)::after { background: #0b1222; }
+@media print { body:has(.app-shell)::after { display: none; } }
+
+/* ---------- Kartu dan grafik ---------- */
+.app-main :is(.l-card, .d-card), .app-bell, .app-me { background: var(--kc) !important; box-shadow: inset 0 0 0 1px var(--kc-tepi), 0 14px 34px -22px rgb(15 23 42 / .35); }
+.app-main .g-tumpuk i { background-image: linear-gradient(rgb(255 255 255 / .42), rgb(255 255 255 / 0) 80%) !important; }
+.app-main .g-kol > div:not(.kini) { background: var(--kc-tinta); }
+.app-main .d-stat.d-kpi { padding: 18px 20px; border-radius: 24px; background: var(--kc); box-shadow: inset 0 0 0 1px var(--kc-tepi), 0 14px 34px -22px rgb(15 23 42 / .35); }
+.app-main .d-stats:has(.d-hot) { align-items: stretch; gap: 16px; }
+.app-main .d-stat.d-hot { background: radial-gradient(90% 120% at 100% 100%, #3f6212, transparent 70%), #0f172a; }
+
+/* ---------- HP dan tablet ---------- */
+@media (max-width: 1199px) {
+    /* Pembungkus daftar tidak terlihat di HP, jadi tiap kartu berdiri sendiri. */
+    .app-main .l-list.l-list { background: none !important; box-shadow: none !important; }
+    .app-main .l-list .l-search .l-in { border-radius: 99px !important; }
+    .l-list .l-cards { gap: 16px; }
+    .l-list .l-filter { gap: 10px; margin-bottom: 18px !important; }
+    .l-list .l-search .l-in, .l-list .l-ftoggle { background-color: var(--kc2) !important; border-color: var(--kc-tepi) !important; box-shadow: inset 0 0 0 1px var(--kc-tepi); }
+    .l-list .l-empty, .l-list .sk-row { background: var(--kc2); }
+    .l-rc.l-rc { padding: 18px; border-radius: 24px; background: linear-gradient(180deg, color-mix(in srgb, var(--lt, #e2e8f0) 85%, transparent), transparent 58%), rgb(255 255 255 / .74); box-shadow: inset 0 0 0 1px var(--kc-tepi), 0 6px 16px -10px rgb(15 23 42 / .28); }
+    :root[data-tema=gelap] .l-rc.l-rc { background: linear-gradient(180deg, color-mix(in srgb, var(--lt, #26334b) 20%, transparent), transparent 58%), rgb(148 178 230 / .13); }
+    .l-rc-m > .mine, .l-rc.l-rc .l-code { background: var(--kc2); }
+}
+@media (max-width: 1023px) {
+    /* Bayangan lebar mahal digambar di HP; tepi terang sudah cukup membedakan kartu. */
+    .app-main :is(.l-card, .d-card, .d-stat.d-kpi) { box-shadow: inset 0 0 0 1px var(--kc-tepi), 0 6px 16px -10px rgb(15 23 42 / .28); }
+    .c-daftar { background: var(--kc2); }
+    .app-main .c-kotak { background: none !important; box-shadow: none !important; }
+    .app-main .d-stats:has(.d-hot) .d-kpi { align-items: flex-start; align-self: stretch; height: auto; }
+
+    /* Muncul saat dibuka: lebih pendek jaraknya, sedikit jedanya. Yang di bawah layar tidak pernah disembunyikan. */
+    .g-naik { animation: kc-naik .62s cubic-bezier(.22, .8, .24, 1) calc(var(--i, 0) * 45ms) backwards; }
+    .g-baris { animation-duration: .4s; animation-delay: calc(var(--i, 0) * 25ms); }
+    /* Angka yang naik hanya menghitung ulang kartunya sendiri. */
+    .k-charts > .l-card, .d-card:has(.g-graf, .d-donut), .d-stat, .l-rc { contain: layout style; }
+}
+@keyframes kc-naik { from { opacity: 0; transform: translate3d(0, 12px, 0); } }
+@media (max-width: 767px) {
+    .l-list .l-cards { gap: 14px; }
+    .app-main .l-card + .l-card, .app-main .k-gap { margin-top: 16px; }
+    .app-main .dash > *, .app-main .d-stats { margin-bottom: 16px; }
+}
+/* Panah pilihan digambar abu tua, jadi perlu versi terang di mode gelap. */
+:root[data-tema=gelap] :is(.lap, .l-sheet, .l-dialog) select.l-in.l-in { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256' fill='none' stroke='%23a3b3cc' stroke-width='20' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M208 96l-80 80-80-80'/%3E%3C/svg%3E"); }

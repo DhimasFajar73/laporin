@@ -2,243 +2,92 @@
 
 @section('title', 'Line Produksi')
 @section('heading', 'Line Produksi')
-@section('hide_header', '1')
+@section('subheading', 'Line, gedungnya, dan isinya')
 @section('bare_content', '1')
 
 @section('content')
+@php
+    use App\Support\DaftarLaporan;
 
-<div class="space-y-4 sm:space-y-5 lg:space-y-6">
+    $filter = ['gedung' => DaftarLaporan::gedung($semuaGedung, is_scalar(request('gedung')) ? request('gedung') : '')];
+    $bolehTambah = auth()->user()->hasPermission('line.create');
+    $bolehUbah = auth()->user()->hasPermission('line.update');
+    $jumlahOrang = fn ($line) => array_sum($orang[$line->id_line_produksi] ?? []);
+@endphp
 
-    {{-- ============================================ --}}
-    {{-- HERO                                          --}}
-    {{-- ============================================ --}}
-    <section class="relative overflow-hidden rounded-3xl border border-slate-200/70 bg-gradient-to-br from-white via-slate-50 to-blue-50/60 p-5 shadow-sm sm:p-8 lg:p-10">
-        <div data-parallax="-40" class="pointer-events-none absolute -top-16 -right-10 h-56 w-56 rounded-full bg-blue-200/50 blur-3xl sm:h-72 sm:w-72"></div>
-        <div data-parallax="30" class="pointer-events-none absolute -bottom-20 left-1/3 h-56 w-56 rounded-full bg-emerald-200/40 blur-3xl sm:h-72 sm:w-72"></div>
-        <div data-parallax="-20" class="pointer-events-none absolute left-10 top-10 h-32 w-32 rounded-full bg-purple-200/40 blur-2xl"></div>
+<div class="lap">
+    <section class="l-daftar{{ $bolehUbah ? '' : ' m-diam' }}" data-total="{{ $lines->total() }}" data-satuan="line">
+        <div class="l-card l-list">
+            <x-laporan.saringan :action="route('master.line.index')" :filter="$filter" cari="Cari nama, kode, atau gedung" label-cari="Cari line">
+                <x-slot:aksi>
+                    @if($bolehTambah)
+                        <button type="button" class="l-btn dark g-tambah" data-buka-panel="panel-line-baru" aria-haspopup="dialog"><x-ph name="plus" />Tambah line</button>
+                    @endif
+                </x-slot:aksi>
+            </x-laporan.saringan>
 
-        <div class="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-            <div class="max-w-2xl">
-                <div data-reveal class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-3 py-1.5 text-xs font-medium text-slate-600 backdrop-blur-md">
-                    <i data-lucide="git-branch" class="h-3.5 w-3.5"></i>
-                    {{ $lines->total() }} line terdaftar
-                </div>
+            <x-laporan.kerangka-baris class="l-muat" />
 
-                <h2 data-split class="mt-4 text-2xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
-                    Line Produksi
-                </h2>
-                <p data-reveal class="mt-3 text-sm text-slate-500 sm:text-base">
-                    Kelola line produksi berdasarkan gedung.
-                </p>
-            </div>
-
-            @if(auth()->user()->hasPermission('line.create'))
-                <a data-reveal href="{{ route('master.line.create') }}"
-                   class="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-2xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-slate-900/15 transition hover:-translate-y-0.5 hover:bg-slate-800 lg:self-auto">
-                    <i data-lucide="plus" class="h-4 w-4"></i>
-                    <span>Tambah Line</span>
-                </a>
-            @endif
-        </div>
-    </section>
-
-    {{-- ============================================ --}}
-    {{-- MAIN CARD                                     --}}
-    {{-- ============================================ --}}
-    <section class="rounded-3xl border border-slate-200/70 bg-white shadow-sm">
-        <div class="p-4 sm:p-6">
-
-            {{-- SEARCH --}}
-            <form method="GET" action="{{ route('master.line.index') }}" class="mb-6 rounded-2xl border border-slate-200 bg-slate-50/50 p-3">
-                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                    <div class="relative flex-1">
-                        <i data-lucide="search" class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
-                        <input type="text" name="search" value="{{ $search }}"
-                               placeholder="Cari kode line, nama line, deskripsi, atau gedung..."
-                               autocomplete="off"
-                               class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-11 pr-4 text-sm text-slate-900 transition focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900">
-                    </div>
-
-                    <div class="flex items-center gap-2 shrink-0">
-                        <button type="submit" class="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800">
-                            <i data-lucide="search" class="h-4 w-4"></i>
-                            <span>Cari</span>
-                        </button>
-
-                        @if($search !== '')
-                            <a href="{{ route('master.line.index') }}" title="Reset"
-                               class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900">
-                                <i data-lucide="rotate-ccw" class="h-4 w-4"></i>
-                            </a>
+            <div class="l-rows" aria-live="polite" data-total-baru="{{ $lines->total() }}">
+                @if($lines->isEmpty())
+                    <div class="l-empty">
+                        @if(DaftarLaporan::tersaring($filter))
+                            <b>Tidak ada line yang cocok</b>Ubah kata kunci atau filter gedung.<br>
+                            <a class="l-btn" href="{{ route('master.line.index') }}">Hapus filter</a>
+                        @else
+                            <b>Belum ada line</b>Line yang ditambahkan muncul di sini.
                         @endif
                     </div>
-                </div>
-            </form>
-
-            {{-- TABEL LINE --}}
-            <div class="-mx-4 overflow-x-auto border-t border-slate-100 sm:mx-0">
-                <table class="w-full min-w-[800px] text-sm sm:min-w-0">
-                    <thead class="bg-slate-50">
-                        <tr>
-                            <th class="px-4 py-3 text-left text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">Kode</th>
-                            <th class="px-4 py-3 text-left text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">Nama Line</th>
-                            <th class="px-4 py-3 text-left text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">Gedung</th>
-                            <th class="px-4 py-3 text-center text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">Mesin</th>
-                            <th class="px-4 py-3 text-right text-[10px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">Aksi</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-                        @forelse($lines as $item)
-                            <tr class="border-t border-slate-100 transition hover:bg-slate-50/60">
-                                {{-- KODE --}}
-                                <td class="px-4 py-4 align-middle">
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-mono font-semibold whitespace-nowrap">
-                                        <i data-lucide="hash" class="h-3 w-3 text-slate-400"></i>
-                                        {{ $item->kode_line }}
-                                    </span>
-                                </td>
-
-                                {{-- NAMA LINE --}}
-                                <td class="px-4 py-4 align-middle">
-                                    <div class="flex items-center gap-3 min-w-0">
-                                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-brand-300">
-                                            <i data-lucide="git-branch" class="h-5 w-5"></i>
-                                        </div>
-                                        <span class="truncate font-semibold text-slate-900">{{ $item->nama_line_produksi }}</span>
-                                    </div>
-                                </td>
-
-                                {{-- GEDUNG --}}
-                                <td class="px-4 py-4 align-middle">
-                                    @if($item->gedung)
-                                        <div class="flex items-center gap-1.5 text-slate-600 text-sm">
-                                            <i data-lucide="building-2" class="h-4 w-4 text-slate-400 shrink-0"></i>
-                                            <span class="truncate max-w-[200px]" title="{{ $item->gedung->nama_gedung }}">{{ $item->gedung->nama_gedung }}</span>
-                                        </div>
-                                    @else
-                                        <span class="text-slate-400 text-sm">-</span>
-                                    @endif
-                                </td>
-
-                                {{-- MESIN COUNT --}}
-                                <td class="px-4 py-4 align-middle text-center">
-                                    @if($item->mesins_count > 0)
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700">
-                                            <i data-lucide="cpu" class="h-3 w-3"></i>
-                                            {{ $item->mesins_count }}
-                                        </span>
-                                    @else
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500">
-                                            0
-                                        </span>
-                                    @endif
-                                </td>
-
-                                {{-- AKSI --}}
-                                <td class="px-4 py-4 align-middle text-right">
-                                    <div class="inline-flex items-center gap-2">
-                                        @if(auth()->user()->hasPermission('line.update'))
-                                            <a href="{{ route('master.line.edit', $item) }}" class="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800">
-                                                <i data-lucide="settings-2" class="h-3 w-3"></i>
-                                                <span>Edit</span>
-                                            </a>
-                                        @endif
-
-                                        @if(auth()->user()->hasPermission('line.delete'))
-                                            <form method="POST" action="{{ route('master.line.destroy', $item) }}" onsubmit="return confirm('Hapus line ini?');" class="inline">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100">
-                                                    <i data-lucide="trash-2" class="h-3 w-3"></i>
-                                                    <span>Hapus</span>
-                                                </button>
-                                            </form>
-                                        @endif
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
+                @else
+                    <table class="l-table">
+                        <thead>
                             <tr>
-                                <td colspan="5" class="py-14 text-center">
-                                    <div class="flex flex-col items-center gap-2 text-slate-400">
-                                        <span class="flex h-16 w-16 items-center justify-center rounded-3xl bg-slate-50">
-                                            <i data-lucide="git-branch" class="h-8 w-8"></i>
-                                        </span>
-                                        <p class="text-sm">
-                                            @if($search !== '')
-                                                Line "<strong class="text-slate-600">{{ $search }}</strong>" tidak ditemukan.
-                                            @else
-                                                Belum ada data line produksi.
-                                            @endif
-                                        </p>
-                                    </div>
-                                </td>
+                                <th scope="col">Line</th>
+                                <th scope="col">Kode</th>
+                                <th scope="col">Gedung</th>
+                                <th scope="col">Mesin</th>
+                                <th scope="col">Orang ditempatkan</th>
+                                @if($bolehUbah)<th scope="col"><span class="sr-only">Buka</span></th>@endif
                             </tr>
-                        @endforelse
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            @foreach($lines as $line)
+                                <tr @if($bolehUbah) data-buka-panel="panel-line-{{ $line->id_line_produksi }}" @endif>
+                                    <td>@if($bolehUbah)<button type="button" class="g-nama" aria-haspopup="dialog">{{ $line->nama_line_produksi }}</button>@else<b class="g-nama">{{ $line->nama_line_produksi }}</b>@endif @if($line->deskripsi)<small>{{ $line->deskripsi }}</small>@endif</td>
+                                    <td class="nw">{{ $line->kode_line }}</td>
+                                    <td>{{ $line->gedung?->nama_gedung ?? '-' }}</td>
+                                    <td class="nw">@if($line->mesins_count){{ $line->mesins_count }} mesin @else<span class="u-abu">Belum ada</span>@endif</td>
+                                    <td class="nw">@if($jumlahOrang($line)){{ $jumlahOrang($line) }} orang @else<span class="u-abu">Belum ada</span>@endif</td>
+                                    @if($bolehUbah)<td class="act"><x-ph name="caret-right" /></td>@endif
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+
+                    <ul class="l-cards">
+                        @foreach($lines as $line)
+                            <li class="l-rc g-rc" @if($bolehUbah) data-buka-panel="panel-line-{{ $line->id_line_produksi }}" @endif>
+                                <div class="l-rc-m">
+                                    <span class="d-ic netral"><x-ph name="factory" weight="duotone" /></span>
+                                    <span><b>@if($bolehUbah)<button type="button" class="g-nama" aria-haspopup="dialog">{{ $line->nama_line_produksi }}</button>@else{{ $line->nama_line_produksi }}@endif</b><small>{{ $line->kode_line }}, {{ $line->gedung?->nama_gedung ?? '-' }}</small></span>
+                                </div>
+                                <dl><div><dt>Mesin</dt><dd>{{ $line->mesins_count ?: 'Belum ada' }}</dd></div><div><dt>Orang</dt><dd>{{ $jumlahOrang($line) ?: 'Belum ada' }}</dd></div></dl>
+                            </li>
+                        @endforeach
+                    </ul>
+
+                    <x-laporan.halaman :laporan="$lines" satuan="line" />
+                @endif
+
+                {{-- Panel ikut dimuat ulang bersama hasil pencarian. --}}
+                @includeWhen($bolehTambah, 'master.line.partials.panel', ['satu' => null, 'orang' => []])
+                @if($bolehUbah)
+                    @foreach($lines as $line)
+                        @include('master.line.partials.panel', ['satu' => $line, 'orang' => $orang[$line->id_line_produksi] ?? []])
+                    @endforeach
+                @endif
             </div>
-
-            {{-- PAGINATION --}}
-            @if($lines->hasPages())
-                <div class="mt-5 flex flex-col gap-4 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
-                    <p class="text-xs text-slate-500">
-                        Menampilkan <span class="font-semibold text-slate-700">{{ $lines->firstItem() ?? 0 }}</span>
-                        sampai <span class="font-semibold text-slate-700">{{ $lines->lastItem() ?? 0 }}</span>
-                        dari <span class="font-semibold text-slate-700">{{ $lines->total() }}</span> line
-                    </p>
-
-                    <nav aria-label="Navigasi halaman line" class="flex flex-wrap items-center gap-2">
-                        @if($lines->onFirstPage())
-                            <span class="inline-flex cursor-not-allowed items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-400">
-                                <i data-lucide="chevron-left" class="h-4 w-4"></i>
-                            </span>
-                        @else
-                            <a href="{{ $lines->appends(request()->query())->previousPageUrl() }}" class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
-                                <i data-lucide="chevron-left" class="h-4 w-4"></i>
-                            </a>
-                        @endif
-
-                        <div class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5">
-                            <span class="text-xs text-slate-500">Hal</span>
-                            <input type="number" id="page-input" value="{{ $lines->currentPage() }}" min="1" max="{{ $lines->lastPage() }}"
-                                   onkeypress="if(event.key === 'Enter') { event.preventDefault(); goToPage(this.value, {{ $lines->lastPage() }}); }"
-                                   class="w-12 border-0 bg-transparent p-0 text-center text-xs font-bold text-slate-900 focus:outline-none focus:ring-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
-                            <span class="text-xs text-slate-500">dari {{ $lines->lastPage() }}</span>
-                            <button type="button" onclick="goToPage(document.getElementById('page-input').value, {{ $lines->lastPage() }})" class="ml-1 rounded-lg bg-slate-100 p-1 text-slate-600 hover:bg-slate-200 hover:text-slate-900 transition">
-                                <i data-lucide="corner-down-left" class="h-3 w-3"></i>
-                            </button>
-                        </div>
-
-                        @if($lines->hasMorePages())
-                            <a href="{{ $lines->appends(request()->query())->nextPageUrl() }}" class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800">
-                                <i data-lucide="chevron-right" class="h-4 w-4"></i>
-                            </a>
-                        @else
-                            <span class="inline-flex cursor-not-allowed items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-400">
-                                <i data-lucide="chevron-right" class="h-4 w-4"></i>
-                            </span>
-                        @endif
-                    </nav>
-                </div>
-            @endif
-
         </div>
     </section>
 </div>
 @endsection
-
-@push('scripts')
-    @include('partials.motion')
-    <script>
-        function goToPage(page, maxPage) {
-            let targetPage = parseInt(page);
-            if (isNaN(targetPage) || targetPage < 1) targetPage = 1;
-            if (targetPage > maxPage) targetPage = maxPage;
-            const url = new URL(window.location.href);
-            url.searchParams.set('page', targetPage);
-            window.location.href = url.toString();
-        }
-    </script>
-@endpush

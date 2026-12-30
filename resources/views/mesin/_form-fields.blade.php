@@ -1,158 +1,56 @@
-{{--
-    Partial: field form mesin.
-    Variabel yang dibutuhkan:
-    - $lines  (collection LineProduksi)
-    - $mesin  (opsional, untuk mode edit)
---}}
-
+{{-- Isian data mesin untuk halaman tambah dan kelola. $mesin kosong saat menambah. --}}
 @php
-    $isEdit = isset($mesin);
-
-    $input = 'w-full rounded-xl border border-slate-200 bg-white py-2.5 text-sm text-slate-900 transition
-              focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900
-              disabled:bg-slate-50 disabled:text-slate-400';
-    $ico   = 'pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 z-10';
-    $lbl   = 'block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2';
-    $err   = 'mt-1.5 text-xs text-red-600 flex items-center gap-1';
+    $mesin ??= null;
+    $keterangan = ['baik' => 'Siap dipakai', 'rusak_ringan' => 'Masih bisa jalan', 'rusak_berat' => 'Tidak bisa dipakai', 'maintenance' => 'Sedang dirawat'];
+    $kondisiDipilih = old('kondisi_mesin', $mesin?->kondisi_mesin ?? 'baik');
+    $lineDipilih = (string) old('id_line_produksi', $mesin?->id_line_produksi);
 @endphp
 
-<div class="mb-5 flex items-center gap-3">
-    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-900">
-        <i data-lucide="cpu" class="h-5 w-5 text-brand-300"></i>
+<div class="l-fields">
+    <div class="l-field">
+        <label class="l-label" for="kode_mesin">Kode mesin</label>
+        <input class="l-in" type="text" name="kode_mesin" id="kode_mesin" value="{{ old('kode_mesin', $mesin?->kode_mesin) }}" maxlength="30" placeholder="Contoh: ASM-01" autocomplete="off" required aria-describedby="galat-kode_mesin" @error('kode_mesin') aria-invalid="true" @enderror>
+        <x-laporan.galat untuk="kode_mesin" />
     </div>
-    <div class="min-w-0">
-        <h3 class="font-bold text-slate-900">Informasi Mesin</h3>
-        <p class="text-xs text-slate-500">
-            {{ $isEdit ? 'Perbarui data mesin.' : 'Isi data mesin yang akan ditambahkan.' }}
-        </p>
+    <div class="l-field">
+        <label class="l-label" for="nama_mesin">Nama mesin</label>
+        <input class="l-in" type="text" name="nama_mesin" id="nama_mesin" value="{{ old('nama_mesin', $mesin?->nama_mesin) }}" maxlength="100" placeholder="Contoh: Mesin Assembly 01" autocomplete="off" required aria-describedby="galat-nama_mesin" @error('nama_mesin') aria-invalid="true" @enderror>
+        <x-laporan.galat untuk="nama_mesin" />
+    </div>
+    <div class="l-field">
+        <label class="l-label" for="id_line_produksi">Line produksi</label>
+        <select class="l-in" name="id_line_produksi" id="id_line_produksi" required aria-describedby="galat-id_line_produksi" @error('id_line_produksi') aria-invalid="true" @enderror>
+            <option value="">Pilih line</option>
+            @foreach($lines->groupBy(fn ($line) => $line->gedung?->nama_gedung ?? 'Tanpa gedung')->sortKeys() as $gedung => $isi)
+                <optgroup label="{{ $gedung }}">
+                    @foreach($isi as $line)
+                        <option value="{{ $line->id_line_produksi }}" @selected($lineDipilih === (string) $line->id_line_produksi)>{{ $line->nama_line_produksi }}</option>
+                    @endforeach
+                </optgroup>
+            @endforeach
+        </select>
+        <x-laporan.galat untuk="id_line_produksi" />
+    </div>
+    <div class="l-field">
+        <label class="l-label" for="tanggal_instalasi">Tanggal dipasang <span>(boleh kosong)</span></label>
+        <input class="l-in" type="date" name="tanggal_instalasi" id="tanggal_instalasi" value="{{ old('tanggal_instalasi', $mesin?->tanggal_instalasi?->format('Y-m-d')) }}" aria-describedby="galat-tanggal_instalasi" @error('tanggal_instalasi') aria-invalid="true" @enderror>
+        <x-laporan.galat untuk="tanggal_instalasi" />
     </div>
 </div>
 
-<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-
-    {{-- LINE PRODUKSI --}}
-    <div class="md:col-span-2">
-        <label for="id_line_produksi" class="{{ $lbl }}">
-            Line Produksi <span class="text-red-500">*</span>
-        </label>
-        <div class="relative">
-            <i data-lucide="git-branch" class="{{ $ico }}"></i>
-            <select
-                name="id_line_produksi"
-                id="id_line_produksi"
-                required
-                class="{{ $input }} appearance-none pl-10 pr-10"
-            >
-                <option value="">-- Pilih Line Produksi --</option>
-                @foreach($lines as $line)
-                    <option value="{{ $line->id_line_produksi }}"
-                            @selected((string) old('id_line_produksi', $mesin->id_line_produksi ?? '') === (string) $line->id_line_produksi)>
-                        {{ $line->gedung?->kode_gedung ?? '-' }} · {{ $line->kode_line }} · {{ $line->nama_line_produksi }}
-                    </option>
-                @endforeach
-            </select>
-            <i data-lucide="chevron-down" class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
-        </div>
-        @error('id_line_produksi')
-            <p class="{{ $err }}"><i data-lucide="alert-circle" class="h-3.5 w-3.5"></i>{{ $message }}</p>
-        @enderror
+<fieldset class="l-field">
+    {{-- Kondisi saat form dibuka, supaya perubahan dari laporan tidak tertimpa isian lama. --}}
+    @if($mesin)<input type="hidden" name="kondisi_awal" value="{{ $errors->has('kondisi_mesin') ? $mesin->kondisi_mesin : old('kondisi_awal', $mesin->kondisi_mesin) }}">@endif
+    <legend class="l-label">{{ $mesin ? 'Kondisi saat ini' : 'Kondisi awal' }}</legend>
+    <div class="l-opts">
+        @foreach(array_keys(config('laporin.machine_conditions', [])) as $kondisi)
+            @php $badge = App\Support\Formatter::kondisiMesinBadge($kondisi); @endphp
+            <label class="l-opt" style="--c:{{ $badge['hex'] ?? '#94a3b8' }}">
+                <input type="radio" name="kondisi_mesin" value="{{ $kondisi }}" @checked($kondisiDipilih === $kondisi) required>
+                <i></i>
+                <span><b>{{ $badge['label'] }}</b><small>{{ $keterangan[$kondisi] ?? '' }}</small></span>
+            </label>
+        @endforeach
     </div>
-
-    {{-- KODE MESIN --}}
-    <div>
-        <label for="kode_mesin" class="{{ $lbl }}">
-            Kode Mesin <span class="text-red-500">*</span>
-        </label>
-        <div class="relative">
-            <i data-lucide="hash" class="{{ $ico }}"></i>
-            <input
-                type="text"
-                name="kode_mesin"
-                id="kode_mesin"
-                value="{{ old('kode_mesin', $mesin->kode_mesin ?? '') }}"
-                required
-                maxlength="30"
-                autocomplete="off"
-                placeholder="Contoh: ASM-01"
-                class="{{ $input }} pl-10 pr-4"
-            >
-        </div>
-        @error('kode_mesin')
-            <p class="{{ $err }}"><i data-lucide="alert-circle" class="h-3.5 w-3.5"></i>{{ $message }}</p>
-        @enderror
-    </div>
-
-    {{-- NAMA MESIN --}}
-    <div>
-        <label for="nama_mesin" class="{{ $lbl }}">
-            Nama Mesin <span class="text-red-500">*</span>
-        </label>
-        <div class="relative">
-            <i data-lucide="cpu" class="{{ $ico }}"></i>
-            <input
-                type="text"
-                name="nama_mesin"
-                id="nama_mesin"
-                value="{{ old('nama_mesin', $mesin->nama_mesin ?? '') }}"
-                required
-                maxlength="100"
-                autocomplete="off"
-                placeholder="Contoh: Mesin Assembly 01"
-                class="{{ $input }} pl-10 pr-4"
-            >
-        </div>
-        @error('nama_mesin')
-            <p class="{{ $err }}"><i data-lucide="alert-circle" class="h-3.5 w-3.5"></i>{{ $message }}</p>
-        @enderror
-    </div>
-
-    {{-- KONDISI --}}
-    <div>
-        <label for="kondisi_mesin" class="{{ $lbl }}">
-            {{ $isEdit ? 'Kondisi Saat Ini' : 'Kondisi Awal' }} <span class="text-red-500">*</span>
-        </label>
-        <div class="relative">
-            <i data-lucide="activity" class="{{ $ico }}"></i>
-            <select
-                name="kondisi_mesin"
-                id="kondisi_mesin"
-                required
-                class="{{ $input }} appearance-none pl-10 pr-10"
-            >
-                <option value="">-- Pilih Kondisi --</option>
-                @foreach(config('laporin.machine_conditions', []) as $key => $label)
-                    <option value="{{ $key }}"
-                            @selected((string) old('kondisi_mesin', $mesin->kondisi_mesin ?? '') === (string) $key)>
-                        {{ $label }}
-                    </option>
-                @endforeach
-            </select>
-            <i data-lucide="chevron-down" class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
-        </div>
-        @error('kondisi_mesin')
-            <p class="{{ $err }}"><i data-lucide="alert-circle" class="h-3.5 w-3.5"></i>{{ $message }}</p>
-        @enderror
-    </div>
-
-    {{-- TANGGAL INSTALASI --}}
-    <div>
-        <label for="tanggal_instalasi" class="{{ $lbl }}">
-            Tanggal Instalasi
-        </label>
-        <div class="relative">
-            <i data-lucide="calendar" class="{{ $ico }}"></i>
-            <input
-                type="date"
-                name="tanggal_instalasi"
-                id="tanggal_instalasi"
-                value="{{ old('tanggal_instalasi', isset($mesin) && $mesin->tanggal_instalasi ? $mesin->tanggal_instalasi->format('Y-m-d') : '') }}"
-                class="{{ $input }} pl-10 pr-4"
-            >
-        </div>
-        <p class="mt-1.5 text-xs text-slate-400">Opsional. Kosongkan jika belum diketahui.</p>
-        @error('tanggal_instalasi')
-            <p class="{{ $err }}"><i data-lucide="alert-circle" class="h-3.5 w-3.5"></i>{{ $message }}</p>
-        @enderror
-    </div>
-
-</div>
+    <x-laporan.galat untuk="kondisi_mesin" />
+</fieldset>

@@ -2,13 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Rules\EmailDomain;
+use App\Rules\PhoneNumber;
+use App\Services\Notifications\TelegramBotService;
+use App\Services\Notifications\WebPushService;
+use App\Support\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class ProfileController extends Controller
 {
-    public function edit()
+    public function edit(TelegramBotService $telegram, WebPushService $webPush)
     {
         $user = Auth::user();
         $penempatan = collect();
@@ -32,6 +38,11 @@ class ProfileController extends Controller
         return view('profile.edit', [
             'user' => $user,
             'penempatan' => $penempatan,
+            'telegramConfigured' => $telegram->isConfigured(),
+            'telegramConnection' => $user->telegramConnection()->first(),
+            'webPushConfigured' => $webPush->isConfigured(),
+            'webPushPublicKey' => $webPush->publicKey(),
+            'webPushSubscriptions' => $user->webPushSubscriptions()->orderBy('id')->get(),
         ]);
     }
 
@@ -43,23 +54,58 @@ class ProfileController extends Controller
             'email' => [
                 'nullable',
                 'email',
+                new EmailDomain(),
                 'max:150',
                 'unique:users,email,' . $user->id_user . ',id_user',
             ],
-            'nomor_telepon' => ['nullable', 'string', 'max:30'],
+            'nomor_telepon' => ['nullable', 'string', 'max:30', new PhoneNumber()],
             'tanggal_lahir' => ['nullable', 'date', 'before:today'],
             'kota_lahir' => ['nullable', 'string', 'max:50'],
         ], [
             'email.email'           => 'Format email tidak valid.',
+            'email.max'             => 'Email maksimal 150 karakter.',
             'email.unique'          => 'Email sudah digunakan user lain.',
+            'nomor_telepon.string'  => 'Nomor telepon tidak valid.',
+            'nomor_telepon.max'     => 'Nomor telepon maksimal 30 karakter.',
             'tanggal_lahir.date'    => 'Format tanggal lahir tidak valid.',
             'tanggal_lahir.before'  => 'Tanggal lahir harus sebelum hari ini.',
             'kota_lahir.max'        => 'Nama kota maksimal 50 karakter.',
         ]);
 
+        $fields = ['email', 'nomor_telepon', 'tanggal_lahir', 'kota_lahir'];
+        $before = [];
+
+        foreach ($fields as $field) {
+            $value = $user->getAttribute($field);
+
+            $before[$field] = $value instanceof \DateTimeInterface
+                ? $value->format('Y-m-d')
+                : $value;
+        }
+
         $user->update($validated);
 
-        return back()->with('success_profile', 'Data profil berhasil diperbarui!');
+        $after = [];
+
+        foreach ($fields as $field) {
+            $value = $user->fresh()->getAttribute($field);
+
+            $after[$field] = $value instanceof \DateTimeInterface
+                ? $value->format('Y-m-d')
+                : $value;
+        }
+
+        AuditLogger::record(
+            action: 'PROFILE_UPDATE',
+            module: 'USER',
+            description: 'Pengguna memperbarui data profil.',
+            subjectType: 'users',
+            subjectId: $user->id_user,
+            old: $before,
+            new: $after,
+        );
+
+        return back()->with('success', 'Data diri Anda diperbarui.');
     }
 
     public function updateFoto(Request $request)
@@ -69,17 +115,43 @@ class ProfileController extends Controller
         ], [
             'foto_profil.required' => 'Pilih foto terlebih dahulu.',
             'foto_profil.image'    => 'File harus berupa gambar.',
-            'foto_profil.max'      => 'Ukuran maksimal 2MB.',
+            'foto_profil.mimes'    => 'Pilih foto JPG, PNG, atau WebP.',
+            'foto_profil.max'      => 'Ukuran foto maksimal 2 MB.',
+            'foto_profil.uploaded' => 'Foto gagal diunggah. Ukuran maksimal 2 MB.',
         ]);
 
         $user = Auth::user();
-
-        if ($user->foto_profil && Storage::disk('public')->exists($user->foto_profil)) {
-            Storage::disk('public')->delete($user->foto_profil);
-        }
+        $fotoLama = $user->foto_profil;
 
         $path = $request->file('foto_profil')->store('foto_profil', 'public');
-        $user->update(['foto_profil' => $path]);
+
+        if (!$path) {
+            return back()->withErrors([
+                'foto_profil' => 'Foto profil gagal disimpan. Silakan coba lagi.',
+            ]);
+        }
+
+        try {
+            $user->update(['foto_profil' => $path]);
+        } catch (Throwable $e) {
+            Storage::disk('public')->delete($path);
+            throw $e;
+        }
+
+        // Hapus foto lama hanya setelah foto baru berhasil disimpan.
+        if ($fotoLama && $fotoLama !== $path && Storage::disk('public')->exists($fotoLama)) {
+            Storage::disk('public')->delete($fotoLama);
+        }
+
+        AuditLogger::record(
+            action: 'PHOTO_UPDATE',
+            module: 'USER',
+            description: 'Pengguna memperbarui foto profil.',
+            subjectType: 'users',
+            subjectId: $user->id_user,
+            old: ['foto_profil' => $fotoLama],
+            new: ['foto_profil' => $path],
+        );
 
         return back()->with('success', 'Foto profil berhasil diperbarui!');
     }
@@ -87,12 +159,23 @@ class ProfileController extends Controller
     public function hapusFoto()
     {
         $user = Auth::user();
-
-        if ($user->foto_profil && Storage::disk('public')->exists($user->foto_profil)) {
-            Storage::disk('public')->delete($user->foto_profil);
-        }
+        $fotoLama = $user->foto_profil;
 
         $user->update(['foto_profil' => null]);
+
+        if ($fotoLama && Storage::disk('public')->exists($fotoLama)) {
+            Storage::disk('public')->delete($fotoLama);
+        }
+
+        AuditLogger::record(
+            action: 'PHOTO_DELETE',
+            module: 'USER',
+            description: 'Pengguna menghapus foto profil.',
+            subjectType: 'users',
+            subjectId: $user->id_user,
+            old: ['foto_profil' => $fotoLama],
+            new: ['foto_profil' => null],
+        );
 
         return back()->with('success', 'Foto profil dihapus.');
     }

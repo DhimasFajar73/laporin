@@ -30,16 +30,16 @@ class PengalihanTeknisi extends Model
 
     public function teknisiLama(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'id_teknisi_lama', 'id_user');
+        return $this->belongsTo(User::class, 'id_teknisi_lama', 'id_user')->withTrashed();
     }
 
     public function teknisiBaru(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'id_teknisi_baru', 'id_user');
+        return $this->belongsTo(User::class, 'id_teknisi_baru', 'id_user')->withTrashed();
     }
 
     public function leader(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'id_leader', 'id_user');
+        return $this->belongsTo(User::class, 'id_leader', 'id_user')->withTrashed();
     }
 }

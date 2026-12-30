@@ -1,0 +1,119 @@
+/* ============================================================ */
+/* HALAMAN DEPAN, LANTAI PABRIK. Dimuat setelah situs.css.      */
+/* Pembuka, manfaat, dan langkah mulai memakai ilustrasi iso.   */
+/* ============================================================ */
+@import "./iso.css";
+@import "./situs-sama.css";
+
+:root { --lantai: #e9edf2; --panggung: #e3e9f0; --petak: #eef1f5; --petak-lime: #d9f99d; --petak-navy: #0f172a; --petak-biru: #dbe7f7; --di-lime: #2c3d12; }
+:root[data-tema=gelap] { --lantai: #0d1526; --panggung: #18233c; --petak: #131d33; --petak-lime: #24361a; --petak-navy: #1b2947; --petak-biru: #15294a; --di-lime: #d3e8b4; }
+
+/* ---------- Pembuka: lantainya memenuhi layar, tulisannya berdiri di atasnya ---------- */
+.k-atas { position: relative; height: clamp(640px, 100svh - 68px, 940px); background: var(--lantai); overflow: clip; }
+.k-atas > .s-lebar { position: relative; z-index: 3; height: 100%; padding-top: clamp(40px, 9vh, 104px); pointer-events: none; }
+.k-kata { max-width: 460px; pointer-events: auto; }
+.k-kata h1 { font-size: clamp(42px, 5.2vw, 76px); white-space: nowrap; }
+.k-kata p { margin-top: 22px; color: var(--kata); font-size: 18px; }
+.k-denah { position: absolute; z-index: 1; top: 54%; left: calc(50% - 470px); width: clamp(900px, 76vw, 1240px); aspect-ratio: 1200 / 860; transform: translateY(-50%); }
+.k-pin { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; }
+.k-pin::before { content: ""; position: absolute; inset: 5px; border-radius: 50% 50% 50% 4px; background: var(--w); transform: rotate(-45deg); transition: background-color .3s, scale .3s var(--halus); }
+.k-pin .ph { position: relative; width: 17px; height: 17px; color: #fff; }
+.k-pin:is(:hover, [aria-pressed=true])::before { scale: 1.28; }
+.k-pin.baik { --w: var(--w-baik); } .k-pin.ringan { --w: var(--w-ringan); } .k-pin.cerita { --w: var(--st); }
+.k-pin:focus-visible { outline: 3px solid var(--tinta); }
+:is(.k-atas, .d-dua) { --w-baik: oklch(.58 .14 160); --w-ringan: oklch(.62 .15 62); --st: oklch(.58 .22 27); }
+:is(.k-atas, .d-dua)[data-tahap="1"] { --st: oklch(.55 .2 260); } :is(.k-atas, .d-dua)[data-tahap="2"] { --st: oklch(.54 .22 292); } :is(.k-atas, .d-dua)[data-tahap="3"] { --st: var(--w-baik); }
+.k-pin.cerita .ph { grid-area: 1 / 1; opacity: 0; transition: opacity .3s; }
+.k-atas[data-tahap="0"] .cerita .ph:nth-child(1), .k-atas[data-tahap="1"] .cerita .ph:nth-child(2), .k-atas[data-tahap="2"] .cerita .ph:nth-child(3), .k-atas[data-tahap="3"] .cerita .ph:nth-child(4) { opacity: 1; }
+/* Lampu mesin yang diceritakan: merah, kuning saat diperbaiki, lalu hijau. */
+:is(.k-atas, .d-dua):is([data-tahap="0"], [data-tahap="1"]) .l-merah { --a: var(--mer-a); --b: var(--mer-b); --c: var(--mer-c); }
+:is(.k-atas, .d-dua)[data-tahap="2"] .l-kuning { --a: var(--kun-a); --b: var(--kun-b); --c: var(--kun-c); }
+:is(.k-atas, .d-dua)[data-tahap="3"] .l-hijau { --a: var(--hij-a); --b: var(--hij-b); --c: var(--hij-c); }
+.k-atas .o-teknisi { transition: transform 1.9s cubic-bezier(.45, .05, .35, 1); }
+.k-atas:is([data-tahap="1"]) .o-teknisi { transform: translate(-260px, -150px); }
+.k-atas:is([data-tahap="2"], [data-tahap="3"]) .o-teknisi { transform: translate(-465px, -311px); }
+.k-kartu { position: absolute; z-index: 2; top: 5%; left: calc(50% + 330px); width: 268px; padding: 18px 20px 20px; border-radius: 4px 20px 20px 20px; background: var(--muka); font-size: 15px; line-height: 1.5; pointer-events: none; }
+.k-kartu header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.k-kartu h2 { font-size: 17px; font-weight: 600; letter-spacing: -.015em; line-height: 1.3; }
+.k-kartu time { color: var(--redup); font-size: 14px; font-variant-numeric: tabular-nums; }
+.k-kartu b { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 14px; font-weight: 600; }
+.k-kartu b::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--w, var(--st)); }
+.k-kartu p { color: var(--kata); min-height: 4.5em; }
+.k-kartu small { display: block; margin-top: 8px; color: var(--redup); font-size: 13px; }
+
+/* ---------- Aplikasinya ---------- */
+.k-aplikasi { padding-top: clamp(20px, 4vw, 56px); }
+.k-aplikasi .s-panggung { margin-top: 0; }
+
+/* ---------- Manfaat: lima petak dengan ilustrasinya ---------- */
+.k-petak { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
+.k-petak li { position: relative; display: flex; flex-direction: column; grid-column: span 2; min-height: 440px; padding: 28px; border-radius: 24px; background: var(--petak); overflow: hidden; }
+.k-petak li:nth-child(-n+2) { grid-column: span 3; min-height: 430px; }
+.k-petak li:nth-child(1) { background: var(--petak-lime); --jalur: oklch(.86 .15 125); --bayang-iso: rgb(44 61 18 / .16); }
+.k-petak li:nth-child(4) { background: var(--petak-biru); --jalur: oklch(.85 .05 255); }
+.k-petak li:nth-child(5) { background: var(--petak-navy); color: #fff; --nav-a: #64779f; --nav-b: #34456a; --nav-c: #42557f; --bayang-iso: rgb(0 0 0 / .3); }
+:root[data-tema=gelap] .k-petak li:nth-child(1) { --jalur: #34502a; } :root[data-tema=gelap] .k-petak li:nth-child(4) { --jalur: #203a63; }
+.k-petak h3 { font-size: 23px; letter-spacing: -.025em; }
+.k-petak p { max-width: 44ch; margin-top: 8px; color: var(--kata); }
+.k-petak li:nth-child(1) p { color: var(--di-lime); } .k-petak li:nth-child(5) p { color: #cbd5e1; }
+.k-petak .iso { width: min(100%, 420px); margin: auto auto -14px; padding-top: 14px; }
+
+/* ---------- Langkah mulai ---------- */
+.s-bagian .l-langkah { align-items: stretch; }
+.s-bagian .l-langkah li, :root[data-tema=gelap] .s-bagian .l-langkah li:nth-child(3) { min-height: 0 !important; padding: 0 0 26px; background: none; color: var(--kata); overflow: visible; }
+.s-bagian .l-langkah li::before { display: none; }
+.s-bagian .l-langkah li > div { margin-bottom: 22px; padding: 18px 0 0; border-radius: 24px; background: var(--petak); overflow: hidden; }
+.s-bagian .l-langkah li:nth-child(3) h3 { color: var(--tinta); }
+
+/* ---------- Warna sisi pelat tiap bagian (lihat Tebal di iso.css) ---------- */
+.k-petak { row-gap: 26px; }
+.k-petak li { --e: var(--e-abu); } .k-petak li:nth-child(1) { --e: var(--e-petak-lim); } .k-petak li:nth-child(4) { --e: var(--e-biru); } .k-petak li:nth-child(5) { --e: var(--e-nav); }
+.s-bagian .l-langkah li > div, .h-angka div { --e: var(--e-abu); }
+.s-bagian .l-langkah li > div { margin-bottom: 32px; }
+.a-izin { row-gap: 22px; } .a-izin li { transition: background-color .45s, color .45s, transform .55s var(--halus), box-shadow .55s var(--halus); }
+.a-izin .bisa { --e: var(--e-nav); --tebal: 15px; }
+.a-peran { row-gap: 14px; padding-bottom: 8px; } .a-peran button { --tebal: 5px; box-shadow: 0 5px 0 var(--e, var(--e-put)); transition: background-color .3s, color .3s, transform .3s, box-shadow .3s; } .a-peran [aria-pressed=true] { --e: var(--e-lim); box-shadow: 0 2px 0 var(--e); transform: translateY(3px); }
+.s-btn.garis, :root[data-tema=gelap] .s-btn.garis { --e: var(--e-put); background: var(--muka); box-shadow: 0 var(--tebal) 0 var(--e); }
+/* Kotak obrolan berdiri di bagian putih, jadi latarnya abu dan gelembungnya putih. */
+:root:not([data-tema=gelap]) .q-kotak { --e: var(--e-abu); background: var(--petak); }
+:root:not([data-tema=gelap]) .q-kotak :is(.q-jawab, .q-pilih button) { background: #fff; }
+.z-sisa .s-btn.garis, :root[data-tema=gelap] .z-sisa .s-btn.garis { --e: var(--e-abu); background: var(--petak); }
+.s-nav .s-btn { --tebal: 4px; min-height: 42px; margin-bottom: 4px; }
+
+/* ---------- Paralaks pembuka: tulisan, denah, dan kartu bergerak dengan kecepatan berbeda ---------- */
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) {
+    @supports (animation-timeline: scroll()) {
+        .k-kata, .k-denah, .k-kartu { animation: k-susul linear both; animation-timeline: scroll(root); animation-range: 0px 800px; }
+        .k-kata { --j: 130px; } .k-denah { --j: 46px; } .k-kartu { --j: -60px; }
+        @keyframes k-susul { to { translate: 0 var(--j); } }
+    }
+}
+
+@media (max-width: 1239px) and (min-width: 1024px) { .k-denah { left: 23%; width: 900px; } .k-kata { max-width: 380px; } .k-kartu { top: auto; bottom: 26px; left: 20px; width: 300px; border-radius: 20px; } .k-kartu p { min-height: 3em; } }
+@media (min-width: 1680px) { .k-kartu { left: calc(50% + 450px); } }
+@media (max-width: 1023px) {
+    .k-atas { height: auto; padding-bottom: 28px; }
+    .k-atas > .s-lebar { height: auto; padding-top: clamp(34px, 7vw, 64px); }
+    .k-kata { max-width: 600px; } .k-kata p { margin-top: 16px; font-size: 17px; }
+    .k-denah { position: relative; top: 0; left: 50%; width: clamp(600px, 118vw, 1000px); margin: -10px 0 -4% calc(clamp(600px, 118vw, 1000px) * -.56); transform: none; }
+    .k-kartu { position: relative; top: 0; left: 0; width: min(100% - 40px, 440px); margin: 0 auto; border-radius: 20px; }
+    .k-kartu p { min-height: 3em; }
+    .k-petak li, .k-petak li:nth-child(-n+2) { grid-column: span 3; min-height: 400px; } .k-petak li:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 639px) {
+    .h-angka { row-gap: 20px; }
+    .k-petak { grid-template-columns: 1fr; } .k-petak li, .k-petak li:nth-child(-n+2), .k-petak li:last-child { grid-column: auto; min-height: 0; padding: 24px 22px; }
+    /* Diringkas supaya halaman tidak terlalu panjang di HP: gambar di samping tulisannya. */
+    .k-denah { margin-bottom: -9%; }
+    .k-petak li:not(:first-child) { display: grid; grid-template-columns: 1fr 118px; grid-template-rows: auto 1fr; gap: 6px 14px; padding: 20px; }
+    .k-petak li:not(:first-child) :is(h3, p) { grid-column: 1; margin: 0; } .k-petak li:not(:first-child) h3 { font-size: 19px; line-height: 1.25; } .k-petak li:not(:first-child) p { font-size: 15.5px; line-height: 1.45; }
+    .k-petak li:not(:first-child) .iso { grid-area: 1 / 2 / 3 / 3; align-self: center; width: 164px; margin: 0 0 0 -22px; padding: 0; }
+    .s-bagian .l-langkah li { display: grid; grid-template-columns: 132px 1fr; grid-template-rows: auto 1fr; column-gap: 16px; padding-bottom: 14px; }
+    .s-bagian .l-langkah li > div { grid-row: 1 / 3; margin: 0; padding: 0; border-radius: 18px; } .l-langkah li > div .iso { width: 150px; margin-left: -8px; } .l-langkah li h3 { font-size: 18px; } .l-langkah li p { font-size: 15.5px; line-height: 1.45; }
+    .k-petak li:not(:first-child) .i-jalur { display: none; }
+    .k-petak li:nth-child(4) .iso { width: 150px; margin-left: 14px; }
+    /* Mesin di tepi kanan terpotong layar HP, jadi penandanya tidak ditampilkan. */
+    .k-pin:is(:nth-of-type(2), :nth-of-type(5)) { display: none; }
+    .k-kata .s-btn { flex: 1; padding-inline: 12px; } .k-kartu p { min-height: 4.5em; }
+}
+@media (prefers-reduced-motion: reduce) { .k-atas .o-teknisi { transition: none; } }

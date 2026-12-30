@@ -2,13 +2,19 @@
 
 namespace App\Models;
 
+use App\Services\Notifications\LaporanNotifier;
+use App\Services\OperatorShiftService;
+use App\Support\AuditLogger;
+use App\Support\Penempatan;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class User extends Authenticatable
@@ -136,6 +142,39 @@ class User extends Authenticatable
     |--------------------------------------------------------------------------
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | Kanal Notifikasi Eksternal
+    |--------------------------------------------------------------------------
+    */
+
+    public function telegramConnection(): HasOne
+    {
+        return $this->hasOne(
+            TelegramConnection::class,
+            'id_user',
+            'id_user'
+        );
+    }
+
+    public function telegramLinkTokens(): HasMany
+    {
+        return $this->hasMany(
+            TelegramLinkToken::class,
+            'id_user',
+            'id_user'
+        );
+    }
+
+    public function webPushSubscriptions(): HasMany
+    {
+        return $this->hasMany(
+            WebPushSubscription::class,
+            'id_user',
+            'id_user'
+        );
+    }
+
     public function laporan(): HasMany
     {
         return $this->hasMany(
@@ -230,6 +269,57 @@ class User extends Authenticatable
     {
         return $this->hasMany(
             MaintenanceSupportLine::class,
+            'id_user',
+            'id_user'
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Sesi Check In / Check Out Operator
+    |--------------------------------------------------------------------------
+    */
+
+    public function sesiShiftOperator(): HasMany
+    {
+        return $this->hasMany(
+            SesiShiftOperator::class,
+            'id_user',
+            'id_user'
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Chat
+    |--------------------------------------------------------------------------
+    */
+
+    public function chatParticipants(): HasMany
+    {
+        return $this->hasMany(ChatParticipant::class, 'id_user', 'id_user');
+    }
+
+    public function chatMessagesSent(): HasMany
+    {
+        return $this->hasMany(ChatMessage::class, 'id_sender', 'id_user');
+    }
+
+    public function chatConversationsCreated(): HasMany
+    {
+        return $this->hasMany(ChatConversation::class, 'created_by', 'id_user');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Data Mesin per Jam
+    |--------------------------------------------------------------------------
+    */
+
+    public function dataMesinPerJam(): HasMany
+    {
+        return $this->hasMany(
+            DataMesinPerJam::class,
             'id_user',
             'id_user'
         );
@@ -429,16 +519,48 @@ class User extends Authenticatable
             return false;
         }
 
-        $this->status_aktif = false;
+        DB::transaction(function () {
+            $this->status_aktif = false;
+            $this->tanggal_nonaktif = now()->toDateString();
+            $this->alasan_nonaktif = $this->alasan_nonaktif
+                ?: 'Masa kerja berakhir sesuai tanggal keluar.';
+            $this->save();
 
-        $this->tanggal_nonaktif = now()->toDateString();
+            $this->lepasTugas($this->tanggal_berakhir_join->toDateString());
 
-        $this->alasan_nonaktif = $this->alasan_nonaktif
-            ?: 'Masa kerja berakhir sesuai tanggal keluar.';
-
-        $this->save();
+            AuditLogger::write(
+                'Menonaktifkan user otomatis karena tanggal keluar',
+                'users',
+                $this->id_user,
+                ['status_aktif' => true],
+                [
+                    'status_aktif' => false,
+                    'tanggal_berakhir_join' => $this->tanggal_berakhir_join->toDateString(),
+                    'tanggal_nonaktif' => $this->tanggal_nonaktif->toDateString(),
+                    'alasan_nonaktif' => $this->alasan_nonaktif,
+                ],
+                $this->id_user
+            );
+        });
 
         return true;
+    }
+
+    /**
+     * Keluarkan user dari semua line, jadwal rotasi shift, dan sesi shift yang
+     * sedang berjalan. Laporan yang sedang ia perbaiki dikabarkan ke Leader.
+     */
+    public function lepasTugas(string $tanggalAkhir): void
+    {
+        Penempatan::tutupSemua($this, $tanggalAkhir);
+        app(OperatorShiftService::class)->tutupSesiBerjalan($this);
+
+        AnggotaJadwalRotasi::query()
+            ->where('id_user', $this->id_user)
+            ->where('status_aktif', true)
+            ->update(['status_aktif' => false, 'updated_at' => now()]);
+
+        app(LaporanNotifier::class)->teknisiBerhenti($this);
     }
 
     /*

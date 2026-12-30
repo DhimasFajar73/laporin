@@ -3,13 +3,32 @@
 @section('title', 'Login - LaporIN')
 
 @section('content')
-<div class="min-h-screen flex flex-col lg:flex-row">
+@php
+    // Sisa waktu dari percobaan terakhir (session) atau dari pemeriksaan saat halaman dibuka.
+    $kunci = max(0, (int) session('lockout_seconds', $lockoutSeconds ?? 0));
+@endphp
+<x-masuk rupa="login" kata="Selamat bekerja." isi="Lihat kondisi mesin di line Anda sebelum shift dimulai.">
+    <h1>Masuk ke LaporIN</h1>
+    <p class="mk-ket">Pakai NIK dan password Anda.</p>
 
-    {{-- PANEL KIRI: BRANDING --}}
-    <div class="hidden lg:flex lg:w-[45%] bg-slate-900 relative overflow-hidden flex-col justify-between p-8 xl:p-12">
-        <div class="absolute top-0 right-0 w-72 xl:w-96 h-72 xl:h-96 bg-brand-400/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none"></div>
-        <div class="absolute bottom-0 left-0 w-72 xl:w-96 h-72 xl:h-96 bg-brand-400/10 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2 pointer-events-none"></div>
+    @if($kunci > 0)
+        <x-masuk.kabar warna="merah" ikon="clock" judul="Terlalu banyak percobaan" data-kabar-kunci>
+            Tunggu sampai waktunya habis.
+            <div class="mk-sisa"><i></i></div>
+        </x-masuk.kabar>
+    @elseif($errors->any())
+        <x-masuk.kabar warna="merah" ikon="warning-circle" :judul="$errors->first()">
+            @if($errors->first('nik') === 'NIK atau password salah.') Periksa lagi, atau minta password baru lewat Lupa password. @endif
+        </x-masuk.kabar>
+    @endif
+    @if(session('success'))
+        <x-masuk.kabar warna="hijau" ikon="check-circle" :judul="session('success')" />
+    @endif
+    @if(session('warning'))
+        <x-masuk.kabar warna="kuning" ikon="warning-circle" :judul="session('warning')" />
+    @endif
 
+<<<<<<< HEAD
         <div class="relative z-10">
             <a href="/" class="inline-flex items-center">
                 <img src="{{ asset('images/Long.svg') }}" alt="LaporIN" class="h-9 xl:h-10 w-auto max-w-full object-contain">
@@ -45,12 +64,26 @@
                     </div>
                     <span class="text-slate-300 text-sm">Data aman &amp; terpercaya</span>
                 </div>
+=======
+    <form method="POST" action="{{ route('login.store') }}" data-periksa="login" data-gagal="Belum masuk" @if($kunci > 0) data-kunci="{{ $kunci }}" @endif>
+        @csrf
+        <x-masuk.nik :mati="$kunci > 0" :fokus="!old('nik')" />
+        <div class="l-field">
+            <label class="l-label" for="password">Password</label>
+            <div class="u-ik u-mata">
+                <x-ph name="lock-key" />
+                <input class="l-in" type="password" name="password" id="password" placeholder="Masukkan password" autocomplete="current-password" required aria-describedby="galat-password" @disabled($kunci > 0) @if(old('nik') && $kunci === 0) autofocus @endif>
+                <button type="button" data-lihat-sandi aria-pressed="false" aria-label="Tampilkan password" @disabled($kunci > 0)><x-ph name="eye" /><x-ph name="eye-slash" /></button>
+>>>>>>> redesign-dashboard
             </div>
+            <p class="mk-caps" data-caps role="status" hidden><x-ph name="arrow-fat-line-up" />Caps Lock menyala</p>
+            <p class="l-err" id="galat-password" data-galat="password" role="alert"></p>
         </div>
-
-        <div class="relative z-10 text-slate-500 text-xs">
-            © {{ date('Y') }} LaporIN. All rights reserved.
+        <div class="mk-sebaris">
+            <label class="mk-ingat"><input type="checkbox" name="remember" value="1" @disabled($kunci > 0)>Ingat saya</label>
+            <a class="mk-taut" href="{{ route('password.forgot') }}">Lupa password?</a>
         </div>
+<<<<<<< HEAD
     </div>
 
     {{-- PANEL KANAN: FORM LOGIN --}}
@@ -274,3 +307,10 @@
     });
 </script>
 @endsection
+=======
+        <button type="submit" class="l-btn dark mk-kirim" data-proses="Memeriksa" @disabled($kunci > 0)>{{ $kunci > 0 ? "Coba lagi dalam {$kunci} detik" : 'Masuk' }}</button>
+    </form>
+    <p class="mk-kaki">Belum punya akun? Hubungi Data Entry.</p>
+</x-masuk>
+@endsection
+>>>>>>> redesign-dashboard

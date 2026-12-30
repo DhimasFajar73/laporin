@@ -2,22 +2,21 @@
 
 namespace App\Imports;
 
-use App\Models\AuditLog;
-use App\Models\PengaturanNik;
-use App\Models\Role;
+use App\Models\ImportUserTertunda;
 use App\Models\User;
+use App\Support\ImporUser;
 use App\Support\NikGenerator;
-use Carbon\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\ToCollection;
-use Maatwebsite\Excel\Concerns\WithHeadingRow;
-use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
+use Throwable;
 
-class UsersImport implements ToCollection, WithHeadingRow
+/**
+ * Baris yang benar langsung menjadi user. Baris yang gagal disimpan di
+ * ImportUserTertunda supaya bisa dilengkapi tanpa import ulang.
+ */
+class UsersImport implements ToCollection
 {
     public int $inserted = 0;
 
@@ -25,762 +24,79 @@ class UsersImport implements ToCollection, WithHeadingRow
 
     public int $failed = 0;
 
-    public array $errors = [];
+    private ImporUser $impor;
 
-    /**
-     * Daftar password sementara untuk user baru.
-     *
-     * Format:
-     * [
-     *     [
-     *         'nik' => 'SAYANG0001',
-     *         'nama_user' => 'Nama User',
-     *         'password' => 'password-asli-sementara',
-     *     ],
-     * ]
-     */
-    public array $temporaryPasswords = [];
+    /** @var list<array{no: int, data: array<string, string>}> */
+    private array $baris = [];
 
-    /**
-     * Memproses seluruh baris dari Excel.
-     */
+    public function __construct(private User $pengimpor, private string $namaFile)
+    {
+        $this->impor = new ImporUser();
+        $this->namaFile = Str::limit($namaFile, 180, '');
+    }
+
     public function collection(Collection $rows): void
     {
-        foreach ($rows as $index => $row) {
-            // Baris pertama Excel merupakan heading.
-            $excelRow = $index + 2;
+        $judul = fn ($baris) => $baris->map(fn ($sel) => Str::slug((string) $sel, '_'));
+        $dikenal = array_keys(ImporUser::KOLOM);
 
-            // Lewati baris yang semua kolomnya kosong.
-            $isEmptyRow = $row->every(function ($value) {
-                return $value === null
-                    || trim((string) $value) === '';
-            });
+        // Hasil export punya kepala di atas tabel, jadi judul kolom tidak selalu di baris pertama.
+        $letak = $rows->take(6)->search(fn ($baris) => $judul($baris)->intersect($dikenal)->count() >= 2) ?: 0;
+        $kunci = $judul($rows->get($letak, new Collection()));
 
-            if ($isEmptyRow) {
-                continue;
-            }
+        foreach ($rows->slice($letak + 1) as $index => $row) {
+            $data = $this->impor->rapikan($kunci->combine($row));
 
-            try {
-                // Data tambahan dicatat setelah transaksi berhasil.
-                $result = DB::transaction(function () use ($row, $excelRow) {
-                    return $this->processRow($row, $excelRow);
-                });
-
-                if (!empty($result['temporary_password'])) {
-                    $this->temporaryPasswords[] =
-                        $result['temporary_password'];
-                }
-
-                if ($result['is_new']) {
-                    $this->inserted++;
-                } else {
-                    $this->updated++;
-                }
-            } catch (\Throwable $e) {
-                $this->failed++;
-
-                $this->errors[] =
-                    'Baris ' . $excelRow . ': ' . $e->getMessage();
-
-                Log::error('Gagal import user', [
-                    'baris' => $excelRow,
-                    'error' => $e->getMessage(),
-                ]);
+            if (implode('', $data) !== '') {
+                $this->baris[] = ['no' => $index + 1, 'data' => $data];
             }
         }
     }
 
     /**
-     * Memproses satu baris Excel.
-     *
-     * Aturan:
-     * - Nama User wajib diisi.
-     * - Role wajib untuk user baru.
-     * - Role kosong pada user lama mempertahankan role sebelumnya.
-     * - Password kosong pada user baru dibuatkan password sementara.
-     * - Password kosong pada user lama mempertahankan password lama.
-     * - Email, telepon, tanggal lahir, dan kota lahir opsional.
-     * - Kolom opsional kosong pada user lama tidak menghapus data lama.
+     * Dipanggil setelah berkas selesai dibaca. Semua password diacak dulu, baru
+     * satu berkas disimpan sekaligus, jadi giliran orang lain hanya tertahan sebentar.
      */
-    private function processRow($row, int $excelRow): array
+    public function simpan(): void
     {
-        /*
-        |--------------------------------------------------------------------------
-        | AMBIL DATA EXCEL
-        |--------------------------------------------------------------------------
-        */
+        $siap = [];
+        $nikDiBerkas = [];
 
-        $nik = strtoupper(trim((string) ($row['nik'] ?? '')));
+        foreach ($this->baris as $i => ['data' => $data]) {
+            // NIK yang berulang di berkas bergantung pada baris sebelumnya, jadi disiapkan saat disimpan.
+            $berulang = $data['nik'] !== '' && isset($nikDiBerkas[$data['nik']]);
+            $nikDiBerkas[$data['nik']] = true;
 
-        $nama = trim((string) ($row['nama_user'] ?? ''));
-
-        $email = strtolower(trim((string) ($row['email'] ?? '')));
-
-        $roleName = trim((string) ($row['role'] ?? ''));
-
-        $nomorTelepon = trim(
-            (string) ($row['nomor_telepon'] ?? '')
-        );
-
-        $kotaLahir = trim(
-            (string) ($row['kota_lahir'] ?? '')
-        );
-
-        $passwordInput = trim(
-            (string) ($row['password'] ?? '')
-        );
-
-        $tanggalLahir = $this->parseDate(
-            $row['tanggal_lahir'] ?? null
-        );
-
-        $tanggalJoin = $this->parseDate(
-            $row['tanggal_join'] ?? null
-        );
-
-        $tanggalBerakhirJoin = $this->parseDate(
-            $row['tanggal_berakhir_join'] ?? null
-        );
-
-        $statusInput = $this->parseOptionalBoolean(
-            $row['status'] ?? null,
-            'Status'
-        );
-
-        $wajibGantiInput = $this->parseOptionalBoolean(
-            $row['wajib_ganti_password'] ?? null,
-            'Wajib Ganti Password'
-        );
-
-        $alasanNonaktifInput = trim(
-            (string) ($row['alasan_nonaktif'] ?? '')
-        );
-
-        /*
-        |--------------------------------------------------------------------------
-        | VALIDASI NAMA
-        |--------------------------------------------------------------------------
-        */
-
-        if ($nama === '') {
-            throw new \Exception('Nama User wajib diisi.');
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | VALIDASI PANJANG DATA
-        |--------------------------------------------------------------------------
-        */
-
-        if (mb_strlen($nik) > 20) {
-            throw new \Exception('NIK maksimal 20 karakter.');
-        }
-
-        if (mb_strlen($nama) > 120) {
-            throw new \Exception('Nama User maksimal 120 karakter.');
-        }
-
-        if ($email !== '' && mb_strlen($email) > 150) {
-            throw new \Exception('Email maksimal 150 karakter.');
-        }
-
-        if (
-            $nomorTelepon !== ''
-            && mb_strlen($nomorTelepon) > 30
-        ) {
-            throw new \Exception(
-                'Nomor Telepon maksimal 30 karakter.'
-            );
-        }
-
-        if ($kotaLahir !== '' && mb_strlen($kotaLahir) > 50) {
-            throw new \Exception('Kota Lahir maksimal 50 karakter.');
-        }
-
-        if (mb_strlen($alasanNonaktifInput) > 500) {
-            throw new \Exception(
-                'Alasan Nonaktif maksimal 500 karakter.'
-            );
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | VALIDASI FORMAT FIELD OPSIONAL
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            $email !== ''
-            && !filter_var($email, FILTER_VALIDATE_EMAIL)
-        ) {
-            throw new \Exception('Format email tidak valid.');
-        }
-
-        if (
-            $passwordInput !== ''
-            && mb_strlen($passwordInput) < 8
-        ) {
-            throw new \Exception('Password minimal 8 karakter.');
-        }
-
-        if (
-            $tanggalJoin !== null
-            && $tanggalBerakhirJoin !== null
-            && $tanggalBerakhirJoin->lt($tanggalJoin)
-        ) {
-            throw new \Exception(
-                'Tanggal Berakhir Join tidak boleh lebih awal dari Tanggal Join.'
-            );
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | GENERATE NIK OTOMATIS
-        |--------------------------------------------------------------------------
-        |
-        | NIK otomatis apabila:
-        | - Kosong.
-        | - Sama dengan prefix yang dikonfigurasi.
-        | - Menggunakan penanda lama "EPE".
-        |
-        */
-
-        $pengaturanNik = PengaturanNik::current();
-
-        $prefixNik = strtoupper(
-            trim((string) ($pengaturanNik?->prefix ?? ''))
-        );
-
-        if (
-            $nik === ''
-            || $nik === 'EPE'
-            || ($prefixNik !== '' && $nik === $prefixNik)
-        ) {
-            $nik = strtoupper(
-                trim((string) NikGenerator::next())
-            );
-        }
-
-        if ($nik === '') {
-            throw new \Exception(
-                'NIK tidak berhasil dibuat. Periksa Pengaturan NIK.'
-            );
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | CARI USER BERDASARKAN NIK
-        |--------------------------------------------------------------------------
-        */
-
-        $user = User::withTrashed()
-            ->whereRaw('UPPER(nik) = ?', [strtoupper($nik)])
-            ->first();
-
-        $isNew = !$user;
-
-        $nilaiSebelum = $user
-            ? $this->auditSnapshot($user)
-            : null;
-
-        /*
-        |--------------------------------------------------------------------------
-        | VALIDASI ROLE
-        |--------------------------------------------------------------------------
-        |
-        | User baru wajib mempunyai role.
-        | User lama yang role-nya kosong mempertahankan role lama.
-        |
-        */
-
-        $role = null;
-
-        if ($roleName !== '') {
-            $role = Role::query()
-                ->whereRaw('LOWER(nama_role) = ?', [
-                    strtolower($roleName),
-                ])
-                ->first();
-
-            if (!$role) {
-                throw new \Exception(
-                    'Role "' . $roleName . '" tidak ditemukan.'
-                );
-            }
-        } elseif ($isNew) {
-            throw new \Exception(
-                'Role wajib diisi untuk user baru.'
-            );
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | CEK EMAIL DUPLIKAT
-        |--------------------------------------------------------------------------
-        |
-        | Email boleh kosong. Namun, jika diisi, email tidak boleh
-        | digunakan user lain, termasuk user yang soft deleted.
-        |
-        */
-
-        if ($email !== '') {
-            $emailExists = User::withTrashed()
-                ->whereRaw('LOWER(email) = ?', [
-                    strtolower($email),
-                ])
-                ->when($user, function ($query) use ($user) {
-                    $query->where(
-                        'id_user',
-                        '!=',
-                        $user->id_user
-                    );
-                })
-                ->exists();
-
-            if ($emailExists) {
-                throw new \Exception(
-                    'Email "' . $email . '" sudah digunakan oleh user lain.'
-                );
+            if (!$berulang && $this->impor->periksa($data) === []) {
+                $siap[$i] = $this->impor->siapkan($data);
             }
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | PASSWORD SEMENTARA UNTUK USER BARU
-        |--------------------------------------------------------------------------
-        |
-        | User baru:
-        | - Password diisi: gunakan password dari Excel.
-        | - Password kosong: buat password sementara otomatis.
-        |
-        | User lama:
-        | - Password diisi: ubah password.
-        | - Password kosong: pertahankan password lama.
-        |
-        */
-
-        $passwordSementara = null;
-
-        $passwordUntukDisimpan = $passwordInput;
-
-        if ($isNew && $passwordInput === '') {
-            $passwordSementara = $this->generateTemporaryPassword();
-
-            $passwordUntukDisimpan = $passwordSementara;
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | BUAT USER BARU ATAU UPDATE USER LAMA
-        |--------------------------------------------------------------------------
-        */
-
-        if ($isNew) {
-            $user = new User();
-
-            $user->nik = strtoupper($nik);
-
-            // Role sudah divalidasi wajib untuk user baru.
-            $user->id_role = $role->id_role;
-
-            // Password database disimpan dalam bentuk hash.
-            $user->password = Hash::make(
-                $passwordUntukDisimpan
-            );
-
-            /*
-             * Password sementara yang dibuat otomatis mewajibkan
-             * user mengganti password saat login.
-             *
-             * Jika password diisi manual, default mengikuti form:
-             * checkbox tidak dicentang.
-             */
-            $user->wajib_ganti_password =
-                $passwordSementara !== null
-                    ? true
-                    : ($wajibGantiInput ?? false);
-        } else {
-            // Role kosong tidak mengubah role user lama.
-            if ($role !== null) {
-                $user->id_role = $role->id_role;
+        NikGenerator::bergiliran(function () use ($siap) {
+            foreach ($this->baris as $i => ['no' => $no, 'data' => $data]) {
+                $this->proses($data, $no, $siap[$i] ?? null);
             }
-
-            // Password hanya berubah jika kolom Excel diisi.
-            if ($passwordInput !== '') {
-                $user->password = Hash::make($passwordInput);
-
-                // Jika kolom checkbox diisi, ikuti nilainya.
-                // Jika kosong, password baru mewajibkan ganti password.
-                $user->wajib_ganti_password =
-                    $wajibGantiInput ?? true;
-            } elseif ($wajibGantiInput !== null) {
-                $user->wajib_ganti_password = $wajibGantiInput;
-            }
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | DATA UTAMA USER
-        |--------------------------------------------------------------------------
-        */
-
-        $user->nama_user = $nama;
-
-        /*
-         * Field opsional yang kosong:
-         * - User baru: disimpan sebagai null.
-         * - User lama: data sebelumnya dipertahankan.
-         */
-
-        if ($email !== '') {
-            $user->email = $email;
-        } elseif ($isNew) {
-            $user->email = null;
-        }
-
-        if ($nomorTelepon !== '') {
-            $user->nomor_telepon = $nomorTelepon;
-        } elseif ($isNew) {
-            $user->nomor_telepon = null;
-        }
-
-        if ($tanggalLahir !== null) {
-            $user->tanggal_lahir = $tanggalLahir;
-        } elseif ($isNew) {
-            $user->tanggal_lahir = null;
-        }
-
-        if ($kotaLahir !== '') {
-            $user->kota_lahir = $kotaLahir;
-        } elseif ($isNew) {
-            $user->kota_lahir = null;
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | TANGGAL JOIN
-        |--------------------------------------------------------------------------
-        */
-
-        if ($tanggalJoin !== null) {
-            $user->tanggal_join = $tanggalJoin;
-        } elseif ($isNew) {
-            $user->tanggal_join = null;
-        }
-
-        if ($tanggalBerakhirJoin !== null) {
-            $user->tanggal_berakhir_join = $tanggalBerakhirJoin;
-        } elseif ($isNew) {
-            $user->tanggal_berakhir_join = null;
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | STATUS AKUN
-        |--------------------------------------------------------------------------
-        |
-        | User baru tanpa status akan otomatis Aktif.
-        | Jika status Nonaktif, alasan wajib tersedia.
-        |
-        */
-
-        if ($statusInput !== null) {
-            $user->status_aktif = $statusInput;
-
-            if ($statusInput === false) {
-                $alasan = $alasanNonaktifInput;
-
-                // Untuk update user lama, alasan lama boleh dipertahankan.
-                if ($alasan === '') {
-                    $alasan = trim(
-                        (string) ($user->alasan_nonaktif ?? '')
-                    );
-                }
-
-                if ($alasan === '') {
-                    throw new \Exception(
-                        'Alasan Nonaktif wajib diisi jika Status adalah Nonaktif.'
-                    );
-                }
-
-                $user->alasan_nonaktif = $alasan;
-
-                $user->tanggal_nonaktif =
-                    $user->tanggal_nonaktif ?? now();
-            } else {
-                $user->alasan_nonaktif = null;
-                $user->tanggal_nonaktif = null;
-            }
-        } elseif ($isNew) {
-            // Status default untuk user baru adalah Aktif.
-            $user->status_aktif = true;
-            $user->alasan_nonaktif = null;
-            $user->tanggal_nonaktif = null;
-        } elseif (
-            $alasanNonaktifInput !== ''
-            && !(bool) $user->status_aktif
-        ) {
-            // Perbarui alasan tanpa mengubah status yang sudah Nonaktif.
-            $user->alasan_nonaktif = $alasanNonaktifInput;
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | RESTORE USER SOFT DELETED
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            $user->exists
-            && method_exists($user, 'trashed')
-            && $user->trashed()
-        ) {
-            $user->restore();
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | SIMPAN USER
-        |--------------------------------------------------------------------------
-        */
-
-        $user->save();
-
-        /*
-        |--------------------------------------------------------------------------
-        | AUDIT LOG
-        |--------------------------------------------------------------------------
-        */
-
-        $nilaiSesudah = $this->auditSnapshot($user);
-
-        $this->createAuditLog(
-            user: $user,
-            action: $isNew
-                ? 'Import User Baru'
-                : 'Import Update User',
-            nilaiSebelum: $nilaiSebelum,
-            nilaiSesudah: $nilaiSesudah,
-        );
-
-        /*
-        |--------------------------------------------------------------------------
-        | SIAPKAN PASSWORD SEMENTARA
-        |--------------------------------------------------------------------------
-        |
-        | Password plaintext hanya diteruskan melalui properti
-        | temporaryPasswords agar bisa diproses oleh UserController.
-        | Password database tetap dalam bentuk hash.
-        |
-        */
-
-        $temporaryPasswordData = null;
-
-        if ($passwordSementara !== null) {
-            $temporaryPasswordData = [
-                'nik' => $user->nik,
-                'nama_user' => $nama,
-                'password' => $passwordSementara,
-            ];
-        }
-
-        return [
-            'is_new' => $isNew,
-            'temporary_password' => $temporaryPasswordData,
-        ];
+        });
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | GENERATE PASSWORD SEMENTARA
-    |--------------------------------------------------------------------------
-    */
-
-    private function generateTemporaryPassword(): string
+    private function proses(array $data, int $nomorBaris, ?array $siap): void
     {
-        return Str::upper(Str::random(3))
-            . Str::lower(Str::random(3))
-            . random_int(10, 99)
-            . '!';
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | AUDIT SNAPSHOT
-    |--------------------------------------------------------------------------
-    */
-
-    private function auditSnapshot(User $user): array
-    {
-        $snapshot = $user->toArray();
-
-        // Password dan remember token tidak dimasukkan ke audit log.
-        unset(
-            $snapshot['password'],
-            $snapshot['remember_token']
-        );
-
-        return $snapshot;
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | CREATE AUDIT LOG
-    |--------------------------------------------------------------------------
-    */
-
-    private function createAuditLog(
-        User $user,
-        string $action,
-        ?array $nilaiSebelum,
-        array $nilaiSesudah
-    ): void {
-        try {
-            AuditLog::create([
-                'id_user' => auth()->id(),
-                'aksi' => $action,
-                'tabel' => 'users',
-                'record_id' => $user->id_user,
-                'nilai_sebelum' => $nilaiSebelum,
-                'nilai_sesudah' => $nilaiSesudah,
-                'ip_address' => request()->ip(),
-                'user_agent' => request()->userAgent(),
-            ]);
-        } catch (\Throwable $e) {
-            // Kegagalan audit tidak boleh menggagalkan import user.
-            Log::error('Gagal membuat audit log import user', [
-                'id_user' => $user->id_user,
-                'error' => $e->getMessage(),
-            ]);
-        }
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | PARSE DATE
-    |--------------------------------------------------------------------------
-    */
-
-    private function parseDate($value): ?Carbon
-    {
-        if (
-            $value === null
-            || trim((string) $value) === ''
-        ) {
-            return null;
-        }
-
-        // Jika nilai sudah berupa objek tanggal.
-        if ($value instanceof \DateTimeInterface) {
-            return Carbon::instance($value);
-        }
-
-        // Format serial tanggal Excel.
-        if (is_numeric($value)) {
+        if ($this->impor->periksa($data) === []) {
             try {
-                return Carbon::instance(
-                    ExcelDate::excelToDateTimeObject(
-                        (float) $value
-                    )
-                );
-            } catch (\Throwable $e) {
-                // Lanjutkan ke parser format string.
+                $this->impor->simpan($data, $this->pengimpor->id_user, $siap) ? $this->inserted++ : $this->updated++;
+
+                return;
+            } catch (Throwable $e) {
+                Log::error('Gagal menyimpan user dari import.', ['baris' => $nomorBaris, 'message' => $e->getMessage()]);
             }
         }
 
-        $value = trim((string) $value);
+        $this->failed++;
 
-        $formats = [
-            'Y-m-d',
-            'Y/m/d',
-            'd-m-Y',
-            'd/m/Y',
-            'm-d-Y',
-            'm/d/Y',
-        ];
-
-        foreach ($formats as $format) {
-            try {
-                $date = Carbon::createFromFormat(
-                    '!' . $format,
-                    $value
-                );
-
-                if (
-                    $date !== false
-                    && $date->format($format) === $value
-                ) {
-                    return $date;
-                }
-            } catch (\Throwable $e) {
-                // Coba format berikutnya.
-            }
-        }
-
-        // Fallback untuk format tanggal lain yang valid.
-        try {
-            return Carbon::parse($value);
-        } catch (\Throwable $e) {
-            throw new \Exception(
-                'Format tanggal tidak valid: ' . $value
-            );
-        }
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | PARSE BOOLEAN OPSIONAL
-    |--------------------------------------------------------------------------
-    |
-    | null berarti kolom Excel kosong, bukan nilai false.
-    |
-    */
-
-    private function parseOptionalBoolean(
-        $value,
-        string $label
-    ): ?bool {
-        if (
-            $value === null
-            || trim((string) $value) === ''
-        ) {
-            return null;
-        }
-
-        if (is_bool($value)) {
-            return $value;
-        }
-
-        $value = strtolower(trim((string) $value));
-
-        if (in_array($value, [
-            'aktif',
-            'active',
-            '1',
-            'true',
-            'yes',
-            'ya',
-            'on',
-        ], true)) {
-            return true;
-        }
-
-        if (in_array($value, [
-            'nonaktif',
-            'non aktif',
-            'inactive',
-            '0',
-            'false',
-            'no',
-            'tidak',
-            'off',
-        ], true)) {
-            return false;
-        }
-
-        throw new \Exception(
-            $label
-            . ' harus bernilai Aktif/Nonaktif, Ya/Tidak, atau 1/0.'
+        // File yang sama diimpor lagi: baris lama diganti, tidak menumpuk.
+        ImportUserTertunda::updateOrCreate(
+            ['created_by' => $this->pengimpor->id_user, 'nama_file' => $this->namaFile, 'nomor_baris' => $nomorBaris],
+            ['data' => $data]
         );
     }
 }

@@ -2,9 +2,12 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    {{-- interactive-widget: keyboard HP mengecilkan halaman. Tanpa ini Chrome Android menyisakan ruang kosong di atas keyboard. --}}
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @include('partials.tampilan')
     <title>@yield('title', 'Login - LaporIN')</title>
+    <meta name="description" content="Halaman masuk LaporIN, aplikasi laporan kerusakan mesin untuk karyawan pabrik.">
 
     {{-- ============================================ --}}
     {{-- FAVICON                                       --}}
@@ -23,13 +26,5 @@
 </head>
 <body class="font-sans antialiased bg-slate-100 text-slate-900">
     @yield('content')
-
-    {{-- Lucide Icons --}}
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <script>
-        if (window.lucide) {
-            lucide.createIcons();
-        }
-    </script>
 </body>
 </html>

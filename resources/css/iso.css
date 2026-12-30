@@ -1,0 +1,52 @@
+/* ============================================================ */
+/* ILUSTRASI LANTAI PABRIK. Digambar app/Support/Iso.php.               */
+/* Tiap warna punya tiga sisi: a atas, b kiri, c kanan.         */
+/* ============================================================ */
+:root { --put-a: #fff; --put-b: #e3e9f1; --put-c: #c5cfdc; --nav-a: #3a4967; --nav-b: #0f172a; --nav-c: #1e2a42; --abu-a: #bcc7d5; --abu-b: #97a5b8; --abu-c: #7a899f; --lim-a: #d9fa9a; --lim-b: #a3e635; --lim-c: #84cc16; --mati-a: #cbd5e1; --mati-b: #a9b5c5; --mati-c: #8c9aae; --jalur: #d3dbe6; --iso-kaca: #16223a; --kilap: #2c3d5f; --rinci: #a9b6c7; --bayang-iso: rgb(15 23 42 / .13); --iso-put: #fff; }
+/* Warna lampu, dus, dan orang sama di kedua mode; ditulis di kedua tempat supaya tidak dibalik vite-gelap.js. */
+:root, :root[data-tema=gelap] { --mer-a: oklch(.8 .11 22); --mer-b: oklch(.64 .22 26); --mer-c: oklch(.54 .2 27); --kun-a: oklch(.91 .12 92); --kun-b: oklch(.83 .17 82); --kun-c: oklch(.73 .16 72); --hij-a: oklch(.88 .12 160); --hij-b: oklch(.72 .17 160); --hij-c: oklch(.61 .14 160); --bir-a: oklch(.8 .1 250); --bir-b: oklch(.62 .18 258); --bir-c: oklch(.53 .18 260); --dus-a: oklch(.9 .05 80); --dus-b: oklch(.82 .075 76); --dus-c: oklch(.73 .08 72); --lakban: oklch(.97 .03 85); --kulit: oklch(.79 .07 62); }
+:root[data-tema=gelap] { --put-a: #c8d3e4; --put-b: #93a3bd; --put-c: #6b7c99; --nav-a: #4d608a; --nav-b: #2b3a5c; --nav-c: #374a72; --abu-a: #7587a5; --abu-b: #566783; --abu-c: #42516c; --lim-a: #d9fa9a; --lim-b: #a3e635; --lim-c: #7cc010; --mati-a: #4a5a78; --mati-b: #37455f; --mati-c: #2a364e; --jalur: #1a2640; --iso-kaca: #0c1424; --kilap: #22304d; --rinci: #4f607e; --bayang-iso: rgb(0 0 0 / .32); --iso-put: #e8eef7; }
+.iso { display: block; width: 100%; height: auto; overflow: visible; }
+.iso .a { fill: var(--a); } .iso .b { fill: var(--b); } .iso .c { fill: var(--c); }
+.w-putih { --a: var(--put-a); --b: var(--put-b); --c: var(--put-c); }
+.w-navy { --a: var(--nav-a); --b: var(--nav-b); --c: var(--nav-c); }
+.w-abu { --a: var(--abu-a); --b: var(--abu-b); --c: var(--abu-c); }
+.w-lime { --a: var(--lim-a); --b: var(--lim-b); --c: var(--lim-c); }
+.w-mati { --a: var(--mati-a); --b: var(--mati-b); --c: var(--mati-c); }
+.w-merah { --a: var(--mer-a); --b: var(--mer-b); --c: var(--mer-c); }
+.w-kuning { --a: var(--kun-a); --b: var(--kun-b); --c: var(--kun-c); }
+.w-hijau { --a: var(--hij-a); --b: var(--hij-b); --c: var(--hij-c); }
+.w-biru { --a: var(--bir-a); --b: var(--bir-b); --c: var(--bir-c); }
+.w-dus { --a: var(--dus-a); --b: var(--dus-b); --c: var(--dus-c); }
+.i-jalur { fill: var(--jalur); } .i-jalur.lime { fill: var(--lim-a); }
+.i-bayang { fill: var(--bayang-iso); }
+.i-kaca, .i-mulut { fill: var(--iso-kaca); } .i-kilap { fill: var(--kilap); }
+.i-panel, .i-garis, .i-pintu { fill: var(--rinci); } .i-pintu { opacity: .35; }
+.i-layar, .i-lime { fill: var(--lim-b); } .i-putih { fill: var(--iso-put); } .i-merah { fill: var(--mer-b); } .i-navy { fill: var(--nav-b); }
+.i-ban { fill: var(--nav-c); } .i-lakban { fill: var(--lakban); } .i-kulit { fill: var(--kulit); }
+@media (prefers-reduced-motion: no-preference) {
+    .i-tekan { animation: i-tekan 3.2s cubic-bezier(.6, 0, .3, 1) infinite; }
+    .i-keluar { animation: i-keluar 4.5s linear infinite; }
+    /* Benda dipasang satu per satu dengan sedikit pantulan. Di kartu kecil menunggu sampai terlihat, lalu diam. */
+    .k-denah .i-benda, .mk-adegan .i-benda, .tiba .i-benda { animation: i-pasang .75s calc(120ms + var(--n) * 75ms) cubic-bezier(.3, 1.45, .5, 1) backwards; }
+    .nanti .i-benda { opacity: 0; }
+    @keyframes i-pasang { from { opacity: 0; transform: translateY(-64px); } 45% { opacity: 1; } }
+    [data-pasang] :is(.i-tekan, .i-keluar) { animation: none; }
+    .diam .i-tekan, .diam .i-keluar { animation-play-state: paused; }
+    @keyframes i-tekan { 0%, 45%, 100% { transform: none; } 58%, 68% { transform: translateY(18px); } }
+    @keyframes i-keluar { 0% { transform: none; opacity: 0; } 12%, 85% { opacity: 1; } 100% { transform: translate(38px, 22px); opacity: 0; } }
+}
+
+/* ---------- Tebal: kartu dan tombol berdiri seperti pelat, senada dengan mesinnya ----------
+   Bayangannya lurus ke bawah; --e warna sisi pelat (turunan warna kartunya), --t tebalnya. */
+:root { --e-put: #c9d3df; --e-abu: #cfd8e3; --e-nav: #46587c; --e-lim: #6fa312; --e-petak-lim: #a4d64a; --e-biru: #b3c8e4; --teduh-iso: rgb(15 23 42 / .28); }
+:root[data-tema=gelap] { --e-put: #2b3a5a; --e-abu: #283654; --e-nav: #40537f; --e-lim: #5c8a0c; --e-petak-lim: #426030; --e-biru: #264a80; --teduh-iso: rgb(0 0 0 / .55); }
+.pelat, .k-kartu, .k-petak li, .s-bagian .l-langkah li > div, .d-panggung, .a-izin li, .a-peran button, .h-angka div, .q-kotak, .m-form:not(dialog .m-form), .mk-kartu { box-shadow: 0 var(--tebal, 9px) 0 var(--e, var(--e-put)), 0 calc(var(--tebal, 9px) + 12px) 24px -14px var(--teduh-iso); }
+.s-btn, .mk .mk-kirim { --tebal: 5px; box-shadow: 0 var(--tebal) 0 var(--e, var(--e-nav)); transition: transform .16s, box-shadow .16s, background-color .2s; }
+@media (hover: hover) { :is(.s-btn, .mk .mk-kirim:not(:disabled)):hover { --tebal: 7px; transform: translateY(-2px); } }
+:is(.s-btn, .mk .mk-kirim:not(:disabled)):active { --tebal: 1px; transform: translateY(4px); }
+.mk .mk-kirim:disabled { box-shadow: none; }
+.s-btn.lime, :root[data-tema=gelap] :is(.s-btn.utama, .s-btn.gelap, .mk .mk-kirim) { --e: var(--e-lim); }
+@media (prefers-reduced-motion: reduce) { .s-btn, .mk .mk-kirim { transition: none; } }
+/* Di HP bayangan lembutnya dilepas supaya menggulir tetap ringan. */
+@media (max-width: 639px) { .k-kartu, .k-petak li, .s-bagian .l-langkah li > div, .d-panggung, .a-izin li, .h-angka div, .q-kotak, .m-form:not(dialog .m-form) { box-shadow: 0 var(--tebal, 7px) 0 var(--e, var(--e-put)); } }
