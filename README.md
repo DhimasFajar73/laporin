@@ -65,7 +65,7 @@ Jalankan masing-masing di terminal sendiri:
 | `php artisan queue:work` | Mengirim notifikasi | Notifikasi menumpuk di tabel `jobs` |
 | `php artisan reverb:start` | Pembaruan langsung; isi `REVERB_*` di `.env` | Dashboard baru berubah setelah dimuat ulang |
 | `php artisan schedule:work` | Check out otomatis, menonaktifkan user yang keluar, membersihkan demo | Sesi dan user baru diperiksa saat halaman terkait dibuka |
-| `php artisan telegram:poll` | Menautkan akun Telegram tanpa domain HTTPS | Akun Telegram tidak bisa ditautkan |
+| `php artisan telegram:poll` | Menautkan akun Telegram tanpa domain HTTPS. Di server HTTPS pakai `php artisan telegram:webhook`, cukup sekali | Akun Telegram tidak bisa ditautkan |
 | `npm run dev` | Mengubah tampilan saat pengembangan | Pakai `npm run build` |
 
 ### Akun awal

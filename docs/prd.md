@@ -736,7 +736,7 @@ Operator                 Leader Area              Teknisi                 Leader
 | Excel | Maatwebsite Excel, `.xlsx` | Ada |
 | Realtime | Laravel Reverb + Echo; event `LaporanUpdated` dan `ChatUpdated` | Ada, perlu konfigurasi server |
 | Notifikasi | Channel database Laravel | Ada |
-| Telegram | Bot API lewat webhook atau `telegram:poll` | Ada, opsional |
+| Telegram | Bot API lewat webhook (`telegram:webhook`) atau `telegram:poll` | Ada, opsional |
 | Web Push | VAPID dan service worker | Ada, opsional |
 | WhatsApp | Gateway HTTP | Ada, opsional; belum diuji dengan gateway nyata |
 | Email | — | Belum |
