@@ -22,6 +22,19 @@ class HttpsLokalTest extends TestCase
         $this->assertSame('pabrik.test', request()->getHost());
     }
 
+    public function test_proxy_hosting_dipercaya_bila_diatur(): void
+    {
+        // TRUSTED_PROXIES=* di hosting yang selalu memakai proxy.
+        config(['trustedproxy.proxies' => '*']);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '10.1.2.3'])
+            ->get('http://pabrik.test/scan', ['X-Forwarded-Proto' => 'https', 'X-Forwarded-For' => '203.0.113.9'])
+            ->assertRedirect('https://pabrik.test/login');
+
+        $this->assertSame('203.0.113.9', request()->ip());
+        $this->assertTrue(request()->isSecure());
+    }
+
     public function test_perintah_ditolak_di_luar_komputer_pengembangan(): void
     {
         $this->app['env'] = 'production';

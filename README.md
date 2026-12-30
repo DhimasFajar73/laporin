@@ -132,6 +132,7 @@ php artisan queue:restart
 
 - Isi `APP_ENV=production`, `APP_DEBUG=false`, dan `APP_URL` dengan alamat asli. Stiker QR memakai `APP_URL`, jadi tetapkan sebelum mencetak.
 - **Simpan `APP_KEY` di tempat aman.** Isi pesan dienkripsi dengan kunci itu dan tidak bisa dibuka lagi bila hilang. Kalau harus menggantinya, pindahkan kunci lama ke `APP_PREVIOUS_KEYS`.
+- Di hosting yang selalu memakai proxy (misalnya EthioDeploy), isi `TRUSTED_PROXIES=*`. Tanpanya, semua pengunjung terbaca memakai satu alamat IP, sehingga batas percobaan login dan form terpakai bersama. Jangan diisi `*` kalau server bisa diakses langsung.
 - Ulangi `php artisan optimize` setiap kali kode atau `.env` berubah. Di Windows dengan Apache langkah ini wajib, karena tanpanya permintaan yang bersamaan sesekali gagal.
 - Aktifkan OPcache dan pakai `memory_limit` minimal 256M untuk export Excel yang besar.
 - Biarkan `queue:work` dan `reverb:start` selalu berjalan, dan pasang cron:

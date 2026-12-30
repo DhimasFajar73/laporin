@@ -25,27 +25,11 @@
 
 {{-- Halaman mandiri tanpa sidebar: hasil scan, Scan QR, dan cetak stiker (section "kelas"). --}}
 <body class="min-h-screen bg-slate-100 text-slate-900 antialiased">
-<<<<<<< HEAD
-
-    {{-- Halaman QR mandiri tanpa sidebar dan topbar Dashboard --}}
-    <main class="min-h-screen flex items-center justify-center px-4 py-6 sm:px-6 sm:py-10">
-
-        <div class="w-full max-w-4xl">
-
-            {{-- Brand sederhana, bukan navigasi Dashboard --}}
-            <div class="flex justify-center mb-6">
-                <img
-                    src="{{ asset('images/Long.svg') }}"
-                    alt="LaporIN"
-                    class="h-8 sm:h-9 w-auto max-w-full object-contain"
-                >
-=======
     <main class="lap @yield('kelas', 'q')">
         @unless(View::hasSection('kelas'))
             <div class="q-top">
                 <a href="{{ auth()->check() ? route('dashboard') : route('landing') }}"><img src="{{ asset('images/Long.svg') }}" alt="LaporIN, ke {{ auth()->check() ? 'Dashboard' : 'beranda' }}"></a>
                 <span>{{ auth()->user()?->nama_user ?? 'Belum login' }}</span>
->>>>>>> redesign-dashboard
             </div>
         @endunless
 
