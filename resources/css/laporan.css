@@ -55,10 +55,9 @@
 .l-table small svg.ph { display: inline-block; width: 14px; height: 14px; margin: -3px 0 0 5px; }
 .l-table th:first-child { min-width: 220px; }
 .l-table th { padding: 0 12px 10px; color: #64748b; font-size: 13px; font-weight: 500; text-align: left; white-space: nowrap; }
-.l-table td { padding: 14px 12px; border-top: 1px solid #f1f5f9; vertical-align: middle; }
+.l-table td { padding: 14px 12px; vertical-align: middle; }
 .l-table th:first-child, .l-table td:first-child { padding-left: 12px; }
 .l-table tbody tr { position: relative; cursor: pointer; }
-.l-table tbody tr:hover td { background: #f8fafc; }
 .l-table tbody tr td:first-child { border-radius: 16px 0 0 16px; }
 .l-table tbody tr td:last-child { border-radius: 0 16px 16px 0; }
 .l-table small { display: block; color: #64748b; font-size: 13px; }
@@ -302,7 +301,7 @@ fieldset.l-field { border: 0; padding: 0; }
 @keyframes sk {
     50% { opacity: .45; }
 }
-.sk-row { display: grid; grid-template-columns: 2.2fr 1.4fr 1fr 1.2fr; align-items: center; gap: 24px; padding: 20px 12px; border-top: 1px solid #f1f5f9; }
+.sk-row { display: grid; grid-template-columns: 2.2fr 1.4fr 1fr 1.2fr; align-items: center; gap: 24px; padding: 20px 12px; }
 .sk-hero { display: grid; gap: 14px; align-content: start; min-height: 230px; padding: 28px; border-radius: 24px; background: #0f172a; }
 .sk-hero .sk { background: #334155; }
 .l-net { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 12px 18px; border-radius: 18px; background: #fef3c7; color: #78350f; font-size: 14px; }
@@ -344,7 +343,7 @@ fieldset.l-field { border: 0; padding: 0; }
     .l-rc-m b { display: block; font-weight: 600; }
     .l-rc-m small { display: block; color: #64748b; font-size: 13px; }
     .l-rc .mine svg.ph { display: inline-block; width: 14px; height: 14px; margin-top: -3px; color: #1d4ed8; }
-    .l-rc dl { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #f1f5f9; font-size: 13px; }
+    .l-rc dl { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 14px; font-size: 13px; }
     .l-rc dl div { display: flex; gap: 6px; }
     .l-rc dt { color: #64748b; }
     .l-rc dd { font-weight: 600; }

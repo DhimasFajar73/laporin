@@ -16,10 +16,8 @@
 .g-ged .l-x { margin: -4px -6px 0 0; width: 44px; height: 44px; }
 .g-ged .l-x:hover { color: #0f172a; }
 .g-ged ul { margin-top: 18px; }
-.g-ged li { border-top: 1px solid #f1f5f9; }
 .g-line { display: flex; align-items: center; gap: 12px; width: calc(100% + 24px); min-height: 48px; margin: 0 -12px; padding: 0 12px; border-radius: 12px; text-align: left; }
 button.g-line { cursor: pointer; }
-button.g-line:hover { background: #f8fafc; }
 .g-ged li span { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .g-ged li small { color: #475569; font-size: 13px; font-variant-numeric: tabular-nums; }
 .g-ged li svg.ph { width: 16px; color: #94a3b8; }
@@ -117,10 +115,8 @@ a.r-kartu:hover { box-shadow: 0 0 0 2px #0f172a; }
 .a-hari + .a-hari { margin-top: 26px; }
 .a-hari h2 { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; font-size: 16px; }
 .a-hari h2 small { color: #64748b; font-size: 13px; font-weight: 400; }
-.a-hari li + li { border-top: 1px solid #f1f5f9; }
 .a-baris { display: grid; grid-template-columns: 48px 38px minmax(0, 1fr) 170px 74px 18px; align-items: center; gap: 14px; width: 100%; padding: 12px; border-radius: 16px; text-align: left; }
 button.a-baris { cursor: pointer; }
-button.a-baris:hover { background: #f8fafc; }
 .a-hari time { color: #475569; font-variant-numeric: tabular-nums; }
 .a-hari .d-ic { width: 38px; height: 38px; border-radius: 12px; }
 .a-hari .d-ic svg.ph { width: 20px; height: 20px; }

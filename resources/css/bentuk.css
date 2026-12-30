@@ -75,7 +75,7 @@
     [data-lihat=kartu] .l-rc-m :is(b, small) { display: block; }
     [data-lihat=kartu] .l-rc-m small { font-size: 13px; }
     [data-lihat=kartu] .l-rc .mine svg.ph { display: inline-block; width: 14px; height: 14px; margin-top: -3px; }
-    [data-lihat=kartu] .l-rc dl { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #0f172a14; font-size: 13px; }
+    [data-lihat=kartu] .l-rc dl { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 14px; font-size: 13px; }
     [data-lihat=kartu] .l-rc dl div { display: flex; gap: 6px; }
     [data-lihat=kartu] .l-rc dd { font-weight: 600; }
     [data-lihat=kartu] .l-rc > .l-btn { margin-top: 16px; }
@@ -135,7 +135,7 @@
 /* ---------- Tabel password sementara ---------- */
 .u-tabel { width: 100%; border-collapse: collapse; }
 .u-tabel th { padding: 4px 10px 10px 0; background: none; color: #64748b; font-size: 13px; font-weight: 500; letter-spacing: 0; text-align: left; text-transform: none; white-space: nowrap; }
-.u-tabel td { padding: 12px 10px 12px 0; border-top: 1px solid #f1f5f9; vertical-align: middle; overflow-wrap: anywhere; }
+.u-tabel td { padding: 12px 10px 12px 0; vertical-align: middle; overflow-wrap: anywhere; }
 .u-tabel :is(td, th):last-child { padding-right: 0; text-align: right; }
 .u-tabel td:nth-child(2) { font-weight: 600; white-space: normal; }
 .u-tabel td:first-child { white-space: nowrap; }

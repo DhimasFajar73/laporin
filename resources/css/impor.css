@@ -68,9 +68,8 @@
     .i-peta li, .i-massal > div { grid-template-columns: minmax(0, 1fr); gap: 8px; }
     .i-tbl, .i-tbl tbody { display: block; }
     .i-tbl thead { display: none; }
-    .i-tbl tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 14px 0; border-top: 1px solid #f1f5f9; }
-    .i-tbl tbody tr:first-child { padding-top: 0; border: 0; }
-    .i-tbl tbody tr td { display: block; padding: 0 !important; border: 0; background: none !important; color: #475569; white-space: normal !important; }
+    .i-tbl tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+    .i-tbl tbody tr td { display: block; padding: 0 !important; background: none !important; color: #475569; white-space: normal !important; }
     .i-tbl td[data-l]::before { content: attr(data-l) " "; color: #64748b; }
     .i-tbl td[data-l] small { display: inline; margin-left: 6px; font-size: inherit; }
     .i-tbl tbody tr td:first-child { color: #0f172a; }
@@ -91,20 +90,16 @@
     .i-tbl td:nth-child(4):not(:has(.m-lama)) { white-space: nowrap !important; }
     .i-tbl th:nth-child(1) { width: 30%; }
     .i-tbl .st { width: 1%; text-align: right; }
-    .i-tbl .i-rinci td { padding: 0 12px 14px; border: 0; }
+    .i-tbl .i-rinci td { padding: 0 12px 14px; }
     .i-rinci .i-beda { margin: -4px 0 0; padding: 10px 14px; border-radius: 14px; background: #f8fafc; }
 }
 @media (max-width: 767px) {
-    .i-tbl tbody .i-rinci { display: block; padding: 0 0 14px; border: 0; }
+    .i-tbl tbody .i-rinci { display: block; }
     .i-tbl .i-rinci td { grid-column: auto; }
-    .i-tbl tr:has(+ .i-rinci) { padding-bottom: 4px; }
 }
-.i-tbl tbody tr:hover td { background: none; }
 @media (max-width: 1023px) {
     .i-kaki { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 }
-.i-tbl tbody .i-rinci, .i-tbl tbody .i-rinci td { border: 0 !important; }
-.i-tbl tbody tr:has(+ .i-rinci), .i-tbl tbody tr:has(+ .i-rinci) td, .i-tbl tbody tr:last-child, .i-tbl tbody tr:last-child td { border-bottom: 0 !important; }
 
 .i-maju { height: 6px; margin-top: 8px; overflow: hidden; border-radius: 99px; background: #334155; }
 .i-maju i { display: block; height: 100%; border-radius: 99px; background: #bef264; transform-origin: left; transition: transform .3s ease-out; }

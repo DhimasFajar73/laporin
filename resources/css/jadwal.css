@@ -7,11 +7,10 @@
 .j-nm { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 
 /* ---------- Shift: pita 24 jam ---------- */
-.j-baris { display: grid; grid-template-columns: 210px minmax(0, 1fr) 190px 24px; align-items: center; gap: 24px; width: 100%; padding: 18px 12px; border-top: 1px solid #f1f5f9; text-align: left; cursor: pointer; }
-button.j-baris:hover { background: #f8fafc; border-radius: 16px; }
+.j-baris { display: grid; grid-template-columns: 210px minmax(0, 1fr) 190px 24px; align-items: center; gap: 24px; width: 100%; padding: 18px 12px; text-align: left; cursor: pointer; }
 .j-baris small { display: block; margin-top: 2px; color: #64748b; font-size: 13px; }
 .j-baris > svg.ph { width: 18px; color: #94a3b8; }
-.j-kepala { padding-top: 0; padding-bottom: 10px; border: 0; color: #64748b; font-size: 13px; cursor: default; }
+.j-kepala { padding-top: 0; padding-bottom: 10px; color: #64748b; font-size: 13px; cursor: default; }
 .j-skala { position: relative; display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
 .j-kini { position: absolute; top: -2px; transform: translateX(-50%); padding: 1px 8px; border-radius: 999px; background: #0f172a; color: #fff; font-weight: 600; white-space: nowrap; }
 .j-pita { position: relative; height: 34px; overflow: hidden; border-radius: 10px; background: repeating-linear-gradient(90deg, #f1f5f9 0 calc(25% - 2px), #fff calc(25% - 2px) 25%); }
@@ -194,7 +193,7 @@ button.j-baris:hover { background: #f8fafc; border-radius: 16px; }
     .j-sel b { font-size: 11.5px; letter-spacing: -.01em; }
 }
 @media (max-width: 639px) {
-    .j-baris { padding: 16px 0; }
+    .j-baris { padding-block: 16px; }
     .j-baris .gn { display: none; }
     .j-kepala { padding: 0 0 10px; }
     .j-kal { margin: 0 -10px; }

@@ -37,7 +37,6 @@ body:has(.app-shell)::after { content: ""; position: fixed; z-index: -2; inset: 
     .l-list .l-empty, .l-list .sk-row { background: var(--kc2); }
     .l-rc.l-rc { padding: 18px; border-radius: 24px; background: linear-gradient(180deg, color-mix(in srgb, var(--lt, #e2e8f0) 85%, transparent), transparent 58%), rgb(255 255 255 / .74); box-shadow: inset 0 0 0 1px var(--kc-tepi), 0 6px 16px -10px rgb(15 23 42 / .28); }
     :root[data-tema=gelap] .l-rc.l-rc { background: linear-gradient(180deg, color-mix(in srgb, var(--lt, #26334b) 20%, transparent), transparent 58%), rgb(148 178 230 / .13); }
-    .l-rc.l-rc dl { border-top-color: var(--kc-garis); }
     .l-rc-m > .mine, .l-rc.l-rc .l-code { background: var(--kc2); }
 }
 @media (max-width: 1023px) {

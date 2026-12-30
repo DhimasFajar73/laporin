@@ -527,6 +527,8 @@ Hints 12 px slate-500
 
 Daftar laporan, mesin, dan user tidak memakai `.table-standard`, melainkan `.l-table` di `resources/css/laporan.css` (lihat 6.3).
 
+Bentuk barisnya "pelat" (`resources/css/tabel.css`): tiap baris satu bidang membulat 16 px dengan jarak 6 px, tanpa garis pemisah. Berlaku juga untuk daftar Gedung, Shift, Audit Log, riwayat sesi, hasil periksa import, dan popup password sementara. Warnanya dari `--baris` (di atas kartu kaca) atau `--baris-padat` (di atas kartu putih); jangan menambah `border-top` antar baris.
+
 - Pembungkus `overflow-x-auto`; pada mobile tabel boleh `min-w-[800px]`.
 - Tabel di halaman yang belum didesain ulang memakai kelas `.table-standard` (didefinisikan di `resources/css/app.css`).
 - Header: latar `slate-50/80`, teks 10 px uppercase `slate-500`, `tracking-wider`, padding `py-3 px-4`; sel pertama/terakhir `px-6`.

@@ -84,8 +84,8 @@ fieldset:has([value^=rusak]:checked) > .k-rusak { display: flex; }
 .k-list + .k-mini { margin-top: 8px; }
 .k-mini dt { color: #64748b; font-size: 13px; }
 .k-mini dd { margin-top: 2px; font-size: 24px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.k-list li { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid #f1f5f9; }
-.k-list li:first-child { border-top: 0; padding-top: 0; }
+.k-list li { display: flex; align-items: center; gap: 14px; padding: 12px 0; }
+.k-list li:first-child { padding-top: 0; }
 .k-list li > span:nth-child(2) { flex: 1; min-width: 0; }
 .k-list b { display: block; font-weight: 600; }
 .k-list small { color: #64748b; font-size: 13px; }
@@ -142,8 +142,6 @@ fieldset:has([value^=rusak]:checked) > .k-rusak { display: flex; }
 .k-tbl .none { color: #64748b; }
 .k-card[data-href] { cursor: pointer; }
 .k-cards { display: none; }
-.k-card { padding: 16px 0; border-top: 1px solid #f1f5f9; }
-.k-card:first-child { border-top: 0; padding-top: 0; }
 .k-card header { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .k-card header b { font-weight: 600; }
 .k-card small { display: block; color: #64748b; font-size: 13px; }

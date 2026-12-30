@@ -87,11 +87,7 @@
 /* Tabel */
 .kc-daftar { scroll-margin-top: 16px; outline: 0; }
 .kc-lepas { min-height: 40px; padding: 0 16px; border-radius: 99px; background: #0f172a; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
-.kc-tbl { border-collapse: separate !important; border-spacing: 0 8px; margin: -8px 0; }
-.kc-tbl tbody td { padding: 13px 14px; border: 0 !important; background: var(--kc2) !important; transition: background-color .2s; }
-.kc-tbl tbody td:first-child { border-radius: 16px 0 0 16px; } .kc-tbl tbody td:last-child { border-radius: 0 16px 16px 0; }
-.kc-tbl tbody tr:hover td { background: var(--kc-tinta) !important; }
-.kc-tbl td small { color: #475569; } .kc-tbl th { padding-inline: 14px !important; }
+.kc-tbl td small { color: #475569; }
 .kc-tbl :is(th, td):nth-child(n+3):not(:nth-child(4)) { text-align: right; }
 .kc-orang { display: inline-flex; align-items: center; gap: 10px; }
 .kc-orang i { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 50%; background: #0f172a; color: #bef264; font-size: 12px; font-style: normal; font-weight: 700; }
@@ -102,7 +98,7 @@
 .kc .k-card { padding: 16px 18px; border: 0; border-radius: 20px; background: var(--kc2); }
 .kc .k-card header { align-items: flex-start; margin: 0; } .kc .k-card header b { display: block; line-height: 1.35; } .kc .k-card header small { margin-top: 2px; line-height: 1.4; }
 .kc .k-card .kc-orang { margin: 14px 0; font-weight: 500; }
-.kc .k-card dl { padding-top: 12px; border-top: 1px solid var(--kc-garis); } .kc .k-card dd { margin-top: 2px; }
+.kc .k-card dd { margin-top: 2px; }
 @media (max-width: 1199px) { .kc .k-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; } }
 
 /* Export */

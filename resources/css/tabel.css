@@ -1,0 +1,62 @@
+/* ============================================================ */
+/* TABEL PELAT: tiap baris satu bidang membulat, tanpa garis    */
+/* pemisah. Dipakai .l-table, .i-tbl, .u-tabel, dan daftar      */
+/* Gedung, Shift, Audit Log, serta riwayat sesi.                */
+/* ============================================================ */
+/* --baris di atas kartu kaca, --baris-padat di atas kartu putih penuh. */
+:root { --baris: var(--kc2); --baris-arah: rgb(15 23 42 / .06); --baris-padat: #f4f6fa; --baris-padat-arah: #e9edf4; }
+:root[data-latar=polos] { --baris: #f4f6fa; --baris-arah: #e9edf4; }
+:root[data-tema=gelap], :root[data-tema=gelap][data-latar] { --baris: rgb(148 178 230 / .09); --baris-arah: rgb(190 210 255 / .16); --baris-padat: rgb(148 178 230 / .09); --baris-padat-arah: rgb(190 210 255 / .16); }
+
+.l-table { border-collapse: separate; border-spacing: 0 6px; margin-block: -6px; }
+.l-table :is(th, td) { border: 0; }
+.l-table thead th { padding-bottom: 4px; }
+.l-table tbody td { padding-block: 12px; background: var(--baris); }
+.l-table tbody tr:hover td { background: var(--baris-arah); }
+.l-table :is(th, td):first-child { padding-left: 16px; }
+.l-table :is(th, td):last-child { padding-right: 16px; }
+.l-list .sk-row { margin-top: 6px; border: 0; border-radius: 16px; }
+
+/* Daftar yang bentuknya seperti tabel */
+.a-hari ul { display: grid; gap: 6px; }
+.a-baris { padding-inline: 16px; background: var(--baris); }
+button.a-baris:hover { background: var(--baris-arah); }
+.j-baris { padding-inline: 16px; }
+.j-baris:not(.j-kepala) { margin-top: 6px; border-radius: 16px; background: var(--baris); }
+button.j-baris:hover { background: var(--baris-arah); }
+.g-ged ul { display: grid; gap: 6px; }
+.g-line { width: 100%; margin: 0; padding-inline: 14px; background: var(--baris-padat); }
+button.g-line:hover { background: var(--baris-padat-arah); }
+@media (max-width: 1199px) {
+    .k-cards { display: grid; gap: 8px; }
+    .k-card { padding: 14px 16px; border-radius: 16px; background: var(--baris); }
+}
+@media (max-width: 1023px) {
+    .a-baris { background: var(--baris-padat); }
+    button.a-baris:hover { background: var(--baris-padat-arah); }
+}
+
+/* Popup password sementara */
+.u-tabel { border-collapse: separate; border-spacing: 0 6px; margin-block: -6px; }
+.u-tabel :is(th, td) { border: 0; }
+.u-tabel th { padding-bottom: 2px; }
+.u-tabel td { background: var(--baris-padat); }
+.u-tabel :is(th, td):first-child { padding-left: 14px; }
+.u-tabel :is(th, td):last-child { padding-right: 10px; }
+.u-tabel td:first-child { border-radius: 16px 0 0 16px; }
+.u-tabel td:last-child { border-radius: 0 16px 16px 0; }
+
+/* Hasil periksa import: baris rincian menempel pada baris di atasnya */
+.i-tbl tbody tr:hover td { background: var(--baris); }
+@media (min-width: 768px) {
+    .i-tbl tr:has(+ .i-rinci) td:first-child { border-bottom-left-radius: 0; }
+    .i-tbl tr:has(+ .i-rinci) td:last-child { border-bottom-right-radius: 0; }
+    .i-tbl tbody .i-rinci td { padding: 0 16px 14px; border-radius: 0 0 16px 16px; box-shadow: 0 -6px 0 var(--baris); }
+}
+@media (max-width: 767px) {
+    .i-tbl { margin-block: 0; }
+    .i-tbl tbody tr { margin-top: 6px; padding: 14px 16px; border-radius: 16px; background: var(--baris); }
+    .i-tbl tr:has(+ .i-rinci) { padding-bottom: 4px; border-radius: 16px 16px 0 0; }
+    .i-tbl tbody .i-rinci { margin-top: 0; padding: 0 16px 14px; border-radius: 0 0 16px 16px; }
+    .i-rinci .i-beda { margin-top: 0; }
+}
