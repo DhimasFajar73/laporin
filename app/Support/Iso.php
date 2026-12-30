@@ -230,16 +230,16 @@ final class Iso
             'qr' => (new self(166, 112, 430, 272))->lantai('i-jalur', -200, 124, 700, 50)->cnc(0, 0, 'hijau')->bayang(170, 50, 44, 44)->kotak(176, 40, 0, 44)
                 ->kiri('i-putih', 184, 84, 6, 26, 24)->kiri('i-navy', 187, 84, 9, 8, 8)->kiri('i-navy', 199, 84, 9, 8, 8)->kiri('i-navy', 187, 84, 20, 8, 8)->kiri('i-navy', 199, 84, 21, 5, 5),
             'line' => (new self(168, 98, 490, 310))->lantai('i-jalur lime', -200, 116, 800, 50)->oven(-20, 0, 'hijau')->press(190, 0, 'hijau')->orang(120, 140, 'lime'),
-            'shift' => (new self(420, 170, 900, 640))->lantai('i-jalur', -900, 190, 2400, 84)->cnc(-60, 50, 'hijau')->oven(230, 50, 'kuning')
+            'shift' => (new self(420, 170, 900, 640))->lantai('i-jalur', -2400, 190, 5400, 84)->cnc(-60, 50, 'hijau')->oven(230, 50, 'kuning')
                 ->orang(20, 232, 'kuning')->orang(130, 214, 'putih', 'biru')->orang(220, 246, 'lime')->orang(330, 226, 'kuning')
                 ->press(60, 330, 'hijau')->cnc(330, 330, 'hijau')->kotak(500, 350)->kotak(500, 380)->kotak(500, 364, 19),
-            'meja' => (new self(400, 150, 900, 640))->lantai('i-jalur', -900, 300, 2400, 84)->bayang(120, -20, 240, 46)->balok('putih', 120, -20, 0, 240, 46, 66)->kiri('i-pintu', 126, 26, 8, 108, 50)->kiri('i-pintu', 246, 26, 8, 108, 50)->balok('kuning', 140, -8, 66, 30, 24, 34)->balok('biru', 172, -8, 66, 12, 24, 40)->balok('lime', 186, -8, 66, 12, 24, 36)->kotak(290, -10, 66, 30)
+            'meja' => (new self(400, 150, 900, 640))->lantai('i-jalur', -2400, 300, 5400, 84)->bayang(120, -20, 240, 46)->balok('putih', 120, -20, 0, 240, 46, 66)->kiri('i-pintu', 126, 26, 8, 108, 50)->kiri('i-pintu', 246, 26, 8, 108, 50)->balok('kuning', 140, -8, 66, 30, 24, 34)->balok('biru', 172, -8, 66, 12, 24, 40)->balok('lime', 186, -8, 66, 12, 24, 36)->kotak(290, -10, 66, 30)
                 ->orang(270, 86, 'putih', 'biru')
                 ->bayang(170, 130, 230, 90)->balok('navy', 170, 130, 0, 230, 90, 12)->balok('putih', 176, 136, 12, 218, 78, 52)->balok('navy', 170, 130, 64, 230, 90, 8)
                 ->balok('abu', 196, 160, 72, 20, 14, 8)->balok('navy', 176, 160, 80, 66, 7, 46)->kanan('i-lime', 242, 161, 84, 5, 36)
                 ->balok('lime', 312, 170, 72, 44, 28, 4)->lantai('i-navy', 318, 176, 14, 14, 76)
                 ->orang(330, 300, 'kuning')->kotak(480, 150, 0, 40)->kotak(484, 196, 0, 32),
-            'loker' => (new self(330, 230, 900, 640))->lantai('i-jalur', -900, 230, 2400, 84)->loker(-30, 0, 6, 3)->orang(250, 200, 'lime')
+            'loker' => (new self(330, 230, 900, 640))->lantai('i-jalur', -2400, 230, 5400, 84)->loker(-30, 0, 6, 3)->orang(250, 200, 'lime')
                 ->bayang(20, 170, 130, 34)->balok('abu', 30, 176, 0, 8, 22, 26)->balok('abu', 130, 176, 0, 8, 22, 26)->balok('navy', 20, 170, 26, 130, 34, 8)->balok('kuning', 60, 176, 34, 26, 22, 12),
         };
     }

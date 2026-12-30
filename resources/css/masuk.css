@@ -83,20 +83,23 @@
 .mk-kartu { --tebal: 12px; border-radius: 24px; background: var(--muka); }
 /* ---------- Laptop ---------- */
 @media (min-width: 1024px) {
-    .mk { display: grid; grid-template-columns: minmax(0, 1fr) 520px; }
+    /* --tepi: isi berhenti melebar di 1600px, lalu ditengahkan, supaya kartu tidak menjauh dari ilustrasinya di monitor lebar. */
+    .mk { --tepi: max(56px, (100vw - 1600px) / 2); display: grid; grid-template-columns: minmax(0, 1fr) calc(464px + var(--tepi)); }
     .mk-merek { position: absolute; }
-    .mk-logo { position: fixed; z-index: 2; top: 40px; left: 56px; width: 160px; }
+    .mk-logo { position: fixed; z-index: 2; top: 40px; left: var(--tepi); width: 160px; }
     :root[data-tema=gelap] .mk-logo .gelap { display: none; } :root[data-tema=gelap] .mk-logo .terang { display: block; }
-    .mk-blok { padding: 132px 24px 0 56px; }
+    .mk-blok { padding: 132px 24px 0 var(--tepi); }
     .mk-kata { position: relative; }
-    .mk-adegan { bottom: -4vh; left: -3vw; width: min(66vw, 122vh); }
-    .mk-kanan { display: grid; align-content: center; padding: 56px 56px 64px 0; }
+    .mk-adegan { bottom: -4vh; left: calc(var(--tepi) - 56px - 3vw); width: min(66vw, 122vh, 1360px); }
+    .mk-kanan { display: grid; align-content: center; padding: 56px var(--tepi) 64px 0; }
     .mk-kartu { padding: 40px 38px 34px; }
-    .mk-hak { position: absolute; right: 56px; bottom: 20px; width: 464px; }
+    .mk-hak { position: absolute; right: var(--tepi); bottom: 20px; width: 464px; }
+    /* Password sementara: kalimatnya paling panjang, jadi dibuat dua baris dan lokernya lebih kecil supaya tidak bersentuhan. */
+    .mk-baru .mk-kata p { max-width: 62ch; } .mk-baru .mk-adegan { left: calc(var(--tepi) - 56px + 3vw); width: min(60vw, 106vh, 1240px); }
     /* Lupa password: judul dan form satu kolom di kiri, meja Data Entry mengisi sisa layar. */
-    .mk-lupa { grid-template-columns: 464px; align-content: center; gap: 28px; padding: 112px 56px 64px; }
+    .mk-lupa { grid-template-columns: 464px; align-content: center; gap: 28px; padding: 112px var(--tepi) 64px; }
     .mk-lupa .mk-blok { display: contents; } .mk-lupa .mk-kanan { display: block; padding: 0; }
-    .mk-lupa .mk-adegan { right: 0; left: auto; width: min(74vw, 142vh); } .mk-lupa .mk-hak { right: auto; left: 56px; text-align: left; }
+    .mk-lupa .mk-adegan { right: calc(var(--tepi) - 56px); left: auto; width: min(74vw, 142vh, 1480px); } .mk-lupa .mk-hak { right: auto; left: var(--tepi); text-align: left; }
 }
 @media (min-width: 1024px) and (max-height: 820px) {
     .mk-adegan { bottom: -10vh; }
