@@ -114,11 +114,12 @@ class User extends Authenticatable
             return null;
         }
 
-        if (!Storage::disk('public')->exists($this->foto_profil)) {
+        // Di S3 pengecekan ini satu permintaan jaringan per foto; foto yang hilang diganti inisial oleh onerror di tampilan.
+        if (config('filesystems.disks.public.driver') !== 's3' && !Storage::disk('public')->exists($this->foto_profil)) {
             return null;
         }
 
-        return asset('storage/' . $this->foto_profil);
+        return route('profile.foto', basename($this->foto_profil));
     }
 
     /*

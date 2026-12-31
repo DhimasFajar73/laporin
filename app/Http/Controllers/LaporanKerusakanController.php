@@ -217,6 +217,9 @@ class LaporanKerusakanController extends Controller
 
                 foreach ($uploadedFiles as $file) {
                     $path = $file->store('laporan/kerusakan', LampiranLaporan::DISK);
+                    if (!$path) {
+                        throw ValidationException::withMessages(['lampiran' => 'Foto gagal disimpan, jadi laporan belum terkirim. Coba lagi.']);
+                    }
                     $storedPaths[] = $path;
 
                     LampiranLaporan::create([
@@ -453,6 +456,9 @@ class LaporanKerusakanController extends Controller
 
                 foreach ($uploadedFiles as $file) {
                     $path = $file->store('laporan/kerusakan', LampiranLaporan::DISK);
+                    if (!$path) {
+                        throw ValidationException::withMessages(['lampiran' => 'Foto gagal disimpan, jadi laporan belum terkirim. Coba lagi.']);
+                    }
                     $storedPaths[] = $path;
 
                     LampiranLaporan::create([

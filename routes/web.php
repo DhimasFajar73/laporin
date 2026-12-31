@@ -302,6 +302,10 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::put('/profile', [ProfileController::class, 'update'])
         ->name('profile.update');
 
+    Route::get('/profile/foto/{nama}', [ProfileController::class, 'foto'])
+        ->where('nama', '[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)')
+        ->name('profile.foto');
+
     Route::post('/profile/foto', [ProfileController::class, 'updateFoto'])
         ->name('profile.foto.update');
 

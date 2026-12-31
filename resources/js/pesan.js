@@ -115,7 +115,7 @@ const ukuran = (byte) => (byte >= 1048576 ? `${(byte / 1048576).toFixed(1).repla
 /* ---------- Avatar ---------- */
 const avatar = (orang, kelas = '') => (orang.type === 'group'
     ? `<span class="c-av ${kelas} gelap">${ikon('users-three', 'fill')}</span>`
-    : `<span class="c-av ${kelas} ${esc(orang.warna)}">${orang.foto ? `<img src="${esc(orang.foto)}" alt="">` : esc(orang.inisial)}</span>`);
+    : `<span class="c-av ${kelas} ${esc(orang.warna)}">${orang.foto ? `<img src="${esc(orang.foto)}" alt="" data-inisial="${esc(orang.inisial)}" onerror="this.replaceWith(this.dataset.inisial)">` : esc(orang.inisial)}</span>`);
 
 /* ---------- Menu kecil: satu saja yang terbuka ---------- */
 let pembuka = null;

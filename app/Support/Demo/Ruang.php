@@ -85,8 +85,9 @@ class Ruang
             'situs.koneksi' => config('situs.koneksi') ?? config('database.default'),
             'database.connections.demo' => ['driver' => 'sqlite', 'database' => $database, 'prefix' => '', 'foreign_key_constraints' => true, 'busy_timeout' => 5000],
             'database.default' => 'demo',
-            'filesystems.disks.public.root' => "{$berkas}/public",
-            'filesystems.disks.local.root' => "{$berkas}/private",
+            // Seluruh pengaturannya diganti, supaya demo tetap di disk server walaupun unggahan asli di S3.
+            'filesystems.disks.public' => ['driver' => 'local', 'root' => "{$berkas}/public", 'throw' => false],
+            'filesystems.disks.local' => ['driver' => 'local', 'root' => "{$berkas}/private", 'throw' => false],
             'cache.default' => 'array',
             'queue.default' => 'sync',
             'mail.default' => 'array',

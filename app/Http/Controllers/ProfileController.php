@@ -108,6 +108,21 @@ class ProfileController extends Controller
         return back()->with('success', 'Data diri Anda diperbarui.');
     }
 
+    /** Foto disajikan lewat aplikasi, jadi hanya bisa dibuka setelah masuk dan bucket S3 boleh privat. */
+    public function foto(string $nama)
+    {
+        $isi = Storage::disk('public')->readStream("foto_profil/{$nama}");
+        abort_unless(is_resource($isi), 404);
+
+        $jenis = ['png' => 'image/png', 'webp' => 'image/webp'][pathinfo($nama, PATHINFO_EXTENSION)] ?? 'image/jpeg';
+
+        // Nama berkasnya acak dan berganti setiap unggah, jadi aman disimpan lama di browser.
+        return response()->stream(function () use ($isi) {
+            fpassthru($isi);
+            fclose($isi);
+        }, 200, ['Content-Type' => $jenis, 'Cache-Control' => 'private, max-age=31536000, immutable']);
+    }
+
     public function updateFoto(Request $request)
     {
         $request->validate([
@@ -139,7 +154,7 @@ class ProfileController extends Controller
         }
 
         // Hapus foto lama hanya setelah foto baru berhasil disimpan.
-        if ($fotoLama && $fotoLama !== $path && Storage::disk('public')->exists($fotoLama)) {
+        if ($fotoLama && $fotoLama !== $path) {
             Storage::disk('public')->delete($fotoLama);
         }
 
@@ -163,7 +178,7 @@ class ProfileController extends Controller
 
         $user->update(['foto_profil' => null]);
 
-        if ($fotoLama && Storage::disk('public')->exists($fotoLama)) {
+        if ($fotoLama) {
             Storage::disk('public')->delete($fotoLama);
         }
 

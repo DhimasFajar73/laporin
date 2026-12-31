@@ -50,6 +50,8 @@
     <img src="{{ $fotoUrl }}"
          alt="{{ $nama }}"
          title="{{ $title }}"
+         data-inisial="{{ $initials }}"
+         onerror="this.outerHTML = `<div class='inline-flex items-center justify-center rounded-lg bg-slate-900 text-brand-300 font-semibold shrink-0 {{ $sizeClasses }}'>${this.dataset.inisial.replace(/[&<]/g, '')}</div>`"
          class="inline-block rounded-lg object-cover shrink-0 {{ $sizeClasses }}">
 @else
     {{-- Default: sama kayak navbar (slate-900 + brand-300) --}}

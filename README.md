@@ -134,6 +134,7 @@ php artisan queue:restart
 - **Simpan `APP_KEY` di tempat aman.** Isi pesan dienkripsi dengan kunci itu dan tidak bisa dibuka lagi bila hilang. Kalau harus menggantinya, pindahkan kunci lama ke `APP_PREVIOUS_KEYS`.
 - Di hosting yang selalu memakai proxy (misalnya EthioDeploy), isi `TRUSTED_PROXIES=*`. Tanpanya, semua pengunjung terbaca memakai satu alamat IP, sehingga batas percobaan login dan form terpakai bersama. Jangan diisi `*` kalau server bisa diakses langsung.
 - Ulangi `php artisan optimize` setiap kali kode atau `.env` berubah. Di Windows dengan Apache langkah ini wajib, karena tanpanya permintaan yang bersamaan sesekali gagal.
+- Kalau hosting menghapus `storage/app` setiap deploy (misalnya EthioDeploy), isi `UNGGAHAN_S3=true` dan `AWS_*` supaya foto profil dan lampiran disimpan di bucket S3 privat, lalu periksa dengan `php artisan penyimpanan:cek`. Isi juga `SESSION_DRIVER=database` supaya orang tidak keluar setiap deploy.
 - Aktifkan OPcache dan pakai `memory_limit` minimal 256M untuk export Excel yang besar.
 - Biarkan `queue:work` dan `reverb:start` selalu berjalan, dan pasang cron:
 

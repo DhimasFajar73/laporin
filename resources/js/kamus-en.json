@@ -1397,6 +1397,7 @@
  "Pilih foto JPG, PNG, atau WebP.": "Choose a JPG, PNG, or WebP photo.",
  "Ukuran foto maksimal 2 MB.": "The photo can be at most 2 MB.",
  "Foto gagal diunggah. Ukuran maksimal 2 MB.": "The photo could not be uploaded. The maximum size is 2 MB.",
+ "Foto gagal disimpan, jadi laporan belum terkirim. Coba lagi.": "The photo could not be saved, so the report was not sent. Please try again.",
  "Foto profil gagal disimpan. Silakan coba lagi.": "The profile photo could not be saved. Please try again.",
  "Pengguna memperbarui foto profil.": "The user updated their profile photo.",
  "Foto profil berhasil diperbarui!": "Profile photo updated!",

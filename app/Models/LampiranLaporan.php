@@ -9,7 +9,11 @@ class LampiranLaporan extends Model {
     public const DISK='local';
 
     /** Disk tempat berkasnya berada. Lampiran lama masih ada di folder publik. */
-    public static function disk(string $path): FilesystemAdapter { return Storage::disk(Storage::disk(self::DISK)->exists($path) ? self::DISK : 'public'); }
+    public static function disk(string $path): FilesystemAdapter {
+        $disk = Storage::disk(self::DISK);
+        // Di S3 tidak ada lampiran lama, jadi tidak perlu bertanya dulu ke bucket.
+        return config('filesystems.disks.' . self::DISK . '.driver') === 's3' || $disk->exists($path) ? $disk : Storage::disk('public');
+    }
 
     protected $table='lampiran_laporan'; protected $primaryKey='id_lampiran'; public $incrementing=true; protected $keyType='int';
     protected $fillable=['id_laporan_kerusakan','jenis','file_path','file_type','diunggah_oleh'];

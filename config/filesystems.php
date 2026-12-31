@@ -1,5 +1,25 @@
 <?php
 
+// Unggahan (foto profil, lampiran laporan dan chat) pindah ke S3 bila UNGGAHAN_S3 menyala. Nama disknya tetap.
+// Bucket-nya privat: semua berkas disajikan lewat aplikasi, tidak pernah lewat alamat bucket.
+$s3 = [
+    'driver' => 's3',
+    'key' => env('AWS_ACCESS_KEY_ID'),
+    'secret' => env('AWS_SECRET_ACCESS_KEY'),
+    'region' => env('AWS_DEFAULT_REGION'),
+    'bucket' => env('AWS_BUCKET'),
+    'url' => env('AWS_URL'),
+    'endpoint' => env('AWS_ENDPOINT'),
+    'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+    // Penyedia selain AWS sering menolak checksum tambahan dari SDK.
+    'request_checksum_calculation' => 'when_required',
+    'response_checksum_validation' => 'when_required',
+    'http' => ['connect_timeout' => 5, 'timeout' => 30],
+    'throw' => false,
+    'report' => true,
+];
+$unggahanS3 = (bool) env('UNGGAHAN_S3', false);
+
 return [
 
     /*
@@ -30,7 +50,7 @@ return [
 
     'disks' => [
 
-        'local' => [
+        'local' => $unggahanS3 ? ['root' => 'privat'] + $s3 : [
             'driver' => 'local',
             'root' => storage_path('app/private'),
             'serve' => true,
@@ -38,7 +58,7 @@ return [
             'report' => false,
         ],
 
-        'public' => [
+        'public' => $unggahanS3 ? ['root' => 'publik'] + $s3 : [
             'driver' => 'local',
             'root' => storage_path('app/public'),
             'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
@@ -47,18 +67,7 @@ return [
             'report' => false,
         ],
 
-        's3' => [
-            'driver' => 's3',
-            'key' => env('AWS_ACCESS_KEY_ID'),
-            'secret' => env('AWS_SECRET_ACCESS_KEY'),
-            'region' => env('AWS_DEFAULT_REGION'),
-            'bucket' => env('AWS_BUCKET'),
-            'url' => env('AWS_URL'),
-            'endpoint' => env('AWS_ENDPOINT'),
-            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
-            'throw' => false,
-            'report' => false,
-        ],
+        's3' => $s3,
 
     ],
 
