@@ -309,7 +309,8 @@ class ImporUser
 
             $sebelum = $user ? $this->snapshot($user) : null;
             $aktifSebelumnya = (bool) $user?->status_aktif;
-            $jenisLama = Penempatan::jenis($user?->role);
+            $roleLama = $user?->role;
+            $jenisLama = Penempatan::jenis($roleLama);
             $keluarLama = $user?->tanggal_berakhir_join?->toDateString();
             $sementara = null;
 
@@ -381,6 +382,7 @@ class ImporUser
             }
 
             $this->catatAudit($user, $sebelum);
+            KabarCeo::userBerubah($user, $roleLama, $baru ? null : $aktifSebelumnya, $data['password'] !== '');
 
             return $baru;
         });

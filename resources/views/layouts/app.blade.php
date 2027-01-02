@@ -37,8 +37,7 @@
     </style>
 
     {{-- FAVICON --}}
-    <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
-    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}">
+    @include('partials.aplikasi', ['tombol' => true])
 
     {{-- FONT INTER (hanya weight yang dipakai: 400,500,600,700,800) --}}
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -98,6 +97,7 @@
 
                     <div class="sb-out">
                         <button type="button" class="sb-link tp-menu"><x-ph name="sliders-horizontal" /><span>Tampilan</span></button>
+                        <button type="button" class="sb-link" data-pasang hidden><x-ph name="download-simple" /><span>Pasang aplikasi</span></button>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button type="submit" class="sb-link"><x-ph name="sign-out" /><span>Keluar</span></button>

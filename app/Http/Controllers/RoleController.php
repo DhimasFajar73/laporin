@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Http\Middleware\RequirePassword;
 use App\Models\Role;
+use App\Support\AturanUser;
 use App\Support\AuditLogger;
 use App\Support\HakAkses;
+use App\Support\KabarCeo;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -58,7 +60,14 @@ class RoleController extends Controller
         }
 
         $before = $role->toArray();
+        // Diambil sebelum disimpan: CEO yang aksesnya dicabut juga harus tahu.
+        $ceo = AturanUser::roleCeo($role);
+        $penerima = KabarCeo::penerima();
         $role->update($data);
+
+        if ($role->wasChanged('hak_akses') && ($ceo || AturanUser::roleCeo($role))) {
+            KabarCeo::kirim("mengubah izin role {$role->nama_role} yang memuat akses CEO.", penerima: $penerima);
+        }
 
         AuditLogger::write('Mengubah role', 'roles', $role->id_role, $before, $role->fresh()->toArray());
 

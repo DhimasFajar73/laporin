@@ -164,8 +164,8 @@ export function initTampilan() {
     });
     panel.addEventListener('click', pilih);
     document.querySelector('.tp-menu')?.addEventListener('click', () => {
-        const menu = document.getElementById('tabbar-menu');
-        if (menu?.getAttribute('aria-expanded') === 'true') menu.click();
+        // Di HP, sb-toggle adalah tombol tutup menu.
+        if (akar.classList.contains('sb-open')) document.getElementById('sb-toggle').click();
         setTimeout(() => panel.showPopover(), 60);
     });
     try {

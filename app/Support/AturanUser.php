@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Role;
 use App\Models\TemporaryUserPassword;
 use App\Models\User;
 use App\Notifications\PasswordResetRequestNotification;
@@ -18,14 +19,18 @@ class AturanUser
     /** Alasan role user ini tidak bisa diganti, atau null bila bisa. */
     public static function roleTerkunci(User $user): ?string
     {
-        $akses = array_map(fn ($t) => mb_strtolower(trim($t)), explode('|', (string) $user->role?->hak_akses));
-
         return match (true) {
-            in_array('ceo', $akses, true),
-            str_contains(mb_strtolower((string) $user->role?->nama_role), 'ceo') => 'Role CEO tidak bisa diubah.',
+            self::roleCeo($user->role) => 'Role CEO tidak bisa diubah.',
             self::akunSendiri($user) => 'Anda tidak bisa mengubah role sendiri.',
             default => null,
         };
+    }
+
+    public static function roleCeo(?Role $role): bool
+    {
+        $akses = array_map(fn ($t) => mb_strtolower(trim($t)), explode('|', (string) $role?->hak_akses));
+
+        return in_array('ceo', $akses, true) || str_contains(mb_strtolower((string) $role?->nama_role), 'ceo');
     }
 
     public static function akunSendiri(User $user): bool

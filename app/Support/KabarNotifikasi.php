@@ -35,6 +35,7 @@ class KabarNotifikasi
 
         [$judul, $ikon, $nada] = match (true) {
             !empty($data['reset_user_id']) => ['Permintaan reset password', 'key', 'violet'],
+            !empty($data['akun_ceo']) => ['Akun CEO diubah', 'shield-check', 'orange'],
             // Statusnya tetap tahap laporan, tetapi kabarnya tentang hal lain.
             str_contains($pesan, 'dialihkan'), str_contains($pesan, 'telah berubah') => ['Teknisi diganti', 'user-switch', 'violet'],
             str_contains($pesan, 'tidak bisa melanjutkan') => ['Laporan perlu teknisi baru', 'user-switch', 'orange'],

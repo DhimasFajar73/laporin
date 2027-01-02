@@ -48,5 +48,6 @@
         <button type="submit" class="l-btn dark mk-kirim" data-proses="Memeriksa" @disabled($kunci > 0)>{{ $kunci > 0 ? "Coba lagi dalam {$kunci} detik" : 'Masuk' }}</button>
     </form>
     <p class="mk-kaki">Belum punya akun? Hubungi Data Entry.</p>
+    <p class="mk-pasang" data-pasang hidden><button type="button" class="mk-taut"><x-ph name="download-simple" />Pasang aplikasi</button></p>
 </x-masuk>
 @endsection

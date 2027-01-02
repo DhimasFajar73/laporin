@@ -17,6 +17,7 @@ use App\Services\Notifications\PushDeviceService;
 use App\Support\AturanUser;
 use App\Support\AuditLogger;
 use App\Support\DaftarUser;
+use App\Support\KabarCeo;
 use App\Support\NikGenerator;
 use App\Support\Penempatan;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -227,6 +228,7 @@ class UserController extends Controller
                 null,
                 $this->auditSnapshot($user)
             );
+            KabarCeo::userBerubah($user, null, null);
 
             return $user;
         });
@@ -345,7 +347,9 @@ class UserController extends Controller
         }
 
         $before = $this->auditSnapshot($user);
-        $jenisLama = Penempatan::jenis($user->role);
+        $roleLama = $user->role;
+        $aktifLama = (bool) $user->status_aktif;
+        $jenisLama = Penempatan::jenis($roleLama);
         $penempatanRoleLama = 0;
         $penempatanDisesuaikan = 0;
 
@@ -435,6 +439,8 @@ class UserController extends Controller
                 $after
             );
         }
+
+        KabarCeo::userBerubah($user, $roleLama, $aktifLama);
 
         $messages = ['Data user berhasil diperbarui.'];
 
@@ -884,6 +890,7 @@ class UserController extends Controller
         $user->save();
 
         AturanUser::passwordDireset($user);
+        KabarCeo::userBerubah($user, $user->role, (bool) $user->status_aktif, sandiDiganti: true);
 
         AuditLogger::record(
             action: 'PASSWORD_RESET',

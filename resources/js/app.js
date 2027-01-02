@@ -21,6 +21,7 @@ import { initGrafik } from './grafik';
 import { initJamDunia } from './jam-dunia';
 import { initPemilih } from './pemilih';
 import { initTampilan } from './tampilan';
+import { initPasang, perluDipasangDulu } from './pasang';
 
 window.Pusher = Pusher;
 
@@ -45,6 +46,7 @@ initAkun();
 initMasuk();
 initPemilih();
 initGerak();
+initPasang();
 
 // Halaman dibuka lewat proxy HTTPS sedangkan Reverb tanpa TLS (`php artisan https:lokal`): realtime lewat alamat yang sama.
 const lewatProxy = location.protocol === 'https:' && import.meta.env.VITE_REVERB_SCHEME !== 'https';
@@ -203,7 +205,9 @@ initPesan();
     });
 
     if (!supported) {
-        setStatus('Browser ini belum mendukung kabar di luar aplikasi.');
+        setStatus(perluDipasangDulu()
+            ? 'Di iPhone dan iPad, pasang LaporIN ke layar utama dulu, lalu nyalakan dari sana.'
+            : 'Browser ini belum mendukung kabar di luar aplikasi.');
         return;
     }
 

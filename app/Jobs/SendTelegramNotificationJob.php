@@ -90,7 +90,9 @@ class SendTelegramNotificationJob implements ShouldQueue
             ? LaporanKerusakan::query()->find($log->id_laporan_kerusakan)
             : null;
 
-        if (!$laporan) {
+        $akun = str_starts_with((string) $log->event_key, 'akun:');
+
+        if (!$laporan && !$akun) {
             $log->update([
                 'status' => 'failed',
                 'last_error' => 'Laporan tidak ditemukan untuk notifikasi Telegram.',
@@ -99,17 +101,20 @@ class SendTelegramNotificationJob implements ShouldQueue
             return;
         }
 
-        $formatted = $telegram->formatReportMessage(
-            $laporan,
-            (string) $log->message,
-            $log->event_key
-        );
+        $formatted = $akun
+            ? ['text' => "LaporIN\n" . $log->message, 'url' => route('notifications.index'), 'tombol' => 'Buka Notifikasi']
+            : $telegram->formatReportMessage(
+                $laporan,
+                (string) $log->message,
+                $log->event_key
+            );
 
         try {
             $result = $telegram->sendMessage(
                 (string) $connection->chat_id,
                 $formatted['text'],
-                $formatted['url']
+                $formatted['url'],
+                $formatted['tombol'] ?? 'Lihat Laporan'
             );
         } catch (Throwable $e) {
             $error = 'Kesalahan pengiriman Telegram: '

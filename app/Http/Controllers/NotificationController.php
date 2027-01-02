@@ -94,6 +94,10 @@ class NotificationController extends Controller
             return $this->redirectToPasswordReset($request, (int) $resetUserId);
         }
 
+        if (!empty($notification->data['akun_ceo']) && $request->user()->hasPermission('audit.read')) {
+            return redirect()->route('system.audit-log.index');
+        }
+
         $laporanId = $notification->data['laporan_id'] ?? null;
 
         return $laporanId

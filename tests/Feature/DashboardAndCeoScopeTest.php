@@ -176,7 +176,7 @@ class DashboardAndCeoScopeTest extends TestCase
 
         // Riwayat selesai/ditolak dengan pencarian produk dan mesin.
         $this->actingAs($this->ceo)
-            ->get(route('ceo.laporan.history', ['tahun' => now()->year]))
+            ->get(route('ceo.laporan.history', ['tahun' => 'semua']))
             ->assertOk()
             ->assertSee('Poros Spesial')
             ->assertSee('Roda B')
@@ -184,7 +184,7 @@ class DashboardAndCeoScopeTest extends TestCase
 
         $this->actingAs($this->ceo)
             ->get(route('ceo.laporan.history', [
-                'tahun' => now()->year,
+                'tahun' => 'semua',
                 'search' => 'Poros Spesial',
             ]))
             ->assertOk()
@@ -193,7 +193,7 @@ class DashboardAndCeoScopeTest extends TestCase
 
         $this->actingAs($this->ceo)
             ->get(route('ceo.laporan.history', [
-                'tahun' => now()->year,
+                'tahun' => 'semua',
                 'search' => $this->master['mesinB']->kode_mesin,
             ]))
             ->assertOk()

@@ -56,6 +56,7 @@
 .p-langkah { counter-reset: l; display: grid; gap: 18px; }
 .p-langkah li { position: relative; padding-left: 46px; min-height: 32px; color: #475569; line-height: 1.5; }
 .p-langkah li::before { counter-increment: l; content: counter(l); position: absolute; left: 0; top: 2px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #0f172a; color: #bef264; font-weight: 600; }
+.p-catatan { margin-top: 20px; color: #475569; line-height: 1.5; }
 .p-langkah b { display: block; color: #0f172a; font-weight: 600; }
 .p-putar { flex: none; width: 20px; height: 20px; border: 3px solid #cbd5e1; border-top-color: #0f172a; border-radius: 50%; animation: p-putar .9s linear infinite; }
 @keyframes p-putar { to { transform: rotate(1turn); } }

@@ -10,6 +10,7 @@ use App\Models\TelegramConnection;
 use App\Models\User;
 use App\Models\WebPushSubscription;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 class NotificationDeliveryService
@@ -65,6 +66,23 @@ class NotificationDeliveryService
         if ($log->wasRecentlyCreated) {
             $this->safeDispatch(SendTelegramNotificationJob::class, $log);
         }
+
+        return $log;
+    }
+
+    /** Kabar tentang akun, tanpa laporan. Selalu dikirim: setiap kejadian berbeda. */
+    public function queueTelegramAkun(User $user, string $message): ?NotificationDeliveryLog
+    {
+        $connection = $this->telegram->isConfigured()
+            ? TelegramConnection::query()->where('id_user', $user->id_user)->first()
+            : null;
+
+        if (!$connection) {
+            return null;
+        }
+
+        $log = $this->reserve('telegram', 'akun:' . Str::uuid(), $user, null, (string) $connection->chat_id, $message);
+        $this->safeDispatch(SendTelegramNotificationJob::class, $log);
 
         return $log;
     }
@@ -128,7 +146,7 @@ class NotificationDeliveryService
         string $channel,
         string $baseKey,
         User $user,
-        LaporanKerusakan $laporan,
+        ?LaporanKerusakan $laporan,
         string $destination,
         string $message
     ): NotificationDeliveryLog {
@@ -142,7 +160,7 @@ class NotificationDeliveryService
         return NotificationDeliveryLog::query()->createOrFirst(
             ['idempotency_key' => $idempotencyKey],
             [
-                'id_laporan_kerusakan' => $laporan->id_laporan_kerusakan,
+                'id_laporan_kerusakan' => $laporan?->id_laporan_kerusakan,
                 'id_user' => $user->id_user,
                 'channel' => $channel,
                 'event_key' => mb_substr($baseKey, 0, 150),

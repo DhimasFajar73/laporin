@@ -17,6 +17,15 @@
         akar.dataset.lihat = ambil('lihat', 'tabel');
         akar.dataset.gerak = ambil('gerak', 'nyala');
 
+        // Bilah status HP ikut warna halaman, juga saat temanya diganti. Halaman yang mengaturnya sendiri dibiarkan.
+        if (!document.querySelector('meta[name="theme-color"]')) {
+            var warna = document.head.appendChild(document.createElement('meta'));
+            warna.name = 'theme-color';
+            var ikuti = function () { warna.content = akar.dataset.tema === 'gelap' ? '#0b1120' : '#f1f5f9'; };
+            ikuti();
+            new MutationObserver(ikuti).observe(akar, { attributes: true, attributeFilter: ['data-tema'] });
+        }
+
         // "Kurangi animasi" diperlakukan sama dengan pengaturan gerak minimal di perangkat.
         if (akar.dataset.gerak === 'kurang') {
             window.matchMedia = function (kueri) {
